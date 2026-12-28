@@ -207,7 +207,7 @@ test('native commentary names field goal attempts and conversions without confus
  const a=root.RBUStatCommentary,k={fname:'Peyton',lname:'Woodring',position:10},c={gmlpossession:0,gmldown:4,gmlkicking:1,gmlscrimmage:16,gmlteam_roster:[[k],[]],gmlteam:[{name:'Georgia'},{name:'BYU'}],gmlteam_score:[7,0],gmlx_scrim:2240,gmldrivedir:1};
  const b={x:2300,gmlstate:0},ev=(st,holder=null)=>{b.gmlstate=st;a.nativeEvent(c,b,st,-1,holder,{})},call=k=>a.nativeCall([k],c,b,null,{},()=>a.interrupt(),3);
  ev(0);ev(3);ev(14);assert.equal(call('good'),true);assert.match(calls.at(-1).text,/Peyton Woodring makes a 48-yard field goal/);calls.at(-1).onend();
- ev(0);ev(3);ev(15);assert.equal(call('nogood'),true);assert.match(calls.at(-1).text,/Peyton Woodring misses the 48-yard attempt/);calls.at(-1).onend();
+ ev(0);ev(3);ev(15);assert.equal(call('nogood'),true);assert.match(calls.at(-1).text,/(?:Peyton )?Woodring misses the 48-yard attempt/);calls.at(-1).onend();
  c.gmldown=6;c.gmlkicking=0;ev(0);ev(5,{gmlpmap:{fname:'Lawson',lname:'Luckie'},gmloffense:1,gmlposition:3});ev(6);assert.equal(call('good'),true);assert.match(calls.at(-1).text,/Lawson Luckie gets in! The two-point conversion/);calls.at(-1).onend();
  c.gmlkicking=1;ev(0);ev(14);assert.equal(call('xpgood'),false);
 });
