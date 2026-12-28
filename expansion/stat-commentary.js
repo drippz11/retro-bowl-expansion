@@ -14,7 +14,8 @@
  function selectVoice(profile,available,live=true){
   const english=available.filter(v=>/^en(?:-|$)/i.test(v.lang||'')&&!/\bfemale\b/i.test(v.name||''));
   const male=english.filter(v=>/\b(male|alex|fred|daniel|aaron|gordon|lee|oliver|tom|ralph|reed|rocko|eddy|albert|bruce|david|mark|guy|ryan|christopher|eric|roger|brian|andrew|steffan|davis|jason|tony|jacob|george|james)\b/i.test(v.name||''));
-  const pool=(male.length?male:english).slice().sort((a,b)=>Number(!!b.localService)-Number(!!a.localService)||String(a.name).localeCompare(String(b.name)));
+  const natural=v=>/natural|neural|online|premium|enhanced|google|microsoft.*(?:aria|guy|jenny|davis)/i.test(v.name||'')?3:(!v.localService?2:0);
+  const pool=(male.length?male:english).slice().sort((a,b)=>natural(b)-natural(a)||String(a.name).localeCompare(String(b.name)));
   if(!pool.length)return null;
   // Assign a distinct booth to each network until the installed inventory is
   // exhausted. Shared voices still receive unique rate/pitch and phrasing.
@@ -22,7 +23,7 @@
   for(const id of Object.keys(crewProfiles)){
    const pref=boothPreference[id]||[];
    const preferred=pool.filter(v=>pref.some(n=>new RegExp('\\b'+n+'\\b','i').test(v.name)));
-   const choices=[...preferred,...pool];
+   const choices=[...preferred.filter(v=>natural(v)>0),...pool.filter(v=>natural(v)>0),...preferred,...pool];
    const voice=choices.find(v=>!used.has(v))||choices[Object.keys(crewProfiles).indexOf(id)%choices.length];
    assigned.set(id,voice);used.add(voice);
   }
@@ -56,6 +57,15 @@
  }
  function intensity(c){const score=c?.gmlteam_score||[0,0],margin=Math.abs(Number(score[0])-Number(score[1])),q=Number(c?.gmlquarter),down=Number(c?.gmldown);return margin>=28?.2:q>=4&&margin<=8?1:down===4&&margin<=14?.85:.5;}
  const recordings=new Map();
+ // Original, generated sports narration. The key is the verified season line;
+ // do not play it for other players or seasons. Dynamic calls use natural
+ // browser voices where installed, then native commentary when unavailable.
+ const studioScripts={
+  'stockton-2025':"Keep an eye on Gunner Stockton. Last year, nearly twenty-nine hundred passing yards, twenty-four touchdowns, just five picks. And he can hurt you with his legs, too: four hundred sixty-two yards and ten rushing scores.",
+  'hosley-2025':"On the other side, Malachi Hosley. Ninety-eight carries for six hundred ninety-seven yards and seven touchdowns last season. That's over seven yards a pop. That's a guy you have to account for."
+ };
+ for(const [key,line] of Object.entries(studioScripts))recordings.set('espn\n'+line,'assets/broadcast/'+key+'.mp3');
+
  function registerRecording(profile,line,path){
   if(!Object.hasOwn(crewProfiles,profile)||typeof line!=='string'||!line.trim()||typeof path!=='string'||!/^assets\/broadcast\/[a-z0-9_/-]+\.(wav|ogg|mp3)$/i.test(path))return false;
   recordings.set(profile+'\n'+line,path);return true;
@@ -82,7 +92,9 @@
    if(live){const energy=intensity(current);u.rate*=.92+energy*.23;u.pitch*=.85+energy*.35;u.volume=.65+energy*.35;}
    const v=selectVoice(profile,root.speechSynthesis.getVoices(),live||pregame);
    if(!v)return false;
-   if(!live&&!pregame){u.rate=.98+(style[0]-1)*.60;u.pitch=1+(style[1]-1)*.60;}
+   if(!live){u.rate=.94+(style[0]-1)*.52;u.pitch=1+(style[1]-1)*.35;
+    if(/natural|neural|online|premium|enhanced/i.test(v.name||''))u.pitch=1;
+   }
    if(live&&/uprights|kick is on its way|field goal attempt|ball is in the air|kick away|kick is away/i.test(line)){u.rate=Math.max(1.02,u.rate);u.pitch=Math.max(1.04,u.pitch);u.volume=.9;}
    if(v)u.voice=v;
    u.onend=u.onerror=()=>{if(speaking===u){speaking=null;speechPriority=0;}};speaking=u;speakingMode=pregame?'pregame':'live';speakingProfile=profile;speechPriority=callPriority;lastText=line;lastAt=now;root.speechSynthesis.speak(u);return true;
@@ -228,12 +240,12 @@
    const key=[q,side,down,c.gmlx_scrim,yards].join(':');
    if(key===lastDown)return;
    const candidates=[];
-   if(down===3&&t.thirdAttempts>=2)candidates.push(name+' has converted '+t.thirdMade+' of '+t.thirdAttempts+' observed third downs.');
-   if(t.passAttempts>=3)candidates.push('So far, '+name+' has connected on '+t.completions+' of '+t.passAttempts+' passes.');
-   if(t.interceptions>0)candidates.push('Turnovers have been a factor. '+name+' has thrown '+t.interceptions+' interception'+(t.interceptions===1?'':'s')+' so far.');
+   if(down===3&&t.thirdAttempts>=2)candidates.push('Here’s the challenge for '+name+'. They’re '+t.thirdMade+' for '+t.thirdAttempts+' on third down so far.');
+   if(t.passAttempts>=3)candidates.push(name+' has been '+t.completions+' of '+t.passAttempts+' through the air. Let’s see what they dial up here.');
+   if(t.interceptions>0)candidates.push('Ball security is something to watch here. '+name+' has thrown '+t.interceptions+' interception'+(t.interceptions===1?'':'s')+' so far.');
    if(t.explosives>=2)candidates.push('One thing to watch is the big play. '+name+' already has '+t.explosives+' gains of twenty yards or more.');
    if(q>=4&&Math.abs(score[0]-score[1])<=8)candidates.push('Just '+Math.abs(score[0]-score[1])+' points separate these teams in the fourth.');
-   if(q!==quarter&&q>=2)candidates.push('We have seen '+(t.snaps+opp.snaps)+' offensive snaps so far.');
+   if(q!==quarter&&q>=2)candidates.push('The two offenses have combined for '+(t.snaps+opp.snaps)+' snaps so far.');
    if(down===3&&Number.isFinite(yards))candidates.push('Third down. They need '+Math.max(1,Math.round(yards))+' yards to move the chains.');
    const line=candidates.find(v=>v!==lastText);
    if(speak(line,S,now)){lastDown=key;quarter=q;}
@@ -263,7 +275,7 @@
   if(success&&valid&&gain>=20)t.explosives++;
   if(p.down===3){t.thirdAttempts++;if(success&&(state===6||(valid&&gain>=p.need-.1)))t.thirdMade++;}
  }
- root.RBUStatCommentary={registerRecording,recordingFor,observe,interrupt,nativeEvent,nativeCall,playerName,scoringPlay(c,side){return c===eventController&&scoringSnapshot?.side===side&&root.performance.now()-scoringSnapshot.at<6000?{...scoringSnapshot}:null;},capturePlayer(controller,player,name){if(typeof name==='string'&&name.trim()&&player?.gmloffense)namedPlayer={controller,player,name:name.trim().slice(0,80),at:root.performance.now()};},pregame(line,profile){interrupt(true);return speak(line,root.rbuCommentary||{},root.performance.now(),profile,true,false,true,2);},setEnabled(v){enabled=!!v;},crewProfiles,activeNetwork,selectVoice,mixNames,intensity,snapshot(){return totals?totals.map(x=>({...x})):null;}};
+ root.RBUStatCommentary={registerRecording,recordingFor,observe,interrupt,nativeEvent,nativeCall,playerName,scoringPlay(c,side){return c===eventController&&scoringSnapshot?.side===side&&root.performance.now()-scoringSnapshot.at<6000?{...scoringSnapshot}:null;},capturePlayer(controller,player,name){if(typeof name==='string'&&name.trim()&&player?.gmloffense)namedPlayer={controller,player,name:name.trim().slice(0,80),at:root.performance.now()};},pregame(line,profile,studioKey){interrupt(true);return speak(profile==='espn'&&studioScripts[studioKey]?studioScripts[studioKey]:line,root.rbuCommentary||{},root.performance.now(),profile,true,false,true,2);},setEnabled(v){enabled=!!v;},crewProfiles,activeNetwork,selectVoice,mixNames,intensity,snapshot(){return totals?totals.map(x=>({...x})):null;}};
  // Warm up the browser voice inventory and unlock speech on user interaction.
  root.speechSynthesis?.getVoices();
  function unlockSpeech(){try{const synth=root.speechSynthesis;if(!synth)return;synth.getVoices();if(synth.paused)synth.resume();}catch(_){}}
@@ -273,4 +285,5 @@
  root.document?.addEventListener('visibilitychange',()=>{if(!root.document.hidden)unlockSpeech();});
  root.addEventListener?.('pagehide',interrupt);
 })(window);
+
 
