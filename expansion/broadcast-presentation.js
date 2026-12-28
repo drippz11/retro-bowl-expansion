@@ -8,7 +8,7 @@
   'classic-1990s':['90s CLASSIC','#1a1a1a','#edbb55','split'],'classic-2000s':['00s CLASSIC','#30415a','#d8eaff','wipe'],'classic-2010s':['10s CLASSIC','#182031','#f2c84b','slam'],
   'sec-style':['SEC-INSPIRED','#173e70','#ffcf47','rise'],'big-ten-style':['BIG TEN-INSPIRED','#00496e','#87deff','slash'],'acc-style':['ACC-INSPIRED','#1d315a','#d7e4ff','zoom']
  };
- let lastBallState=null; let enabled=true,layer=null,match=null,previous=null,shownUntil=0,seenIntro=false,pendingScore=null,injuryConditions=new Map(),nextInjuryPoll=0; const keys=Object.keys(profiles);
+ let lastBallState=null, nativeResults=new Map(), nativeState=null; let enabled=true,layer=null,match=null,previous=null,shownUntil=0,seenIntro=false,pendingScore=null,injuryConditions=new Map(),nextInjuryPoll=0; const keys=Object.keys(profiles);
  const text=t=>String(t??'').slice(0,80);
  const team=t=>text(t?.name||t?.code||'TEAM').toUpperCase();
  function create(){
@@ -43,10 +43,10 @@
  }
  function message(kind,g,side,play){
   const t=side===0?g.away:g.home;
-  const compatible=play&&play.side===side&&(kind==='td'?['run','catch'].includes(play.kind):play.kind===kind);
+  const compatible=play&&play.side===side&&(play.native===true|| (kind==='td'?['run','catch'].includes(play.kind):play.kind===kind));
   const p=compatible?play:null;
   const yards=Number.isInteger(p?.yards)&&p.yards>0?p.yards:null;
-  const events={'incomplete':['INCOMPLETE PASS','PASS NOT COMPLETED'],'interception':['INTERCEPTION','DEFENSE TAKES POSSESSION'],'sack':['SACK','QUARTERBACK BROUGHT DOWN'],'safety':['SAFETY','TWO POINTS'],'fumble':['FUMBLE','LOOSE FOOTBALL'],'field-goal-missed':['FIELD GOAL','NO GOOD'],'extra-point':['EXTRA POINT','KICK IS GOOD'],'extra-point-missed':['EXTRA POINT','NO GOOD']};
+  const events={'out-of-bounds':['OUT OF BOUNDS','CLOCK STOPPED'],'first-down':['FIRST DOWN','CHAINS MOVE'],'turnover':['TURNOVER','CHANGE OF POSSESSION'],'conversion-missed':['2-POINT CONVERSION','NO GOOD'],'incomplete':['INCOMPLETE PASS','PASS NOT COMPLETED'],'interception':['INTERCEPTION','DEFENSE TAKES POSSESSION'],'sack':['SACK','QUARTERBACK BROUGHT DOWN'],'safety':['SAFETY','TWO POINTS'],'fumble':['FUMBLE','LOOSE FOOTBALL'],'field-goal-missed':['FIELD GOAL','NO GOOD'],'extra-point':['EXTRA POINT','KICK IS GOOD'],'extra-point-missed':['EXTRA POINT','NO GOOD']};
   if(events[kind])return {title:events[kind][0],detail:events[kind][1],name:p?.name||team(t),team:team(t),code:text(t?.code||t?.name||'').toUpperCase(),color:/^#[0-9a-f]{6}$/i.test(t.color||'')?t.color:null,score:g.awayScore+' – '+g.homeScore};
   const title=kind==='injury'?'INJURY UPDATE':kind==='td'?'TOUCHDOWN':kind==='field-goal'?'FIELD GOAL':'2-POINT CONVERSION';
   const detail=kind==='injury'?'INJURED PLAYER':kind==='field-goal'?(yards?yards+'-YARD FIELD GOAL':'FIELD GOAL IS GOOD'):kind==='conversion'?'CONVERSION IS GOOD':yards?yards+'-YARD '+(p.kind==='catch'?'CATCH':'RUN'):'TOUCHDOWN';
@@ -58,6 +58,8 @@
   const [label,bg,accent,motion]=profile,id=keys.find(k=>profiles[k]===profile)||'espn',f=family(id);
   layer.replaceChildren();Object.assign(layer.style,{top:'auto',bottom:'10%',width:'min(88vw,700px)',borderRadius:'2px',padding:'0',background:'#0a111c',border:'2px solid '+accent});
   const m=message(kind,g,side,play),color=m.color||bg;
+  if(play?.nativeDetail)m.detail=play.nativeDetail;
+  if(play?.native)m.score=''; // The official score may not have updated yet.
   const title=node(m.title,{fontSize:'clamp(13px,2.4vw,26px)',color:'#fff',fontWeight:'bold',letterSpacing:'.07em',overflowWrap:'anywhere'});
   const name=node(m.name.toUpperCase(),{fontSize:'clamp(15px,3vw,32px)',fontWeight:'bold',letterSpacing:'.02em',overflowWrap:'anywhere',color:'#fff',textShadow:'1px 2px #000'});
   const detail=node(m.detail,{fontSize:'clamp(10px,1.5vw,16px)',color:accent,overflowWrap:'anywhere'});
@@ -91,6 +93,13 @@
    const strap=node(m.team,{background:color,padding:'4px 8px',textAlign:'left',fontSize:'clamp(10px,1.4vw,16px)',letterSpacing:'.08em'});layer.appendChild(strap);
   }
   // Network-specific scoring treatments, using original CSS artwork.
+  if(['out-of-bounds','incomplete','sack','first-down','turnover'].includes(kind)){
+   // Routine outcomes are compact status straps, not field-covering animations.
+   layer.replaceChildren();
+   Object.assign(layer.style,{width:'min(55vw,400px)',bottom:'7%',border:'0',borderLeft:'4px solid '+accent,background:'#101720',borderRadius:'0'});
+   const row=node('',{display:'flex',alignItems:'center',gap:'10px',justifyContent:'space-between',padding:'6px 10px'});
+   title.style.fontSize='clamp(10px,1.6vw,16px)';row.appendChild(title);row.appendChild(booth);layer.appendChild(row);
+  }
   if(kind==='td'){
    title.style.color='#fff';
    if(['espn','nflespn','abc','sec-style','acc-style'].includes(id)){
@@ -114,7 +123,7 @@
    layer.animate?.(moves[motion],{duration:380,easing:'cubic-bezier(.15,.7,.2,1)'});
    name.animate?.([{opacity:0,translate:'0 10px'},{opacity:1,translate:'0 0'}],{delay:170,duration:300,fill:'both',easing:'ease-out'});
   }
-  shownUntil=Date.now()+3400;
+  shownUntil=Date.now()+(['out-of-bounds','incomplete','sack','first-down','turnover'].includes(kind)?1500:3400);
  }
  // Only report an actual change to the native injury marker (negative condition).
  // An already-injured player at kickoff is not a new injury.
@@ -147,7 +156,7 @@
    const scores=[Number(g.awayScore),Number(g.homeScore)];
    if(scores.some(n=>!Number.isInteger(n)||n<0))return;
    const profile=profiles[activeProfile(g)]||profiles.espn;
-   if(key!==match){match=key;previous=scores;lastBallState=null;seenIntro=false;pendingScore=null;injuryConditions=new Map();nextInjuryPoll=0;}
+   if(key!==match){resetMatch(key,scores);seenIntro=false;}
    if(!seenIntro){seenIntro=true;}
    else if(previous&&scores.some((v,i)=>v!==previous[i])){
     const side=scores.findIndex((v,i)=>v>previous[i]);
@@ -159,7 +168,7 @@
     // Native result and scorebug updates can happen on different ticks.
     if(compatible||Date.now()-pendingScore.at>=300||![2,3,6].includes(delta)){
      const event=scoreEvent(previous,scores,compatible?play:null);
-     if(event)show(event.kind,g,profile,event.side,compatible?play:null);
+     if(event){const id=event.side+':'+event.kind;if(nativeResults.has(id))nativeResults.delete(id);else show(event.kind,g,profile,event.side,compatible?play:null);}
      pendingScore=null;previous=scores;
     }
    }
@@ -191,7 +200,7 @@
       }catch(_){}
      }
      const evt=resultEvent(st,lastBallState,down,!!Number(key.gmlkicking),side,player);
-     if(evt&&!root.RBUPregame?.active?.()){
+     if(evt&&!(nativeState&&nativeState.state===st&&Date.now()-nativeState.at<3000)&&!root.RBUPregame?.active?.()){
       show(evt.kind,g,profile,evt.side,evt);
       if(evt.kind==='incomplete'||evt.kind==='sack'){
        Object.assign(layer.style,{width:'min(62vw,420px)',bottom:'7%'});
@@ -205,8 +214,60 @@
    if(shownUntil&&Date.now()>shownUntil)hide();
   }catch(_){hide();}
  }
+ // Called synchronously by the native result-message constructor, before its first draw.
+ function nativeKind(state,title,detail,down){
+  const line=(String(title)+' '+String(detail)).toUpperCase().replace(/[^A-Z0-9]+/g,' ');
+  if(down===6&&[7,8,9,10,11,13].includes(state))return 'conversion-missed';
+  if(/\b(OUT OF BOUNDS|OUT OF BOUND)\b/.test(line)||state===8)return 'out-of-bounds';
+  if(/\b(FIRST DOWN|1ST DOWN)\b/.test(line))return 'first-down';
+  if(/\b(INCOMPLETE|NO CATCH)\b/.test(line)||state===7)return 'incomplete';
+  if(/\b(INTERCEPTED|INTERCEPTION)\b/.test(line)||state===9)return 'interception';
+  if(/\b(SACK|SACKED)\b/.test(line)||state===11)return 'sack';
+  if(/\b(SAFETY)\b/.test(line)||state===12)return 'safety';
+  if(/\b(FUMBLE|FUMBLED)\b/.test(line))return 'fumble';
+  if(/\b(TURNOVER|TURNOVER ON DOWNS)\b/.test(line)||state===10)return 'turnover';
+  const missed=/\b(NO GOOD|MISSED|FAILED|UNSUCCESSFUL)\b/.test(line);
+  if(/\b(2 POINT|TWO POINT|CONVERSION)\b/.test(line)||(state===6&&down===6))return missed?'conversion-missed':'conversion';
+  if(/\b(TOUCHDOWN)\b/.test(line)||state===6)return 'td';
+  if(/\b(EXTRA POINT|PAT)\b/.test(line)||(down===6&&(state===14||state===15)))return missed||state===15?'extra-point-missed':'extra-point';
+  if(/\b(FIELD GOAL)\b/.test(line)||state===14||state===15)return missed||state===15?'field-goal-missed':'field-goal';
+  return null;
+ }
+ function resetMatch(c,scores){
+  match=c;previous=scores;lastBallState=null;seenIntro=true;pendingScore=null;injuryConditions=new Map();nextInjuryPoll=0;nativeResults.clear();nativeState=null;
+ }
+ function nativeAnnouncement(state,title,detail,c){
+  try{
+   if(!enabled||!c||!root.RBC27||root.RBC27.online()||root.RBC27CareerStart?.practice?.()||root.RBC27H2HGameplay?.suppressScorebug)return false;
+   const g=root.RBCScorebug?.inspect?.()?.game;
+   if(!g?.away||!g?.home)return false;
+   const scores=[Number(g.awayScore),Number(g.homeScore)];
+   if(scores.some(n=>!Number.isInteger(n)||n<0))return false;
+   const kind=nativeKind(Number(state),title,detail,Number(c.gmldown));
+   if(!kind)return false;
+   const possession=Number(c.gmlpossession);
+   if(![0,1].includes(possession))return false;
+   if(c!==match)resetMatch(c,scores);
+   let side=['interception','safety'].includes(kind)?1-possession:possession;
+   const ball=root.RBDefense?.ball?.();
+   let holder=null;
+   try{holder=Number(ball?.gmlholder)>0?root.GetWithArray?.(ball.gmlholder)?.[0]:null;}catch(_){}
+   if(kind==='td'&&holder&&(holder.gmloffense===false||holder.gmloffense===0))side=1-possession;
+   const scoring=['td','field-goal','conversion'].includes(kind);
+   const play=scoring?root.RBUStatCommentary?.scoringPlay?.(c,side):null;
+   const validPlay=play&&(kind==='td'?['run','catch'].includes(play.kind):play.kind===kind);
+   const player=holder&&['td','conversion','interception','sack','fumble'].includes(kind)?root.RBUStatCommentary?.playerName?.(holder):'';
+   const nativeDetail=text(detail).trim();
+   const data={...(validPlay?play:{}),side,kind:validPlay?play.kind:kind,native:true,name:player||(validPlay?play.name:'')};
+   if(nativeDetail&&!/^[! .-]*$/.test(nativeDetail))data.nativeDetail=nativeDetail;
+   show(kind,g,profiles[activeProfile(g)]||profiles.espn,side,data);
+   nativeState={state:Number(state),kind,side,at:Date.now()};
+   if(scoring)nativeResults.set(side+':'+kind,true);
+   return true;
+  }catch(_){return false;}
+ }
  function activeProfile(g){const style=root.RBUClassicBroadcast?.getStyle?.();return style&&style!=='native'&&profiles[style]?style:profiles[g?.scorebug]?g.scorebug:'espn';}
- root.RBUBroadcastPresentation={profiles:keys,profileFor:activeProfile,family,resultEvent,scoreEvent,message,scanInjuries,theme(id){const p=profiles[id];return p?{label:p[0],bg:p[1],accent:p[2],index:keys.indexOf(id)}:null;},setEnabled(v){enabled=!!v;if(!enabled)hide();}};
+ root.RBUBroadcastPresentation={profiles:keys,profileFor:activeProfile,family,resultEvent,scoreEvent,message,scanInjuries,nativeKind,nativeAnnouncement,theme(id){const p=profiles[id];return p?{label:p[0],bg:p[1],accent:p[2],index:keys.indexOf(id)}:null;},setEnabled(v){enabled=!!v;if(!enabled)hide();}};
  const timer=root.setInterval(tick,150);
  root.addEventListener('pagehide',()=>{root.clearInterval(timer);hide();});
 })(window);
