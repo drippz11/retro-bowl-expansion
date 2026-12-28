@@ -17,3 +17,4 @@ jobs:
           node-version: '22'
       - run: node --test expansion/expansion.test.mjs
       - run: node --test expansion/asset-packs.test.mjs
+      - run: node --test expansion/playbook-system.test.mjs

@@ -40,6 +40,11 @@ jobs:
           node --check expansion/asset-packs.js
           node --test expansion/asset-packs.test.mjs
           cp expansion/asset-packs.js site/retro-bowl-ultimate/game/js/expansion-asset-packs.js
+          node --check expansion/playbook-system.js
+          node --test expansion/playbook-system.test.mjs
+          cp expansion/playbook-system.js site/retro-bowl-ultimate/game/js/expansion-playbook-system.js
+          node expansion/patch-playbook-system.mjs site/retro-bowl-ultimate/game
+          node --check site/retro-bowl-ultimate/game/js/p797e7dd6b3258113143cb5c05b855c3a5586fbffad568d4c4b0789d99ab3fc98.js
           cp expansion/pregame.js site/retro-bowl-ultimate/game/js/expansion-pregame.js
           cp expansion/broadcast-presentation.js site/retro-bowl-ultimate/game/js/expansion-broadcast-presentation.js
           node --check expansion/coach-eras.js
@@ -76,7 +81,7 @@ jobs:
           html = p.read_text(encoding="utf-8")
           if html.count("</body>") != 1:
               raise SystemExit("Unexpected game HTML: refusing to patch")
-          html = html.replace("</body>", '<script src="js/expansion-classic-broadcast.js"></script><script src="js/expansion-historical-rosters.js"></script><script src="js/expansion-historical-exhibition.js"></script><script src="js/expansion-exhibition-year-ui.js"></script><script src="js/expansion-broadcast-presentation.js"></script><script src="js/expansion-stat-commentary.js"></script><script src="js/expansion-pregame.js"></script><script src="js/expansion-coach-eras.js"></script><script src="js/expansion-broadcast-settings.js"></script><script src="js/expansion-asset-packs.js"></script><script src="js/expansion-stadium-atmosphere.js"></script><script src="js/expansion-player-stat-strip.js"></script>\n</body>', 1)
+          html = html.replace("</body>", '<script src="js/expansion-classic-broadcast.js"></script><script src="js/expansion-historical-rosters.js"></script><script src="js/expansion-historical-exhibition.js"></script><script src="js/expansion-exhibition-year-ui.js"></script><script src="js/expansion-broadcast-presentation.js"></script><script src="js/expansion-stat-commentary.js"></script><script src="js/expansion-pregame.js"></script><script src="js/expansion-coach-eras.js"></script><script src="js/expansion-broadcast-settings.js"></script><script src="js/expansion-asset-packs.js"></script><script src="js/expansion-playbook-system.js"></script><script src="js/expansion-stadium-atmosphere.js"></script><script src="js/expansion-player-stat-strip.js"></script>\n</body>', 1)
           p.write_text(html, encoding="utf-8")
           PY
           cp expansion/host.html site/index.html

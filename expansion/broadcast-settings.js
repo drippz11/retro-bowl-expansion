@@ -40,6 +40,14 @@
   const packButton=node('button','IMPORT AUTHORIZED PACK',{background:'#42305c',border:'2px solid #eee',color:'white',padding:'8px 10px',font:'inherit'});packButton.type='button';packButton.addEventListener('click',()=>root.RBUAssetPacks?.openPicker());packRow.appendChild(packButton);
   if(root.RBUAssetPacks){const active=root.RBUAssetPacks.list().filter(p=>root.RBUAssetPacks.active(p.category)?.id===p.id).length;packRow.appendChild(node('span',active+' active pack'+(active===1?'':'s'),{color:'#ddd'}));}
   d.appendChild(packRow);
+  if(root.RBUPlaybooks){
+   const schemeLabel=node('label','OFFENSIVE SCHEME',{display:'block',fontSize:'12px',margin:'8px 0'});
+   const scheme=node('select',null,{display:'block',width:'100%',marginTop:'8px',padding:'8px',background:'#141e38',color:'white',border:'1px solid #ddd',font:'inherit'});
+   root.RBUPlaybooks.offensive.forEach(item=>{const option=node('option',item.name);option.value=item.id;scheme.appendChild(option);});scheme.value=root.RBUPlaybooks.get().offense;scheme.addEventListener('change',()=>root.RBUPlaybooks.setOffense(scheme.value));schemeLabel.appendChild(scheme);d.appendChild(schemeLabel);
+   const defenseLabel=node('label','DEFENSIVE PACKAGE',{display:'block',fontSize:'12px',margin:'8px 0'});
+   const defense=node('select',null,{display:'block',width:'100%',marginTop:'8px',padding:'8px',background:'#141e38',color:'white',border:'1px solid #ddd',font:'inherit'});
+   root.RBUPlaybooks.defensive.forEach(item=>{const option=node('option',item.name);option.value=item.id;defense.appendChild(option);});defense.value=root.RBUPlaybooks.get().defense;defense.addEventListener('change',()=>root.RBUPlaybooks.setDefense(defense.value));defenseLabel.appendChild(defense);d.appendChild(defenseLabel);
+  }
   d.appendChild(node('p','Offline broadcast options. Original gameplay and sound settings are unchanged.',{fontSize:'11px',lineHeight:'1.6',color:'#ddd'}));
   const actions=node('div',null,{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'8px',marginTop:'14px'});
   const credit=node('a','Upstream credits',{color:'#ddd',fontSize:'11px'});credit.href='upstream-credits.html';credit.target='_blank';credit.rel='noopener noreferrer';
