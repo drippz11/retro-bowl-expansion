@@ -19,15 +19,26 @@
  }
  function team(t){return String(t?.code||t?.name||'').toUpperCase().slice(0,14);}
  function color(t){return /^#[0-9a-f]{6}$/i.test(t?.color||'')?t.color:'#304865';}
+ function collegeCode(t){
+  const n=String(t?.name||t?.code||'').trim(),code=String(t?.code||'').trim();
+  const custom={georgia:'UGA','georgia tech':'GT',florida:'UF',alabama:'ALA',clemson:'CLEM',miami:'MIA','miami (fl)':'MIA',lsu:'LSU',byu:'BYU'};
+  if(custom[n.toLowerCase()])return custom[n.toLowerCase()];
+  if(code&&code.length<=5)return code.toUpperCase();
+  return n.split(/\s+/).length>1?n.split(/\s+/).map(v=>v[0]).join('').toUpperCase().slice(0,5):n.toUpperCase().slice(0,5);
+ }
+ function collegeColor(t){
+  const known={georgia:'#ba0c2f','georgia tech':'#a88b49',florida:'#1646a0',alabama:'#9e1b32',clemson:'#ee6516',miami:'#087542',lsu:'#461d7c',byu:'#064cb3'};
+  return known[String(t?.name||'').toLowerCase()]||color(t);
+ }
  function renderCollege(g,dock,native){
   const event=root.RBUBroadcastPresentation?.current?.(),left=dock.left,top=dock.top,width=dock.width,height=dock.height;
   const key=JSON.stringify(['espn-dock',team(g.away),team(g.home),g.awayScore,g.homeScore,g.quarterText,g.clock,g.down,g.downPossession,left,top,width,height,color(g.away),color(g.home),event?.id||0]);
   if(key!==last){
-   Object.assign(panel.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px',display:'grid',gridTemplateColumns:'minmax(0,1.25fr) .6fr minmax(0,1.25fr) .6fr minmax(0,1.2fr) minmax(0,1.1fr)',background:'#1b2630',border:'0',borderBottom:'3px solid #81909a',borderRadius:'0',fontSize:Math.max(10,Math.min(17,width/36))+'px',boxShadow:'0 3px 7px #0009',overflow:'hidden'});
-   const label=(t,i)=>cell((g.downPossession===i?'▸ ':'')+team(t),{background:'#26323d',borderTop:'4px solid '+color(t),fontWeight:'800',letterSpacing:'.035em',overflow:'hidden'});
-   const score=(n,t,i)=>cell(String(n),{background:event?.side===i&&event.points?color(t):'#f1f3f5',color:event?.side===i&&event.points?'#fff':'#131c25',fontSize:'1.45em',fontWeight:'900',borderTop:'4px solid '+color(t),textShadow:event?.side===i&&event.points?'0 1px 2px #000':'none'});
-   const time=cell([g.quarterText,g.clock].filter(Boolean).join(' '),{background:'#111922',fontSize:'.86em',borderLeft:'1px solid #63727d'});
-   const down=cell(String(g.down||''),{background:'#dce2e7',color:'#18232c',fontSize:'.83em',borderLeft:'1px solid #87939c',overflow:'hidden'});
+   Object.assign(panel.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px',display:'grid',gridTemplateColumns:'minmax(0,1.2fr) .72fr minmax(0,1.2fr) .72fr minmax(0,1.2fr) minmax(0,1.35fr)',background:'#141d27',border:'1px solid #cdd4dc',borderBottom:'4px solid #586572',borderRadius:'4px',fontSize:Math.max(12,Math.min(24,width/32))+'px',boxShadow:'0 4px 13px #000b',overflow:'hidden'});
+   const label=(t,i)=>cell((g.downPossession===i?'▸ ':'')+collegeCode(t),{background:'repeating-linear-gradient(125deg,#ffffff0e 0 2px,transparent 2px 14px),linear-gradient(115deg,'+collegeColor(t)+',#151b25)',borderTop:'3px solid '+collegeColor(t),fontWeight:'900',letterSpacing:'.045em',textShadow:'0 2px 3px #000',overflow:'hidden'});
+   const score=(n,t,i)=>cell(String(n),{background:event?.side===i&&event.points?collegeColor(t):'linear-gradient(#fff,#dae0e4)',color:event?.side===i&&event.points?'#fff':'#131c25',fontSize:'1.65em',fontWeight:'900',borderTop:'3px solid '+collegeColor(t),textShadow:event?.side===i&&event.points?'0 1px 2px #000':'none'});
+   const time=cell([g.quarterText,g.clock].filter(Boolean).join(' · '),{background:'#111922',fontSize:'.86em',borderLeft:'1px solid #63727d',fontWeight:'900'});
+   const down=cell(String(g.down||''),{background:'linear-gradient(110deg,#e9ba55,#fff0bc)',color:'#18232c',fontSize:'.84em',borderLeft:'1px solid #87939c',overflow:'hidden',fontWeight:'900',textTransform:'uppercase'});
    panel.replaceChildren(label(g.away,0),score(g.awayScore,g.away,0),label(g.home,1),score(g.homeScore,g.home,1),time,down);
    panel.setAttribute('aria-label',team(g.away)+' '+g.awayScore+', '+team(g.home)+' '+g.homeScore+', '+g.quarterText+' '+g.clock+', '+g.down);
    last=key;
