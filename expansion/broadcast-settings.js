@@ -12,6 +12,12 @@
  function change(patch){state=validate({...state,...patch});try{root.localStorage.setItem(KEY,JSON.stringify(state));root.localStorage.setItem('rbu-stadium-atmosphere-v1',JSON.stringify({enabled:state.crowd,volume:state.crowdVolume}));}catch(_){}apply();}
  function node(tag,text,style){const e=root.document.createElement(tag);if(text!==null)e.textContent=text;if(style)Object.assign(e.style,style);return e;}
  function close(){if(dialog){dialog.close();dialog.remove();dialog=null;}}
+ function notify(message){
+  if(!dialog)return;
+  let status=dialog.querySelector('[data-rbu-notice]');
+  if(!status){status=node('p',null,{fontSize:'11px',color:'#ffe4a3',margin:'10px 0'});status.setAttribute('data-rbu-notice','true');dialog.appendChild(status);}
+  status.textContent=message;
+ }
  function open(){
   if(dialog)return;
   const d=dialog=node('dialog',null,{width:'min(440px,86vw)',maxHeight:'90vh',overflow:'auto',boxSizing:'border-box',padding:'20px',background:'#24183f',color:'white',border:'3px solid #eee',fontFamily:'RBUBoot,monospace',boxShadow:'0 8px 30px #000a'});
@@ -30,6 +36,10 @@
   const crowdInput=node('input',null,{width:'18px',height:'18px',accentColor:'#a8d5ae'});crowdInput.type='checkbox';crowdInput.checked=state.crowd;crowdInput.addEventListener('change',()=>change({crowd:crowdInput.checked}));crowdRow.append(crowdInput,node('span','Dynamic stadium crowd'));d.appendChild(crowdRow);
   const volumeRow=node('label','Crowd volume',{display:'block',fontSize:'12px',margin:'4px 0 12px'});
   const volume=node('input',null,{width:'100%',accentColor:'#a8d5ae'});volume.type='range';volume.min='0';volume.max='100';volume.step='1';volume.value=state.crowdVolume;volume.setAttribute('aria-label','Crowd volume');volume.addEventListener('input',()=>change({crowdVolume:Number(volume.value)}));volumeRow.appendChild(volume);d.appendChild(volumeRow);
+  const packRow=node('label',null,{display:'flex',gap:'10px',alignItems:'center',padding:'10px 0',fontSize:'12px'});
+  const packButton=node('button','IMPORT AUTHORIZED PACK',{background:'#42305c',border:'2px solid #eee',color:'white',padding:'8px 10px',font:'inherit'});packButton.type='button';packButton.addEventListener('click',()=>root.RBUAssetPacks?.openPicker());packRow.appendChild(packButton);
+  if(root.RBUAssetPacks){const active=root.RBUAssetPacks.list().filter(p=>root.RBUAssetPacks.active(p.category)?.id===p.id).length;packRow.appendChild(node('span',active+' active pack'+(active===1?'':'s'),{color:'#ddd'}));}
+  d.appendChild(packRow);
   d.appendChild(node('p','Offline broadcast options. Original gameplay and sound settings are unchanged.',{fontSize:'11px',lineHeight:'1.6',color:'#ddd'}));
   const actions=node('div',null,{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'8px',marginTop:'14px'});
   const credit=node('a','Upstream credits',{color:'#ddd',fontSize:'11px'});credit.href='upstream-credits.html';credit.target='_blank';credit.rel='noopener noreferrer';
@@ -40,7 +50,7 @@
   for(const type of ['keydown','keyup','keypress'])d.addEventListener(type,e=>e.stopPropagation());
   root.document.body.appendChild(d);d.showModal();
  }
- root.RBUBroadcastSettings={open,close,get:()=>({...state}),apply};
+ root.RBUBroadcastSettings={open,close,notify,get:()=>({...state}),apply};
  apply();
 })(window);
 

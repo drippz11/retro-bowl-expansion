@@ -36,3 +36,16 @@ The best near-term integrations are browser-friendly asset packs:
 - build an offline asset-pipeline plugin or script that validates dimensions, formats and authorization
 
 Direct SDK DLL loading, EA/Frostbite runtime patching or redistribution of game assets are not compatible with this browser build. Any asset pack must retain an explicit license and must not claim that the public SDK ships licensed roster, stadium or broadcast assets.
+
+## Implemented browser pack system
+
+The expansion now includes a validated JSON asset-pack importer in the broadcast settings dialog. It:
+
+- requires a supported pack version and authorization declaration;
+- accepts only signed-down browser-relative asset paths under `assets/packs/`;
+- supports audio, stadium, uniform, playbook, appearance, dynasty, broadcast and commentary categories;
+- stores packs in local browser storage;
+- supports activation, removal and duplicate-id replacement;
+- rejects unknown asset kinds, unsafe paths, duplicate paths and missing authorization.
+
+No proprietary Asset Editor assets are included or automatically distributed.
