@@ -535,7 +535,7 @@ test('verified pregame records select returning players and preserve mode and se
 });
 test('live network switch changes booth selection and full-name calls alternate without guessing names',()=>{
  let profile='cbs',now=10000;const calls=[];
- const voices=['David','Ryan','Eric','Guy','Brian','Daniel','George','Aaron','Tony','Jason','James','Lee','Mark','Andre'].map(name=>({name:'English '+name,lang:'en-US',localService:true}));
+ const voices=['David','Ryan','Eric','Guy','Brian','Daniel','George','Aaron','Tony','Jason','James','Lee','Mark','Andre'].map(name=>({name:'Natural English '+name,lang:'en-US',localService:true}));
  const root={RBUClassicBroadcast:{getStyle:()=>profile},performance:{now:()=>now},ds_map_find_value:(m,k)=>m?.[k],speechSynthesis:{getVoices:()=>voices,speak:u=>calls.push(u),cancel(){}},SpeechSynthesisUtterance:class{constructor(text){this.text=text}},addEventListener(){}};
  runInNewContext(readFileSync(new URL('./stat-commentary.js',import.meta.url),'utf8'),{window:root});
  const a=root.RBUStatCommentary,c={gmlpossession:0,gmldown:1,gmlkicking:0,gmlteam:[{name:'Georgia'},{name:'GT'}],gmlteam_score:[0,0],gmlquarter:1,gmlx_scrim:100,gmldrivedir:1},b={gmlstate:5,x:120},holder={gmlpmap:{fname:'Gunner',lname:'Stockton'},gmloffense:1,gmlposition:1};
@@ -547,4 +547,44 @@ test('live network switch changes booth selection and full-name calls alternate 
  root.RBUPregame={active:()=>true};assert.ok(a.pregame('Gunner Stockton recorded 2894 passing yards in 2025.','fox'));
  const intro=calls.at(-1);a.interrupt();a.observe(c,null,{},false);
  assert.equal(calls.at(-1),intro);assert.match(intro.text,/2894 passing yards/);
+});
+
+test('studio audio is selected only for authorized ESPN season story and other networks use speech',()=>{
+ const calls=[],clips=[];
+ const root={RBUClassicBroadcast:{getStyle:()=> 'espn'},performance:{now:()=>10000},speechSynthesis:{getVoices:()=>[{name:'Natural voice',lang:'en-US'}],speak:u=>calls.push(u),cancel(){}},SpeechSynthesisUtterance:class{constructor(text){this.text=text}},Audio:class{constructor(path){clips.push(path)}play(){return Promise.resolve()}pause(){}},addEventListener(){}};
+ runInNewContext(readFileSync(new URL('./stat-commentary.js',import.meta.url),'utf8'),{window:root});
+ const a=root.RBUStatCommentary;
+ assert.equal(a.pregame('verified story','espn','stockton-2025'),true);
+ assert.equal(clips[0],'assets/broadcast/stockton-2025.mp3');
+ assert.equal(a.pregame('new dynamic story','cbs','stockton-2025'),true);
+ assert.equal(calls[0].text,'new dynamic story');
+ assert.equal(clips.length,1);
+});
+
+test('studio chooses a natural voice and does not pick basic robotic system voices',()=>{
+ const root={setInterval:()=>1,addEventListener(){},speechSynthesis:{getVoices:()=>[]}};
+ runInNewContext(readFileSync(new URL('./stat-commentary.js',import.meta.url),'utf8'),{window:root});
+ const a=root.RBUStatCommentary;
+ const basic={name:'English David',lang:'en-US',localService:true},natural={name:'Natural English Maya',lang:'en-US',localService:false};
+ assert.equal(a.selectVoice('espn',[basic],true,true),null);
+ assert.equal(a.selectVoice('espn',[basic,natural],false,true),natural);
+ assert.equal(a.selectVoice('espn',[basic],true,false),basic);
+});
+
+test('modern network variants have distinct score geometry, live scores and native restoration',()=>{
+ const el=()=>({style:{},hidden:false,children:[],textContent:'',setAttribute(k,v){this[k]=v},appendChild(n){this.children.push(n)},replaceChildren(...v){this.children=v},remove(){},animate(){}});
+ const body=el(),native=el();native.getBoundingClientRect=()=>({left:100,width:700,height:50,bottom:640});
+ const g={away:{code:'UGA',name:'Georgia',color:'#ba0c2f'},home:{code:'GT',name:'Georgia Tech',color:'#9c844a'},awayScore:14,homeScore:10,quarterText:'3rd',clock:'4:18',down:'1st & 10',downPossession:0,scorebug:'espn'};
+ const ticks=[],root={innerWidth:1000,innerHeight:700,RBC27:{online:()=>false},RBCScorebug:{inspect:()=>({visible:true,game:g})},document:{body,querySelector:()=>native,createElement:el},setInterval:f=>{ticks.push(f);return ticks.length},clearInterval(){},addEventListener(){},matchMedia:()=>({matches:true})};
+ for(const file of ['broadcast-presentation.js','classic-broadcast.js'])runInNewContext(readFileSync(new URL('./'+file,import.meta.url),'utf8'),{window:root});
+ const paint=()=>ticks.forEach(f=>f());paint();
+ const bug=body.children.find(n=>n.id==='rbu-classic-scorebug');
+ assert.equal(bug.style.gridTemplateRows,'36% 64%');const old=bug.style.background;g.downPossession=1;paint();assert.notEqual(bug.style.background,old);
+ for(const style of ['fox','cbs','nbc','nfltnf','tnt','cw','abc','cfp','sec-style','big-ten-style','acc-style','nflespn','nflfox','nflnbc','nflnetflix','usa','flosports','swactv','classic-1990s','classic-2000s','classic-2010s']){
+  root.RBUClassicBroadcast.setStyle(style);paint();assert.equal(bug.children[1].textContent,'14');assert.equal(bug.children[3].textContent,'10');assert.equal(native.style.opacity,'0');
+  if(style==='fox')assert.equal(bug.style.gridTemplateRows,'68% 32%');
+  if(style==='nfltnf')assert.match(bug.style.clipPath,/polygon/);
+  if(style==='cw'){assert.equal(bug['data-layout'],'cw-condensed');assert.equal(bug.children[6].textContent,'CW');assert.equal(bug.children[6].style.color,'#ff5a12');}
+  if(style==='tnt')assert.equal(bug.style.borderRadius,'30px');
+ }
 });
