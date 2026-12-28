@@ -3,15 +3,53 @@
  */
 (function(root){
  'use strict';
- const crewProfiles={"cw":[1.04,1.06],"abc":[1.08,0.98],"espn":[1.12,0.94],"fox":[1.13,1.08],"cbs":[0.94,0.88],"nbc":[0.91,0.83],"tnt":[1.06,0.91],"usa":[1.02,1.12],"flosports":[1.17,1.16],"swactv":[1.09,1.19],"cfp":[0.98,0.92],"nflespn":[1.11,0.86],"nflfox":[1.15,1.02],"nflnbc":[0.89,0.79],"nfltnf":[1.01,0.97],"nflnetflix":[1.07,1.14],"classic-1990s":[0.92,1.01],"classic-2000s":[1.03,0.84],"classic-2010s":[1.05,0.96],"sec-style":[1.12,1.13],"big-ten-style":[0.97,1.04],"acc-style":[1.02,0.93]};
+ const crewProfiles={"cw":[1.14,1.00],"abc":[1.20,1.10],"espn":[1.22,1.12],"fox":[1.18,1.05],"cbs":[1.08,.92],"nbc":[1.01,.83],"tnt":[1.15,.96],"usa":[1.11,1.06],"flosports":[1.16,1.15],"swactv":[1.12,1.19],"cfp":[1.14,.99],"nflespn":[1.19,.91],"nflfox":[1.17,1.02],"nflnbc":[1.04,.87],"nfltnf":[1.10,.97],"nflnetflix":[1.13,1.14],"classic-1990s":[.98,.89],"classic-2000s":[1.03,.84],"classic-2010s":[1.07,.96],"sec-style":[1.21,1.13],"big-ten-style":[1.09,1.04],"acc-style":[1.11,.93]};
+ const boothPreference={cbs:['david','daniel','mark','alex','guy'],espn:['ryan','christopher','andrew','brian','jason'],abc:['eric','roger','brian','steffan'],fox:['guy','davis','tony','mark'],cw:['brian','james','jacob'],cfp:['daniel','alex','andrew'],nbc:['george','fred','oliver'],nflnbc:['fred','george','tom'],nflespn:['aaron','ryan','david'],nflfox:['tony','guy','eric'],nfltnf:['jason','lee','christopher'],'sec-style':['steffan','roger','ryan'],'big-ten-style':['tom','mark','lee'],'acc-style':['andrew','brian','daniel'],tnt:['davis','james','eddy']};
+ function activeNetwork(){
+  const explicit=root.RBUClassicBroadcast?.getStyle?.();
+  if(explicit&&explicit!=='native'&&crewProfiles[explicit])return explicit;
+  const game=root.RBCScorebug?.inspect?.()?.game,detected=root.RBUBroadcastPresentation?.profileFor(game)||String(game?.scorebug||'').toLowerCase();
+  return crewProfiles[detected]?detected:'espn';
+ }
+ function selectVoice(profile,available,live=true){
+  const english=available.filter(v=>/^en(?:-|$)/i.test(v.lang||'')&&!/\bfemale\b/i.test(v.name||''));
+  const male=english.filter(v=>/\b(male|alex|fred|daniel|aaron|gordon|lee|oliver|tom|ralph|reed|rocko|eddy|albert|bruce|david|mark|guy|ryan|christopher|eric|roger|brian|andrew|steffan|davis|jason|tony|jacob|george|james)\b/i.test(v.name||''));
+  const pool=(male.length?male:english).slice().sort((a,b)=>Number(!!b.localService)-Number(!!a.localService)||String(a.name).localeCompare(String(b.name)));
+  if(!pool.length)return null;
+  // Assign a distinct booth to each network until the installed inventory is
+  // exhausted. Shared voices still receive unique rate/pitch and phrasing.
+  const assigned=new Map(),used=new Set();
+  for(const id of Object.keys(crewProfiles)){
+   const pref=boothPreference[id]||[];
+   const preferred=pool.filter(v=>pref.some(n=>new RegExp('\\b'+n+'\\b','i').test(v.name)));
+   const choices=[...preferred,...pool];
+   const voice=choices.find(v=>!used.has(v))||choices[Object.keys(crewProfiles).indexOf(id)%choices.length];
+   assigned.set(id,voice);used.add(voice);
+  }
+  const lead=assigned.get(profile)||pool[0];
+  if(live||pool.length<2)return lead;
+  return pool[(pool.indexOf(lead)+1)%pool.length];
+ }
+ let speakingMode='',speakingProfile='';
+ const nameUses=new Map(),surnames=new Map();
+ function surname(full){const parts=String(full).trim().split(/\s+/);if(parts.length>1&&/^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(parts.at(-1)))parts.pop();return parts.length>1?parts.at(-1):String(full);}
+ function mixNames(line,candidates,commit=true){
+  let out=line;
+  for(const full of new Set(candidates.filter(n=>typeof n==='string'&&n.trim()&&n.includes(' ')).sort((a,b)=>b.length-a.length))){
+   if(!out.includes(full))continue;
+   const n=nameUses.get(full)||0;if(commit)nameUses.set(full,n+1);
+   if(n%3===1||n%3===2)out=out.split(full).join(surnames.get(full)||surname(full));
+  }
+  return out;
+ }
  let namedPlayer=null, pendingCatch=null, nativeDriven=false, passer='', lastCarrier='', eventController=null, eventState=-1, speechPriority=0, scoringSnapshot=null, carrierSnapshot=null, passInFlight=false, kickSnapshot=null;
  let current=null, totals=null, play=null, lastAt=0,lastText='',speaking=null,enabled=true,lastDown='',quarter=0;
  const catchRotation={deep:0,short:0};
  const callRotation={};
  function rotateCall(key,lines){const i=callRotation[key]||0;callRotation[key]=i+1;return lines[i%lines.length];}
  const fresh=()=>({snaps:0,passAttempts:0,completions:0,interceptions:0,explosives:0,thirdAttempts:0,thirdMade:0});
- function reset(c){nativeDriven=false;pendingCatch=null;namedPlayer=null;current=c;totals=[fresh(),fresh()];play=null;lastAt=0;lastText='';lastDown='';quarter=0;}
- function interrupt(){if(speaking){try{if(speaking.audio){speaking.audio.pause();}else root.speechSynthesis.cancel();}catch(_){}speaking=null;}speechPriority=0;}
+ function reset(c){nameUses.clear();surnames.clear();nativeDriven=false;pendingCatch=null;namedPlayer=null;current=c;totals=[fresh(),fresh()];play=null;lastAt=0;lastText='';lastDown='';quarter=0;}
+ function interrupt(force=false){if(!force&&speakingMode==='pregame'&&root.RBUPregame?.active?.())return;if(speaking){try{if(speaking.audio){speaking.audio.pause();}else root.speechSynthesis.cancel();}catch(_){}speaking=null;}speechPriority=0;speakingMode='';speakingProfile='';}
  function team(c,side){
   try{const n=root.ds_map_find_value(c.gmlteam[side],'name');if(typeof n==='string'&&n.trim())return n.trim().slice(0,70);}catch(_){}
   return side===0?'The visiting team':'The home team';
@@ -25,12 +63,12 @@
  function recordingFor(profile,line){return recordings.get(profile+'\n'+line)||null;}
  function speak(line,S,now,overrideProfile=null,pregame=false,live=false,priority=false,callPriority=0){
   if(!line||(!priority&&(line===lastText||S.cur||speaking||(!pregame&&now-lastAt<(live?900:7500))||now-(S.spokeAt||0)<350)))return false;
-  const recordingProfile=overrideProfile||root.RBUBroadcastPresentation?.profileFor(root.RBCScorebug?.inspect?.()?.game)||'espn';
+  const recordingProfile=overrideProfile||activeNetwork();
   const clip=recordingFor(recordingProfile,line);
   if(clip&&typeof root.Audio==='function'){
    try{
     const audio=new root.Audio(clip);audio.volume=.85;
-    const token={audio};speaking=token;speechPriority=callPriority;lastText=line;lastAt=now;
+    const token={audio};speaking=token;speakingMode=pregame?'pregame':'live';speakingProfile=recordingProfile;speechPriority=callPriority;lastText=line;lastAt=now;
     const fallback=()=>{if(speaking!==token)return;speaking=null;speechPriority=0;recordings.delete(recordingProfile+'\n'+line);speak(line,S,root.performance.now(),overrideProfile,pregame,live,true,callPriority);};
     audio.onended=()=>{if(speaking===token){speaking=null;speechPriority=0;}};
     audio.onerror=fallback;Promise.resolve(audio.play()).catch(fallback);return true;
@@ -39,28 +77,19 @@
   if(!root.speechSynthesis||typeof root.SpeechSynthesisUtterance!=='function')return false;
   try{
    const u=new root.SpeechSynthesisUtterance(line);u.lang='en-US';u.volume=.85;
-   const profile=overrideProfile||root.RBUBroadcastPresentation?.profileFor(root.RBCScorebug?.inspect?.()?.game)||'espn';
-   const index=Math.max(0,root.RBUBroadcastPresentation?.profiles.indexOf(profile)??0);
+   const profile=recordingProfile;
    const style=crewProfiles[profile]||crewProfiles.espn;u.rate=style[0];u.pitch=style[1];
    if(live){const energy=intensity(current);u.rate*=.92+energy*.23;u.pitch*=.85+energy*.35;u.volume=.65+energy*.35;}
-   // Only use explicitly recognized male English voices; never fall back to an unknown default.
-   const voices=root.speechSynthesis.getVoices().filter(x=>/^en(?:-|$)/i.test(x.lang)&&/\b(male|alex|fred|daniel|aaron|gordon|lee|oliver|tom|ralph|reed|rocko|eddy|albert|bruce|david|mark|guy|ryan|christopher|eric|roger|brian|andrew|steffan|davis|jason|tony|jacob|george|james)\b/i.test(x.name)&&!/\bfemale\b/i.test(x.name));
-   // Some browsers expose only generic voice names or load voices asynchronously.
-   if(!voices.length)voices.push(...root.speechSynthesis.getVoices().filter(x=>/^en(?:-|$)/i.test(x.lang)));
-   if(!voices.length)return false;
-   const local=voices.filter(x=>x.localService);const pool=local.length?local:voices;
-   const choices=pool.slice().sort((a,b)=>a.name.localeCompare(b.name));
-   // Select a stable distinct booth partner for analysis when another voice is installed.
-   const v=choices.length?choices[(Object.keys(crewProfiles).indexOf(profile)*2+(live?0:1)+choices.length*2)%choices.length]:null;
-   if(!live){u.rate=.95+(style[0]-1)*.45;u.pitch=1.04+(style[1]-1)*.45;}
-
+   const v=selectVoice(profile,root.speechSynthesis.getVoices(),live||pregame);
+   if(!v)return false;
+   if(!live&&!pregame){u.rate=.98+(style[0]-1)*.60;u.pitch=1+(style[1]-1)*.60;}
    if(live&&/uprights|kick is on its way|field goal attempt|ball is in the air|kick away|kick is away/i.test(line)){u.rate=Math.max(1.02,u.rate);u.pitch=Math.max(1.04,u.pitch);u.volume=.9;}
    if(v)u.voice=v;
-   u.onend=u.onerror=()=>{if(speaking===u){speaking=null;speechPriority=0;}};speaking=u;speechPriority=callPriority;lastText=line;lastAt=now;root.speechSynthesis.speak(u);return true;
+   u.onend=u.onerror=()=>{if(speaking===u){speaking=null;speechPriority=0;}};speaking=u;speakingMode=pregame?'pregame':'live';speakingProfile=profile;speechPriority=callPriority;lastText=line;lastAt=now;root.speechSynthesis.speak(u);return true;
   }catch(_){speaking=null;speechPriority=0;return false;}
  }
  function playerName(p){
-  try{if(!p)return '';const map=p.gmlpmap; if(map==null||map===-4)return '';const first=root.ds_map_find_value(map,'fname'),last=root.ds_map_find_value(map,'lname');return [first,last].filter(x=>typeof x==='string'&&x.trim()).join(' ').trim();}catch(_){return '';}
+  try{if(!p)return '';const map=p.gmlpmap; if(map==null||map===-4)return '';const first=root.ds_map_find_value(map,'fname'),last=root.ds_map_find_value(map,'lname');const full=[first,last].filter(x=>typeof x==='string'&&x.trim()).join(' ').trim();if(full&&typeof last==='string'&&last.trim())surnames.set(full,last.trim());return full;}catch(_){return '';}
  }
  // Snapshot the names, not mutable engine objects; the engine may recycle a
  // player instance or clear the ball holder at the whistle.
@@ -107,7 +136,9 @@
 
  }
  function nativeCall(keys,c,b,holder,S,stopAudio,pri=2){
-  if(!enabled||!c||!b||root.document?.hidden||root.RBC27?.online?.()||root.RBC27CareerStart?.practice?.()||!root.speechSynthesis||typeof root.SpeechSynthesisUtterance!=='function')return false;
+  if(root.RBUPregame?.active?.()&&speakingMode==='pregame')return true;
+  if(!c||!b||root.document?.hidden||root.RBC27?.online?.()||root.RBC27CareerStart?.practice?.()||!root.speechSynthesis||typeof root.SpeechSynthesisUtterance!=='function')return false;
+  const selectedProfile=activeNetwork();if(speaking&&speakingProfile&&speakingProfile!==selectedProfile)interrupt(true);
   // Do not let incidental chatter interrupt a scoring or turnover call.
   if(speaking&&speechPriority>pri)return true;
   // Named live action may supersede queued prerecorded chatter.
@@ -121,8 +152,8 @@
   const defensiveName=holder&&(holder.gmloffense===false||holder.gmloffense===0)?name:'';
   const qb=passer||(holder?.gmloffense&&Number(holder.gmlposition)===1?name:'');
   const runner=offensiveName||lastCarrier;
-  const profile=root.RBUBroadcastPresentation?.profileFor(root.RBCScorebug?.inspect?.()?.game)||'espn';
-  const style=crewProfiles[profile]||crewProfiles.espn, fast=style[0]>1.05, energy=intensity(c);
+  const profile=selectedProfile;
+  const style=crewProfiles[profile]||crewProfiles.espn, fast=style[0]>=1.16, energy=intensity(c);
   const gain=Math.round((Number(b.gmlxdead??b.x)-Number(c.gmlx_scrim))*(Number(c.gmldrivedir)||1)/20);
   let line='';
   const ordinary=down>=1&&down<=4&&!Number(c.gmlkicking);
@@ -169,12 +200,17 @@
   // A second action call can arrive in the same frame as a catch. Don't cut
   // the player's name off for incidental running commentary.
   if(speaking&&speechPriority===pri&&pri<3&&root.performance.now()-lastAt<350&&!(offensiveName&&line.includes(offensiveName)&&!lastText.includes(offensiveName)))return true;
-  stopAudio();interrupt();const handled=speak(line,S,root.performance.now(),profile,false,true,true,pri);
+  const named=[name,offensiveName,defensiveName,qb,runner,snapshot?.name,kickSnapshot?.name];
+  const spokenLine=mixNames(line,named,false);
+  stopAudio();interrupt();const handled=speak(spokenLine,S,root.performance.now(),profile,false,true,true,pri);
+  if(handled)mixNames(line,named,true);
   if(handled)nativeDriven=true;
   return handled;
  }
  function observe(c,b,S,audioOn){
-  if(!enabled||!audioOn||!c||!b||root.document?.hidden||root.RBC27?.online?.()||root.RBC27CareerStart?.practice?.()){
+  if(root.RBUPregame?.active?.())return;
+  if(!enabled)return;
+  if(!audioOn||!c||!b||root.document?.hidden||root.RBC27?.online?.()||root.RBC27CareerStart?.practice?.()){
    interrupt();if(!c||c!==current){reset(null);}return;
   }
   if(c!==current||!totals)reset(c);
@@ -227,7 +263,7 @@
   if(success&&valid&&gain>=20)t.explosives++;
   if(p.down===3){t.thirdAttempts++;if(success&&(state===6||(valid&&gain>=p.need-.1)))t.thirdMade++;}
  }
- root.RBUStatCommentary={registerRecording,recordingFor,observe,interrupt,nativeEvent,nativeCall,playerName,scoringPlay(c,side){return c===eventController&&scoringSnapshot?.side===side&&root.performance.now()-scoringSnapshot.at<6000?{...scoringSnapshot}:null;},capturePlayer(controller,player,name){if(typeof name==='string'&&name.trim()&&player?.gmloffense)namedPlayer={controller,player,name:name.trim().slice(0,80),at:root.performance.now()};},pregame(line,profile){if(!enabled)return false;interrupt();return speak(line,root.rbuCommentary||{},root.performance.now(),profile,true);},setEnabled(v){enabled=!!v;if(!enabled)interrupt();},crewProfiles,intensity,snapshot(){return totals?totals.map(x=>({...x})):null;}};
+ root.RBUStatCommentary={registerRecording,recordingFor,observe,interrupt,nativeEvent,nativeCall,playerName,scoringPlay(c,side){return c===eventController&&scoringSnapshot?.side===side&&root.performance.now()-scoringSnapshot.at<6000?{...scoringSnapshot}:null;},capturePlayer(controller,player,name){if(typeof name==='string'&&name.trim()&&player?.gmloffense)namedPlayer={controller,player,name:name.trim().slice(0,80),at:root.performance.now()};},pregame(line,profile){interrupt(true);return speak(line,root.rbuCommentary||{},root.performance.now(),profile,true,false,true,2);},setEnabled(v){enabled=!!v;},crewProfiles,activeNetwork,selectVoice,mixNames,intensity,snapshot(){return totals?totals.map(x=>({...x})):null;}};
  // Warm up the browser voice inventory and unlock speech on user interaction.
  root.speechSynthesis?.getVoices();
  function unlockSpeech(){try{const synth=root.speechSynthesis;if(!synth)return;synth.getVoices();if(synth.paused)synth.resume();}catch(_){}}
