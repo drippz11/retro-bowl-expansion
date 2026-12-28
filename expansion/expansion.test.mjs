@@ -420,3 +420,23 @@ test('Past seasons and all-time teams have 24 distinct portraits with stable ret
  pack.players.reverse();
  assert.deepEqual(validate(pack).players.map(face).reverse(),first);
 });
+
+test('broadcast native result graphics classify transitions without repeated calls or false kicks',()=>{
+ const root={setInterval:()=>1,clearInterval(){},addEventListener(){}};
+ runInNewContext(readFileSync(new URL('./broadcast-presentation.js',import.meta.url),'utf8'),{window:root});
+ const a=root.RBUBroadcastPresentation;
+ for(const [state,kind] of [[7,'incomplete'],[9,'interception'],[11,'sack'],[12,'safety'],[13,'fumble']]){
+  const e=a.resultEvent(state,3,2,false,0,'');
+  assert.equal(e.kind,kind);
+  assert.equal(e.side,[9,12].includes(state)?1:0);
+  assert.equal(a.resultEvent(state,state,2,false,0,''),null);
+ }
+ assert.equal(a.resultEvent(15,3,4,true,1,'').kind,'field-goal-missed');
+ assert.equal(a.resultEvent(15,3,4,false,1,''),null);
+ assert.equal(a.resultEvent(14,3,6,true,0,'').kind,'extra-point');
+ assert.equal(a.resultEvent(15,3,6,true,0,'').kind,'extra-point-missed');
+ assert.equal(a.resultEvent(7,3,2,false,-1,''),null);
+ const g={away:{name:'Georgia'},home:{name:'BYU'},awayScore:0,homeScore:0};
+ assert.equal(a.message('interception',g,1,a.resultEvent(9,3,2,false,0,'Actual Defender')).name,'Actual Defender');
+ assert.equal(a.message('incomplete',g,0,null).detail,'PASS NOT COMPLETED');
+});
