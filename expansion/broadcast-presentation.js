@@ -8,7 +8,7 @@
   'classic-1990s':['90s CLASSIC','#1a1a1a','#edbb55','split'],'classic-2000s':['00s CLASSIC','#30415a','#d8eaff','wipe'],'classic-2010s':['10s CLASSIC','#182031','#f2c84b','slam'],
   'sec-style':['SEC-INSPIRED','#173e70','#ffcf47','rise'],'big-ten-style':['BIG TEN-INSPIRED','#00496e','#87deff','slash'],'acc-style':['ACC-INSPIRED','#1d315a','#d7e4ff','zoom']
  };
- let enabled=true,layer=null,match=null,previous=null,shownUntil=0,seenIntro=false,pendingScore=null,injuryConditions=new Map(),nextInjuryPoll=0; const keys=Object.keys(profiles);
+ let lastBallState=null; let enabled=true,layer=null,match=null,previous=null,shownUntil=0,seenIntro=false,pendingScore=null,injuryConditions=new Map(),nextInjuryPoll=0; const keys=Object.keys(profiles);
  const text=t=>String(t??'').slice(0,80);
  const team=t=>text(t?.name||t?.code||'TEAM').toUpperCase();
  function create(){
@@ -25,6 +25,14 @@
   if(['fox','nflfox','tnt','swactv','sec-style'].includes(id))return 'split';
   return 'ribbon';
  }
+ // Native ball states, independent of commentary audio and score changes.
+ function resultEvent(state,previous,down,kicking,side,holderName){
+  if(state===previous||![0,1].includes(side))return null;
+  const kind=({7:'incomplete',9:'interception',11:'sack',12:'safety',13:'fumble',15:down===6?'extra-point-missed':'field-goal-missed'})[state]||(state===14&&down===6?'extra-point':null);
+  if(!kind)return null;
+  if(state===15&&!kicking&&down!==6)return null;
+  return {side:state===9||state===12?1-side:side,kind,name:holderName||''};
+ }
  function scoreEvent(previous,scores,play){
   const d=scores.map((v,i)=>v-previous[i]),side=d[0]>0&&d[1]===0?0:d[1]>0&&d[0]===0?1:-1;
   if(side<0)return null;
@@ -38,6 +46,8 @@
   const compatible=play&&play.side===side&&(kind==='td'?['run','catch'].includes(play.kind):play.kind===kind);
   const p=compatible?play:null;
   const yards=Number.isInteger(p?.yards)&&p.yards>0?p.yards:null;
+  const events={'incomplete':['INCOMPLETE PASS','PASS NOT COMPLETED'],'interception':['INTERCEPTION','DEFENSE TAKES POSSESSION'],'sack':['SACK','QUARTERBACK BROUGHT DOWN'],'safety':['SAFETY','TWO POINTS'],'fumble':['FUMBLE','LOOSE FOOTBALL'],'field-goal-missed':['FIELD GOAL','NO GOOD'],'extra-point':['EXTRA POINT','KICK IS GOOD'],'extra-point-missed':['EXTRA POINT','NO GOOD']};
+  if(events[kind])return {title:events[kind][0],detail:events[kind][1],name:p?.name||team(t),team:team(t),code:text(t?.code||t?.name||'').toUpperCase(),color:/^#[0-9a-f]{6}$/i.test(t.color||'')?t.color:null,score:g.awayScore+' – '+g.homeScore};
   const title=kind==='injury'?'INJURY UPDATE':kind==='td'?'TOUCHDOWN':kind==='field-goal'?'FIELD GOAL':'2-POINT CONVERSION';
   const detail=kind==='injury'?'INJURED PLAYER':kind==='field-goal'?(yards?yards+'-YARD FIELD GOAL':'FIELD GOAL IS GOOD'):kind==='conversion'?'CONVERSION IS GOOD':yards?yards+'-YARD '+(p.kind==='catch'?'CATCH':'RUN'):'TOUCHDOWN';
   return {title,detail,name:p?.name||team(t),team:team(t),code:text(t?.code||t?.name||'').toUpperCase(),color:/^#[0-9a-f]{6}$/i.test(t.color||'')?t.color:null,score:g.awayScore+' – '+g.homeScore};
@@ -129,7 +139,7 @@
  }
  function tick(){
   try{
-   if(!enabled||!root.RBC27||root.RBC27.online()||root.RBC27CareerStart?.practice?.()||root.RBC27H2HGameplay?.suppressScorebug){match=null;previous=null;hide();return;}
+   if(!enabled||!root.RBC27||root.RBC27.online()||root.RBC27CareerStart?.practice?.()||root.RBC27H2HGameplay?.suppressScorebug){match=null;previous=null;lastBallState=null;hide();return;}
    const info=root.RBCScorebug?.inspect?.(),g=info?.game;
    if(!g?.away||!g?.home){match=null;previous=null;hide();return;}
    const key=root.RBC27.controller?.();
@@ -137,7 +147,7 @@
    const scores=[Number(g.awayScore),Number(g.homeScore)];
    if(scores.some(n=>!Number.isInteger(n)||n<0))return;
    const profile=profiles[activeProfile(g)]||profiles.espn;
-   if(key!==match){match=key;previous=scores;seenIntro=false;pendingScore=null;injuryConditions=new Map();nextInjuryPoll=0;}
+   if(key!==match){match=key;previous=scores;lastBallState=null;seenIntro=false;pendingScore=null;injuryConditions=new Map();nextInjuryPoll=0;}
    if(!seenIntro){seenIntro=true;}
    else if(previous&&scores.some((v,i)=>v!==previous[i])){
     const side=scores.findIndex((v,i)=>v>previous[i]);
@@ -160,12 +170,23 @@
    }
    // Do not cover the next live snap or leave the graphic in menus.
    const ball=root.RBDefense?.ball?.();
+   if(ball&&Number(key.gmlstate)===2){
+    const st=Number(ball.gmlstate);
+    if(lastBallState!==null){
+     const evt=resultEvent(st,lastBallState,Number(key.gmldown),!!Number(key.gmlkicking),Number(key.gmlpossession),'');
+     if(evt&&!root.RBUPregame?.active?.()){
+      show(evt.kind,g,profile,evt.side,evt);
+      if(evt.kind==='incomplete'||evt.kind==='sack')shownUntil=Date.now()+1700;
+     }
+    }
+    lastBallState=st;
+   }else lastBallState=null;
    if(ball&&[1,2,3,5].includes(Number(ball.gmlstate))&&Number(key.gmlstate)===2&&shownUntil&&shownUntil-Date.now()<2600)hide();
    if(shownUntil&&Date.now()>shownUntil)hide();
   }catch(_){hide();}
  }
  function activeProfile(g){const style=root.RBUClassicBroadcast?.getStyle?.();return style&&style!=='native'&&profiles[style]?style:profiles[g?.scorebug]?g.scorebug:'espn';}
- root.RBUBroadcastPresentation={profiles:keys,profileFor:activeProfile,family,scoreEvent,message,scanInjuries,theme(id){const p=profiles[id];return p?{label:p[0],bg:p[1],accent:p[2],index:keys.indexOf(id)}:null;},setEnabled(v){enabled=!!v;if(!enabled)hide();}};
+ root.RBUBroadcastPresentation={profiles:keys,profileFor:activeProfile,family,resultEvent,scoreEvent,message,scanInjuries,theme(id){const p=profiles[id];return p?{label:p[0],bg:p[1],accent:p[2],index:keys.indexOf(id)}:null;},setEnabled(v){enabled=!!v;if(!enabled)hide();}};
  const timer=root.setInterval(tick,150);
  root.addEventListener('pagehide',()=>{root.clearInterval(timer);hide();});
 })(window);
