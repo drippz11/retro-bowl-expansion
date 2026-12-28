@@ -434,6 +434,8 @@ test('broadcast native result graphics classify transitions without repeated cal
  assert.equal(a.resultEvent(15,3,4,true,1,'').kind,'field-goal-missed');
  assert.equal(a.resultEvent(15,3,4,false,1,''),null);
  assert.equal(a.resultEvent(14,3,6,true,0,'').kind,'extra-point');
+ assert.equal(a.resultEvent(14,3,6,false,0,''),null);
+ assert.equal(a.resultEvent(15,3,6,false,0,''),null);
  assert.equal(a.resultEvent(15,3,6,true,0,'').kind,'extra-point-missed');
  assert.equal(a.resultEvent(7,3,2,false,-1,''),null);
  const g={away:{name:'Georgia'},home:{name:'BYU'},awayScore:0,homeScore:0};
