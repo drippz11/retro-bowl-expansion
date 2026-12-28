@@ -57,9 +57,15 @@
   const bug=root.document?.querySelector?.('canvas#rbc-scorebug');
   const r=bug?.getBoundingClientRect?.(),vw=root.innerWidth;
   if(!r||!Number.isFinite(r.bottom)||!Number.isFinite(r.left)||r.width<100||r.height<10||!Number.isFinite(vw))return null;
-  const width=Math.min(Math.max(r.width,Math.min(r.width*1.38,vw-18)),Math.max(220,vw-12),980);
-  const height=Math.max(30,Math.min(64,r.height*1.03));
-  return {width,height,left:Math.max(2,Math.min(r.left+(r.width-width)/2,vw-width-2)),top:Math.max(0,Math.min(r.bottom-height,(Number.isFinite(root.innerHeight)?root.innerHeight:r.bottom)-height)),bottom:r.bottom};
+  const field=root.document?.getElementById?.('canvas')?.getBoundingClientRect?.();
+  const usable=field?.width>260?Math.min(vw,field.width):vw;
+  // Float above the field edge like a television score graphic, with a wider
+  // mobile proportion so scores and down-distance remain readable.
+  const width=Math.min(980,Math.max(220,usable*(usable<650?.92:.55)));
+  const height=Math.max(32,Math.min(63,r.height*.9));
+  const inset=usable<650?Math.max(5,height*.25):Math.max(16,Math.min(52,(field?.height||root.innerHeight||r.bottom)*.064));
+  const bottom=Math.min(r.bottom,(Number.isFinite(root.innerHeight)?root.innerHeight:r.bottom))-inset;
+  return {width,height,left:Math.max(2,Math.min(r.left+(r.width-width)/2,vw-width-2)),top:Math.max(0,bottom-height),bottom};
  }
  function collegeResult(kind,g,side,m,color,dock,id='espn'){
   const routine=['out-of-bounds','incomplete','sack','first-down','turnover'].includes(kind);
