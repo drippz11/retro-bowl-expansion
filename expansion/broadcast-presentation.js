@@ -4,7 +4,7 @@
 (function(root){
  'use strict';
  const profiles={
-  cw:['CW','#7929a8','#e8aaff','rise'],abc:['ABC','#142c56','#bcd7ff','slide'],espn:['ESPN','#8e1024','#fff','slash'],fox:['FOX','#172d53','#f5d148','split'],cbs:['CBS','#174376','#a9dbff','zoom'],nbc:['NBC','#35234d','#edc9ff','wipe'],tnt:['TNT','#333941','#e9cb8f','slam'],usa:['USA','#672030','#ffb8ad','rise'],flosports:['FLOSPORTS','#0c4e4c','#7cf4c5','slide'],swactv:['SWAC TV','#64203a','#f9c44e','split'],cfp:['PLAYOFF','#262119','#efcb77','zoom'],nflespn:['MONDAY NIGHT','#8f1d13','#e1d4cd','slash'],nflfox:['FOX PRO','#172844','#eed266','slam'],nflnbc:['SUNDAY NIGHT','#211c48','#e2dcff','wipe'],nfltnf:['THURSDAY NIGHT','#124b65','#9ee6ff','slide'],nflnetflix:['HOLIDAY FOOTBALL','#800f19','#ffeded','zoom'],
+  cw:['CW','#181818','#ff5a12','slide'],abc:['ABC','#142c56','#bcd7ff','slide'],espn:['ESPN','#8e1024','#fff','slash'],fox:['FOX','#172d53','#f5d148','split'],cbs:['CBS','#174376','#a9dbff','zoom'],nbc:['NBC','#35234d','#edc9ff','wipe'],tnt:['TNT','#333941','#e9cb8f','slam'],usa:['USA','#672030','#ffb8ad','rise'],flosports:['FLOSPORTS','#0c4e4c','#7cf4c5','slide'],swactv:['SWAC TV','#64203a','#f9c44e','split'],cfp:['PLAYOFF','#262119','#efcb77','zoom'],nflespn:['MONDAY NIGHT','#8f1d13','#e1d4cd','slash'],nflfox:['FOX PRO','#172844','#eed266','slam'],nflnbc:['SUNDAY NIGHT','#211c48','#e2dcff','wipe'],nfltnf:['THURSDAY NIGHT','#124b65','#9ee6ff','slide'],nflnetflix:['HOLIDAY FOOTBALL','#800f19','#ffeded','zoom'],
   'classic-1990s':['90s CLASSIC','#1a1a1a','#edbb55','split'],'classic-2000s':['00s CLASSIC','#30415a','#d8eaff','wipe'],'classic-2010s':['10s CLASSIC','#182031','#f2c84b','slam'],
   'sec-style':['SEC-INSPIRED','#173e70','#ffcf47','rise'],'big-ten-style':['BIG TEN-INSPIRED','#00496e','#87deff','slash'],'acc-style':['ACC-INSPIRED','#1d315a','#d7e4ff','zoom']
  };
@@ -72,8 +72,11 @@
   const points=({td:6,'field-goal':3,conversion:2,'extra-point':1,safety:2})[kind];
   const height=routine?32:Math.min(92,Math.max(52,dock.height*1.45));
   if(dock.top<height+4)return false;
-  const width=routine?Math.min(dock.width,310):dock.width;
-  Object.assign(layer.style,{left:(dock.left+(side===1?dock.width-width:0))+'px',transform:'none',top:(dock.top-height-4)+'px',bottom:'auto',width:width+'px',height:height+'px',border:'0',padding:'0',borderRadius:'0',fontFamily:'Arial, sans-serif',textAlign:'left',boxShadow:'0 4px 14px #0007',background:'linear-gradient(105deg,'+color+',#101014 75%)',overflow:'hidden'});
+  const width=routine?Math.min(dock.width,310):dock.width;const profileFamily=family(id), motion=profiles[id]?.[3]||'rise';
+  Object.assign(layer.style,{left:(dock.left+(side===1?dock.width-width:0))+'px',transform:'none',top:(dock.top-height-4)+'px',bottom:'auto',width:width+'px',height:height+'px',border:'0',padding:'0',borderRadius:id==='tnt'?'24px':id==='nflnetflix'?'12px':profileFamily==='cinematic'?'8px':'0',fontFamily:'Arial, sans-serif',textAlign:'left',boxShadow:'0 4px 14px #0007',background:'linear-gradient(105deg,'+color+',#101014 75%)',overflow:'hidden'});
+  if(id==='cw')Object.assign(layer.style,{background:'linear-gradient(90deg,'+color+',#171717 75%)',borderLeft:'5px solid #ff5a12',borderRadius:'0',fontFamily:'Arial Narrow, Impact, Arial, sans-serif'});
+  if(id==='cbs')Object.assign(layer.style,{background:'linear-gradient(110deg,'+color+',#102c4c)',borderTop:'2px solid #d2e7fa'});
+  if(id==='tnt')layer.style.background='linear-gradient(95deg,#151719,'+color+' 30%,#17191b)';
   const rail=node('',{display:'grid',height:'100%',gridTemplateColumns:routine?'5px minmax(0,1fr) auto':'minmax(62px,.8fr) minmax(0,4fr) minmax(45px,.65fr)',alignItems:'stretch'});
   const flag=node(routine?'':m.code,{display:'grid',placeItems:'center',background:'repeating-linear-gradient(135deg,#ffffff17 0 2px,transparent 2px 13px),'+color,fontSize:'clamp(14px,2vw,24px)',fontWeight:'900',letterSpacing:'.04em',textShadow:'0 1px 3px #000',overflow:'hidden'});
   const copy=node('',{display:'flex',flexDirection:'column',justifyContent:'center',minWidth:'0',padding:'3px 10px',borderTop:'3px solid '+color});
@@ -81,12 +84,12 @@
   copy.appendChild(title);
   const info=['halftime','final'].includes(kind)?team(g.away)+' '+g.awayScore+'  •  '+team(g.home)+' '+g.homeScore:[m.name!==m.team?m.name.toUpperCase():'',m.detail!==m.title?m.detail:''].filter(Boolean).join('  •  ');
   if(!routine&&info)copy.appendChild(node(info,{fontSize:'clamp(9px,1.25vw,14px)',fontWeight:'600',marginTop:'4px',color:'#e0e6ed',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}));
-  const tag=node(points?'+'+points:routine?'PLAY':'CFB',{background:points?color:'#26333e',display:'grid',placeItems:'center',padding:'0 6px',fontWeight:'900',fontSize:points?'clamp(19px,3.2vw,36px)':'clamp(9px,1.2vw,13px)',textShadow:'0 1px 2px #000'});
+  const tag=node(points?'+'+points:routine?'PLAY':profiles[id]?.[0]||'CFB',{background:points?color:'#26333e',display:'grid',placeItems:'center',padding:'0 6px',fontWeight:'900',fontSize:points?'clamp(19px,3.2vw,36px)':'clamp(9px,1.2vw,13px)',textShadow:'0 1px 2px #000'});
   rail.appendChild(flag);rail.appendChild(copy);rail.appendChild(tag);layer.appendChild(rail);layer.hidden=false;
   const duration=routine?1500:3100;
   if(!root.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches){
    const clip=side===0?'inset(0 100% 0 0)':'inset(0 0 0 100%)';
-   layer.animate?.([{clipPath:'inset(100% 0 0 0)',opacity:0,offset:0},{clipPath:'inset(0)',opacity:1,offset:.13},{clipPath:'inset(0)',opacity:1,offset:.89},{clipPath:'inset(100% 0 0 0)',opacity:0,offset:1}],{duration,easing:'linear'});
+   const enter=moves[motion]||moves.rise;layer.animate?.([{...enter[0],offset:0},{...enter[1],offset:.15},{...enter[1],offset:.88},{...enter[0],offset:1}],{duration,easing:'linear'});
    flag.animate?.([{clipPath:clip},{clipPath:'inset(0)'}],{duration:440,easing:'cubic-bezier(.2,.8,.2,1)'});
    copy.animate?.([{opacity:0,translate:'0 11px'},{opacity:1,translate:'0 0'}],{duration:280,delay:150,fill:'both'});
    if(points)tag.animate?.([{opacity:.25,scale:'.7'},{opacity:1,scale:'1.08'},{opacity:1,scale:'1'}],{duration:410,delay:220,fill:'both'});
@@ -100,7 +103,11 @@
   layer.replaceChildren();Object.assign(layer.style,{left:'50%',transform:'translateX(-50%)',height:'auto',fontFamily:'RBUBoot,monospace',textAlign:'center',top:'auto',bottom:'10%',width:'min(88vw,700px)',borderRadius:'2px',padding:'0',background:'#0a111c',border:'2px solid '+accent});
   const m=message(kind,g,side,play),color=m.color||bg;
   if(play?.nativeDetail&&(!play.yards||!['td','field-goal','field-goal-missed'].includes(kind)))m.detail=play.nativeDetail;
-  if(['espn','abc','cfp','sec-style','fox','nflfox','nbc','nflnbc','nfltnf'].includes(id)){const dock=collegeDock();if(dock&&collegeResult(kind,g,side,m,color,dock,id))return;}
+  if(!id.startsWith('classic-')){
+   const currentBug=root.document?.getElementById?.('rbu-classic-scorebug'),r=currentBug&&!currentBug.hidden?currentBug.getBoundingClientRect?.():null;
+   const dock=r&&r.width>100&&r.height>10?{left:r.left,top:r.top,width:r.width,height:r.height,bottom:r.bottom}:collegeDock();
+   if(dock&&collegeResult(kind,g,side,m,color,dock,id))return;
+  }
   active=null;
   if(play?.native)m.score=''; // The official score may not have updated yet.
   const title=node(m.title,{fontSize:'clamp(13px,2.4vw,26px)',color:'#fff',fontWeight:'bold',letterSpacing:'.07em',overflowWrap:'anywhere'});
@@ -317,7 +324,7 @@
    return true;
   }catch(_){return false;}
  }
- function activeProfile(g){const style=root.RBUClassicBroadcast?.getStyle?.();return style&&style!=='native'&&profiles[style]?style:profiles[g?.scorebug]?g.scorebug:'espn';}
+ function activeProfile(g){const style=root.RBUClassicBroadcast?.getStyle?.();const detected=String(g?.scorebug||'').toLowerCase();return style&&style!=='native'&&profiles[style]?style:profiles[detected]?detected:'espn';}
  root.RBUBroadcastPresentation={profiles:keys,profileFor:activeProfile,family,resultEvent,scoreEvent,message,scanInjuries,nativeKind,nativeAnnouncement,collegeDock,current(){return active&&Date.now()<active.until?{...active}:null;},theme(id){const p=profiles[id];return p?{label:p[0],bg:p[1],accent:p[2],index:keys.indexOf(id)}:null;},setEnabled(v){enabled=!!v;if(!enabled)hide();}};
  const timer=root.setInterval(tick,150);
  root.addEventListener('pagehide',()=>{root.clearInterval(timer);hide();});

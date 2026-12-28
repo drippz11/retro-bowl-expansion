@@ -26,7 +26,7 @@ test('verified pregame records select returning players and preserve mode and se
 });
 test('live network switch changes booth selection and full-name calls alternate without guessing names',()=>{
  let profile='cbs',now=10000;const calls=[];
- const voices=['David','Ryan','Eric','Guy','Brian','Daniel','George','Aaron','Tony','Jason','James','Lee','Mark','Andre'].map(name=>({name:'English '+name,lang:'en-US',localService:true}));
+ const voices=['David','Ryan','Eric','Guy','Brian','Daniel','George','Aaron','Tony','Jason','James','Lee','Mark','Andre'].map(name=>({name:'Natural English '+name,lang:'en-US',localService:true}));
  const root={RBUClassicBroadcast:{getStyle:()=>profile},performance:{now:()=>now},ds_map_find_value:(m,k)=>m?.[k],speechSynthesis:{getVoices:()=>voices,speak:u=>calls.push(u),cancel(){}},SpeechSynthesisUtterance:class{constructor(text){this.text=text}},addEventListener(){}};
  runInNewContext(readFileSync(new URL('./stat-commentary.js',import.meta.url),'utf8'),{window:root});
  const a=root.RBUStatCommentary,c={gmlpossession:0,gmldown:1,gmlkicking:0,gmlteam:[{name:'Georgia'},{name:'GT'}],gmlteam_score:[0,0],gmlquarter:1,gmlx_scrim:100,gmldrivedir:1},b={gmlstate:5,x:120},holder={gmlpmap:{fname:'Gunner',lname:'Stockton'},gmloffense:1,gmlposition:1};
@@ -51,4 +51,14 @@ test('studio audio is selected only for authorized ESPN season story and other n
  assert.equal(a.pregame('new dynamic story','cbs','stockton-2025'),true);
  assert.equal(calls[0].text,'new dynamic story');
  assert.equal(clips.length,1);
+});
+
+test('studio chooses a natural voice and does not pick basic robotic system voices',()=>{
+ const root={setInterval:()=>1,addEventListener(){},speechSynthesis:{getVoices:()=>[]}};
+ runInNewContext(readFileSync(new URL('./stat-commentary.js',import.meta.url),'utf8'),{window:root});
+ const a=root.RBUStatCommentary;
+ const basic={name:'English David',lang:'en-US',localService:true},natural={name:'Natural English Maya',lang:'en-US',localService:false};
+ assert.equal(a.selectVoice('espn',[basic],true,true),null);
+ assert.equal(a.selectVoice('espn',[basic,natural],false,true),natural);
+ assert.equal(a.selectVoice('espn',[basic],true,false),basic);
 });

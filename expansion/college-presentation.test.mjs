@@ -41,7 +41,7 @@ test('college pregame selects actual roster players without fabricated historica
 
 
 test('modern network variants have distinct score geometry, live scores and native restoration',()=>{
- const el=()=>({style:{},hidden:false,children:[],textContent:'',setAttribute(){},appendChild(n){this.children.push(n)},replaceChildren(...v){this.children=v},remove(){},animate(){}});
+ const el=()=>({style:{},hidden:false,children:[],textContent:'',setAttribute(k,v){this[k]=v},appendChild(n){this.children.push(n)},replaceChildren(...v){this.children=v},remove(){},animate(){}});
  const body=el(),native=el();native.getBoundingClientRect=()=>({left:100,width:700,height:50,bottom:640});
  const g={away:{code:'UGA',name:'Georgia',color:'#ba0c2f'},home:{code:'GT',name:'Georgia Tech',color:'#9c844a'},awayScore:14,homeScore:10,quarterText:'3rd',clock:'4:18',down:'1st & 10',downPossession:0,scorebug:'espn'};
  const ticks=[],root={innerWidth:1000,innerHeight:700,RBC27:{online:()=>false},RBCScorebug:{inspect:()=>({visible:true,game:g})},document:{body,querySelector:()=>native,createElement:el},setInterval:f=>{ticks.push(f);return ticks.length},clearInterval(){},addEventListener(){},matchMedia:()=>({matches:true})};
@@ -49,9 +49,11 @@ test('modern network variants have distinct score geometry, live scores and nati
  const paint=()=>ticks.forEach(f=>f());paint();
  const bug=body.children.find(n=>n.id==='rbu-classic-scorebug');
  assert.equal(bug.style.gridTemplateRows,'36% 64%');const old=bug.style.background;g.downPossession=1;paint();assert.notEqual(bug.style.background,old);
- for(const style of ['fox','cbs','nbc','nfltnf','tnt','cw','abc','cfp','classic-1990s']){
+ for(const style of ['fox','cbs','nbc','nfltnf','tnt','cw','abc','cfp','sec-style','big-ten-style','acc-style','nflespn','nflfox','nflnbc','nflnetflix','usa','flosports','swactv','classic-1990s','classic-2000s','classic-2010s']){
   root.RBUClassicBroadcast.setStyle(style);paint();assert.equal(bug.children[1].textContent,'14');assert.equal(bug.children[3].textContent,'10');assert.equal(native.style.opacity,'0');
   if(style==='fox')assert.equal(bug.style.gridTemplateRows,'68% 32%');
   if(style==='nfltnf')assert.match(bug.style.clipPath,/polygon/);
+  if(style==='cw'){assert.equal(bug['data-layout'],'cw-condensed');assert.equal(bug.children[6].textContent,'CW');assert.equal(bug.children[6].style.color,'#ff5a12');}
+  if(style==='tnt')assert.equal(bug.style.borderRadius,'30px');
  }
 });
