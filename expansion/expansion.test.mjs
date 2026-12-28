@@ -242,6 +242,45 @@ test('stadium atmosphere reacts to native down, score and independent crowd sett
  assert.equal(a.validate({enabled:false,crowdVolume:500}).volume,100);
 });
 
+test('crowd ambience never loops or replays spoken commentary clips',()=>{
+ let timer,now=1000,created=0,started=0,htmlAudio=[];
+ const automated=[];
+ class FakeAudioContext{
+  constructor(){created++;this.sampleRate=1000;this.currentTime=1;this.state='running';this.destination={};}
+  createBuffer(_channels,length){const data=new Float32Array(length);return {getChannelData:()=>data};}
+  createBiquadFilter(){return {frequency:{value:0},Q:{value:0},connect(){}};}
+  createGain(){const param={value:0,cancelScheduledValues(){},setTargetAtTime(v){automated.push(v);},setValueAtTime(v){automated.push(v);},linearRampToValueAtTime(v){automated.push(v);}};return {gain:param,connect(){}};}
+  createBufferSource(){return {connect(){},start(){started++;},stop(){},set buffer(v){this._buffer=v;},get buffer(){return this._buffer;},loop:false};}
+  close(){this.state='closed';}
+  resume(){this.state='running';return Promise.resolve();}
+ }
+ const controller={gmlhuman_team:1,gmlpossession:1,gmldown:1,gmlquarter:2,gmlteam_score:[0,0],gmlteam:[{capacity:40000},{capacity:40000}]};
+ const root={
+  localStorage:{getItem:()=>null,setItem(){}},document:{hidden:false},performance:{now:()=>now},
+  AudioContext:FakeAudioContext,Audio:class{constructor(path){htmlAudio.push(path);}},
+  setInterval:fn=>{timer=fn;return 1;},clearInterval(){},addEventListener(){},removeEventListener(){},
+  RBC27:{online:()=>false,controller:()=>controller},RBDefense:{ball:()=>({gmlstate:0})}
+ };
+ runInNewContext(readFileSync(new URL('./stadium-atmosphere.js',import.meta.url),'utf8'),{window:root});
+ timer();
+ controller.gmlteam_score[1]=7;now+=1000;timer();
+ assert.equal(created,1);assert.equal(started,1);
+ assert.deepEqual(htmlAudio,[]);
+ assert.ok(automated.some(v=>v>0),'scoring reactions should raise the synthesized crowd bed');
+});
+
+test('galaxy treatment follows all native options rooms and leaves gameplay alone',()=>{
+ let timer,room='rm_home',active=false;
+ const body={classList:{toggle:(name,on)=>{assert.equal(name,'rbu-options-galaxy');active=on;}}};
+ const root={document:{body},room_get_name:()=>room,g_pBuiltIn:{get_current_room:()=>18},setInterval:fn=>{timer=fn;return 1;},clearInterval(){},addEventListener(){}};
+ runInNewContext(readFileSync(new URL('./galaxy-options.js',import.meta.url),'utf8'),{window:root});
+ assert.equal(active,false);
+ room='rm_options';timer();assert.equal(active,true);
+ room='rm_options2';timer();assert.equal(active,true);
+ room='rm_options_exh';timer();assert.equal(active,true);
+ room='rm_match';timer();assert.equal(active,false);
+});
+
 test('Exhibition skins live room controls, preserves their actions and leaves other rooms alone',()=>{
  const buttons=[100785,100790,100791,100792,100793,100794,100796,100797,100798,100799,100802,100803,100804,109904,109905,109906];
  const calls=[],labels=[],stars=[],instances=new Map();

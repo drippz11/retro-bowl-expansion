@@ -7,7 +7,7 @@
  const KEY='rbu-stadium-atmosphere-v1';
  const defaults={enabled:true,volume:65};
  let state=defaults,controller=null,previousScores=null,previousDown=null;
- let cheer=null,react=null,lastReaction=0,lastBaseline=-1;
+ let context=null,source=null,level=null,eventLevel=null,lastReaction=0,previousBallState=-1;
  try{
   let saved=JSON.parse(root.localStorage.getItem(KEY));
   if(!saved){
@@ -58,47 +58,62 @@
  }
  function volume(a,reaction=0){
   if(!state.enabled||root.document?.hidden)return 0;
-  return Math.max(0,Math.min(1,(state.volume/100)*a.crowd*(1+reaction)));
+  return Math.max(0,Math.min(.18,(state.volume/100)*a.crowd*.14*(1+reaction)));
  }
- function audio(path,loop=false){
-  if(typeof root.Audio!=='function')return null;
-  try{const a=new root.Audio(path);a.loop=loop;a.preload='auto';return a;}catch(_){return null;}
+ function ensureAudio(){
+  const AudioContext=root.AudioContext||root.webkitAudioContext;
+  if(!context&&AudioContext)try{context=new AudioContext();}catch(_){}
+  if(!context||context.state==='closed')return false;
+  if(!source){
+   const length=Math.floor(context.sampleRate*2),buffer=context.createBuffer(1,length,context.sampleRate),data=buffer.getChannelData(0);
+   let smooth=0;
+   for(let i=0;i<length;i++){smooth=smooth*.94+(Math.random()*2-1)*.06;data[i]=smooth*8;}
+   const filter=context.createBiquadFilter();filter.type='bandpass';filter.frequency.value=720;filter.Q.value=.7;
+   level=context.createGain();level.gain.value=0;
+   source=context.createBufferSource();source.buffer=buffer;source.loop=true;source.connect(filter);filter.connect(level);level.connect(context.destination);source.start();
+   const eventFilter=context.createBiquadFilter();eventFilter.type='highpass';eventFilter.frequency.value=950;
+   eventLevel=context.createGain();eventLevel.gain.value=0;
+   source.connect(eventFilter);eventFilter.connect(eventLevel);eventLevel.connect(context.destination);
+  }
+  if(context.state==='suspended')Promise.resolve(context.resume()).catch(()=>{});
+  return true;
  }
- function startAmbient(a){
-  if(!state.enabled||!a)return;
-  if(!cheer)cheer=audio('commentary/cheer.mp3',true);
-  if(!cheer)return;
-  try{cheer.volume=volume(a,.02);const promise=cheer.play();if(promise&&promise.catch)promise.catch(()=>{});}catch(_){}
+ function setAmbient(a){
+  if(!state.enabled||!a||root.document?.hidden){stopAmbient();return;}
+  if(!ensureAudio())return;
+  const now=context.currentTime;level.gain.cancelScheduledValues(now);level.gain.setTargetAtTime(volume(a),now,.55);
  }
  function stopAmbient(){
-  if(cheer)try{cheer.pause();cheer.currentTime=0;}catch(_){}
+  if(!context)return;
+  const now=context.currentTime;
+  try{level?.gain.cancelScheduledValues(now);level?.gain.setTargetAtTime(0,now,.25);eventLevel?.gain.cancelScheduledValues(now);eventLevel?.gain.setTargetAtTime(0,now,.12);}catch(_){}
  }
  function reaction(kind,a){
   if(!state.enabled||root.performance.now()-lastReaction<700)return;
   lastReaction=root.performance.now();
-  if(!react)react=audio('commentary/crowdloving.mp3',false);
-  if(!react){startAmbient(a);return;}
-  try{react.pause();react.currentTime=0;react.volume=volume(a,kind==='touchdown'||kind==='interception'||kind==='sack'?.32:.18);const promise=react.play();if(promise&&promise.catch)promise.catch(()=>startAmbient(a));}catch(_){startAmbient(a);}
+  if(!a||!ensureAudio())return;
+  const now=context.currentTime,boost=kind==='away-touchdown'?.004:kind==='kick-anticipation'?.012:.035;
+  eventLevel.gain.cancelScheduledValues(now);eventLevel.gain.setValueAtTime(0,now);
+  eventLevel.gain.linearRampToValueAtTime(Math.min(.06,boost*(state.volume/100)*a.crowd),now+.16);
+  eventLevel.gain.setTargetAtTime(0,now+.22,.6);
  }
  function apply(){
-  if(!state.enabled){stopAmbient();if(react)try{react.pause();}catch(_){};return;}
-  if(controller){const a=atmosphere(controller);if(a){if(cheer)try{cheer.volume=volume(a);}catch(_){}startAmbient(a);}}
+  if(!state.enabled){stopAmbient();return;}
+  if(controller)setAmbient(atmosphere(controller));
  }
  function tick(){
   try{
-   if(root.RBC27?.online?.()||root.RBC27CareerStart?.practice?.())return;
+   if(root.RBC27?.online?.()||root.RBC27CareerStart?.practice?.()){stopAmbient();return;}
    const c=root.RBC27?.controller?.();
-   if(!c||typeof c!=='object'){controller=null;previousScores=null;stopAmbient();return;}
-   if(controller!==c){controller=c;previousScores=Array.isArray(c.gmlteam_score)?c.gmlteam_score.slice():null;previousDown=null;}
+   if(!c||typeof c!=='object'){controller=null;previousScores=null;previousBallState=-1;stopAmbient();return;}
+   if(controller!==c){controller=c;previousScores=Array.isArray(c.gmlteam_score)?c.gmlteam_score.slice():null;previousBallState=-1;}
    const a=atmosphere(c);if(!a)return;
-   const ambient=volume(a);
-   if(ambient>0)startAmbient(a);else stopAmbient();
-   if(cheer)try{cheer.volume=ambient;}catch(_){}
+   setAmbient(a);
    if(previousScores&&Array.isArray(c.gmlteam_score)){
     for(let side=0;side<2;side++){
      const delta=number(c.gmlteam_score[side],0)-number(previousScores[side],0);
      if(delta>=6){
-      reaction(side===a.home?'touchdown':'touchdown',a);
+      reaction(side===a.home?'touchdown':'away-touchdown',a);
      }else if(delta===3){
       reaction('field-goal',a);
      }else if(delta===2){
@@ -107,16 +122,18 @@
     }
    }
    const ball=root.RBDefense?.ball?.(),stateValue=number(ball?.gmlstate,-1);
-   if(stateValue===9)reaction('interception',a);
+   if(stateValue===9&&previousBallState!==9)reaction('interception',a);
+   if(Number(c.gmlkicking)&&Number(c.gmldown)===4&&previousDown!==4)reaction('kick-anticipation',a);
    previousScores=Array.isArray(c.gmlteam_score)?c.gmlteam_score.slice():previousScores;
    previousDown=a.down;
+   previousBallState=stateValue;
   }catch(_){stopAmbient();}
  }
  root.RBUStadiumAtmosphere={atmosphere,validate,get:()=>({...state}),setEnabled(v){change({enabled:!!v});},setVolume(v){change({volume:Number(v)});},apply,reaction};
  const timer=root.setInterval(tick,200);
- const unlock=()=>{apply();root.removeEventListener?.('pointerdown',unlock);root.removeEventListener?.('keydown',unlock);};
+ const unlock=()=>{ensureAudio();if(context&&context.state==='suspended')Promise.resolve(context.resume()).catch(()=>{});apply();root.removeEventListener?.('pointerdown',unlock);root.removeEventListener?.('keydown',unlock);};
  root.addEventListener?.('pointerdown',unlock);
  root.addEventListener?.('keydown',unlock);
- root.addEventListener?.('pagehide',()=>{root.clearInterval(timer);stopAmbient();});
+ root.addEventListener?.('pagehide',()=>{root.clearInterval(timer);stopAmbient();try{source?.stop();context?.close();}catch(_){}});
  apply();
 })(window);
