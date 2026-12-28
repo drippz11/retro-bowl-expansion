@@ -8,7 +8,7 @@
   'classic-1990s':['90s CLASSIC','#1a1a1a','#edbb55','split'],'classic-2000s':['00s CLASSIC','#30415a','#d8eaff','wipe'],'classic-2010s':['10s CLASSIC','#182031','#f2c84b','slam'],
   'sec-style':['SEC-INSPIRED','#173e70','#ffcf47','rise'],'big-ten-style':['BIG TEN-INSPIRED','#00496e','#87deff','slash'],'acc-style':['ACC-INSPIRED','#1d315a','#d7e4ff','zoom']
  };
- let lastBallState=null, nativeResults=new Map(), nativeState=null; let enabled=true,layer=null,match=null,previous=null,shownUntil=0,seenIntro=false,pendingScore=null,injuryConditions=new Map(),nextInjuryPoll=0; const keys=Object.keys(profiles);
+ let lastBallState=null, nativeResults=new Map(), nativeState=null, active=null, sequence=0; let enabled=true,layer=null,match=null,previous=null,shownUntil=0,seenIntro=false,pendingScore=null,injuryConditions=new Map(),nextInjuryPoll=0; const keys=Object.keys(profiles);
  const text=t=>String(t??'').slice(0,80);
  const team=t=>text(t?.name||t?.code||'TEAM').toUpperCase();
  function create(){
@@ -16,7 +16,7 @@
   Object.assign(e.style,{position:'fixed',left:'50%',transform:'translateX(-50%)',top:'8%',width:'min(78vw,640px)',zIndex:'2147482999',pointerEvents:'none',fontFamily:'RBUBoot,monospace',color:'white',textAlign:'center',boxSizing:'border-box',border:'2px solid white',boxShadow:'0 6px 18px #000b',padding:'10px',overflow:'hidden'});
   root.document.body.appendChild(e);return e;
  }
- function hide(){if(layer)layer.hidden=true;shownUntil=0;}
+ function hide(){if(layer)layer.hidden=true;shownUntil=0;active=null;}
  function add(line,size,color){const d=root.document.createElement('div');d.textContent=line;Object.assign(d.style,{fontSize:size,color,letterSpacing:'.04em',margin:'5px 0',overflowWrap:'anywhere'});layer.appendChild(d);}
  const moves={rise:[{opacity:0,translate:'0 35px'},{opacity:1,translate:'0 0'}],slide:[{opacity:0,translate:'-100px 0'},{opacity:1,translate:'0 0'}],slash:[{opacity:0,clipPath:'polygon(0 0,0 0,0 100%,0 100%)'},{opacity:1,clipPath:'polygon(0 0,100% 0,100% 100%,0 100%)'}],split:[{opacity:0,scale:'.3 1'},{opacity:1,scale:'1 1'}],zoom:[{opacity:0,scale:'.7'},{opacity:1,scale:'1'}],wipe:[{opacity:0,clipPath:'inset(0 0 100% 0)'},{opacity:1,clipPath:'inset(0)'}],slam:[{opacity:0,translate:'0 -45px'},{opacity:1,translate:'0 0'}]};
  function family(id){
@@ -46,19 +46,56 @@
   const compatible=play&&play.side===side&&(play.native===true|| (kind==='td'?['run','catch'].includes(play.kind):play.kind===kind));
   const p=compatible?play:null;
   const yards=Number.isInteger(p?.yards)&&p.yards>0?p.yards:null;
-  const events={'out-of-bounds':['OUT OF BOUNDS','CLOCK STOPPED'],'first-down':['FIRST DOWN','CHAINS MOVE'],'turnover':['TURNOVER','CHANGE OF POSSESSION'],'conversion-missed':['2-POINT CONVERSION','NO GOOD'],'incomplete':['INCOMPLETE PASS','PASS NOT COMPLETED'],'interception':['INTERCEPTION','DEFENSE TAKES POSSESSION'],'sack':['SACK','QUARTERBACK BROUGHT DOWN'],'safety':['SAFETY','TWO POINTS'],'fumble':['FUMBLE','LOOSE FOOTBALL'],'field-goal-missed':['FIELD GOAL','NO GOOD'],'extra-point':['EXTRA POINT','KICK IS GOOD'],'extra-point-missed':['EXTRA POINT','NO GOOD']};
-  if(events[kind])return {title:events[kind][0],detail:events[kind][1],name:p?.name||team(t),team:team(t),code:text(t?.code||t?.name||'').toUpperCase(),color:/^#[0-9a-f]{6}$/i.test(t.color||'')?t.color:null,score:g.awayScore+' – '+g.homeScore};
+  const events={'halftime':['HALFTIME',g.awayScore+' – '+g.homeScore],'final':['FINAL',g.awayScore+' – '+g.homeScore],'out-of-bounds':['OUT OF BOUNDS','CLOCK STOPPED'],'first-down':['FIRST DOWN','CHAINS MOVE'],'turnover':['TURNOVER','CHANGE OF POSSESSION'],'conversion-missed':['2-POINT CONVERSION','NO GOOD'],'incomplete':['INCOMPLETE PASS','PASS NOT COMPLETED'],'interception':['INTERCEPTION','DEFENSE TAKES POSSESSION'],'sack':['SACK','QUARTERBACK BROUGHT DOWN'],'safety':['SAFETY','TWO POINTS'],'fumble':['FUMBLE','LOOSE FOOTBALL'],'field-goal-missed':['FIELD GOAL','NO GOOD'],'extra-point':['EXTRA POINT','KICK IS GOOD'],'extra-point-missed':['EXTRA POINT','NO GOOD']};
+  if(events[kind])return {title:events[kind][0],detail:kind==='field-goal-missed'&&yards?yards+'-YARD ATTEMPT • NO GOOD':events[kind][1],name:p?.name||team(t),team:team(t),code:text(t?.code||t?.name||'').toUpperCase(),color:/^#[0-9a-f]{6}$/i.test(t.color||'')?t.color:null,score:g.awayScore+' – '+g.homeScore};
   const title=kind==='injury'?'INJURY UPDATE':kind==='td'?'TOUCHDOWN':kind==='field-goal'?'FIELD GOAL':'2-POINT CONVERSION';
   const detail=kind==='injury'?'INJURED PLAYER':kind==='field-goal'?(yards?yards+'-YARD FIELD GOAL':'FIELD GOAL IS GOOD'):kind==='conversion'?'CONVERSION IS GOOD':yards?yards+'-YARD '+(p.kind==='catch'?'CATCH':'RUN'):'TOUCHDOWN';
   return {title,detail,name:p?.name||team(t),team:team(t),code:text(t?.code||t?.name||'').toUpperCase(),color:/^#[0-9a-f]{6}$/i.test(t.color||'')?t.color:null,score:g.awayScore+' – '+g.homeScore};
  }
  function node(txt,css){const e=root.document.createElement('div');e.textContent=txt;Object.assign(e.style,css);return e;}
+ function collegeDock(){
+  const bug=root.document?.querySelector?.('canvas#rbc-scorebug');
+  const r=bug?.getBoundingClientRect?.(),vw=root.innerWidth;
+  if(!r||!Number.isFinite(r.bottom)||!Number.isFinite(r.left)||r.width<100||r.height<10||!Number.isFinite(vw))return null;
+  const width=Math.min(r.width,Math.max(220,vw-12),720);
+  const height=Math.max(24,Math.min(44,r.height*.72));
+  return {width,height,left:Math.max(2,Math.min(r.left+(r.width-width)/2,vw-width-2)),top:Math.max(0,Math.min(r.bottom-height,(Number.isFinite(root.innerHeight)?root.innerHeight:r.bottom)-height)),bottom:r.bottom};
+ }
+ function collegeResult(kind,g,side,m,color,dock){
+  const routine=['out-of-bounds','incomplete','sack','first-down','turnover'].includes(kind);
+  const points=({td:6,'field-goal':3,conversion:2,'extra-point':1,safety:2})[kind];
+  const height=routine?28:Math.min(74,Math.max(46,dock.height*1.55));
+  if(dock.top<height+4)return false;
+  const width=routine?Math.min(dock.width,310):dock.width;
+  Object.assign(layer.style,{left:(dock.left+(side===1?dock.width-width:0))+'px',transform:'none',top:(dock.top-height-4)+'px',bottom:'auto',width:width+'px',height:height+'px',border:'0',padding:'0',borderRadius:'0',fontFamily:'Arial, sans-serif',textAlign:'left',boxShadow:'0 4px 14px #0007',background:'#18212b',overflow:'hidden'});
+  const rail=node('',{display:'grid',height:'100%',gridTemplateColumns:routine?'5px minmax(0,1fr) auto':'minmax(62px,.9fr) minmax(0,3fr) minmax(45px,.7fr)',alignItems:'stretch'});
+  const flag=node(routine?'':m.code,{display:'grid',placeItems:'center',background:'repeating-linear-gradient(135deg,#ffffff17 0 2px,transparent 2px 13px),'+color,fontSize:'clamp(14px,2vw,24px)',fontWeight:'900',letterSpacing:'.04em',textShadow:'0 1px 3px #000',overflow:'hidden'});
+  const copy=node('',{display:'flex',flexDirection:'column',justifyContent:'center',minWidth:'0',padding:'3px 10px',borderTop:'3px solid '+color});
+  const title=node(m.title,{fontWeight:'900',fontSize:routine?'clamp(10px,1.6vw,15px)':'clamp(16px,2.4vw,29px)',lineHeight:'1',letterSpacing:'.025em',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'});
+  copy.appendChild(title);
+  const info=['halftime','final'].includes(kind)?team(g.away)+' '+g.awayScore+'  •  '+team(g.home)+' '+g.homeScore:[m.name!==m.team?m.name.toUpperCase():'',m.detail!==m.title?m.detail:''].filter(Boolean).join('  •  ');
+  if(!routine&&info)copy.appendChild(node(info,{fontSize:'clamp(9px,1.25vw,14px)',fontWeight:'600',marginTop:'4px',color:'#e0e6ed',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}));
+  const tag=node(points?'+'+points:routine?'PLAY':'CFB',{background:points?color:'#26333e',display:'grid',placeItems:'center',padding:'0 6px',fontWeight:'900',fontSize:points?'clamp(19px,3.2vw,36px)':'clamp(9px,1.2vw,13px)',textShadow:'0 1px 2px #000'});
+  rail.appendChild(flag);rail.appendChild(copy);rail.appendChild(tag);layer.appendChild(rail);layer.hidden=false;
+  const duration=routine?1500:3100;
+  if(!root.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches){
+   const clip=side===0?'inset(0 100% 0 0)':'inset(0 0 0 100%)';
+   layer.animate?.([{clipPath:'inset(100% 0 0 0)',opacity:0,offset:0},{clipPath:'inset(0)',opacity:1,offset:.13},{clipPath:'inset(0)',opacity:1,offset:.89},{clipPath:'inset(100% 0 0 0)',opacity:0,offset:1}],{duration,easing:'linear'});
+   flag.animate?.([{clipPath:clip},{clipPath:'inset(0)'}],{duration:440,easing:'cubic-bezier(.2,.8,.2,1)'});
+   copy.animate?.([{opacity:0,translate:'0 11px'},{opacity:1,translate:'0 0'}],{duration:280,delay:150,fill:'both'});
+   if(points)tag.animate?.([{opacity:.25,scale:'.7'},{opacity:1,scale:'1.08'},{opacity:1,scale:'1'}],{duration:410,delay:220,fill:'both'});
+  }
+  shownUntil=Date.now()+duration;active={id:++sequence,profile:'espn',kind,side,points:points||0,until:shownUntil};
+  return true;
+ }
  function show(kind,g,profile,side,play){
   if(!layer)layer=create();
   const [label,bg,accent,motion]=profile,id=keys.find(k=>profiles[k]===profile)||'espn',f=family(id);
-  layer.replaceChildren();Object.assign(layer.style,{top:'auto',bottom:'10%',width:'min(88vw,700px)',borderRadius:'2px',padding:'0',background:'#0a111c',border:'2px solid '+accent});
+  layer.replaceChildren();Object.assign(layer.style,{left:'50%',transform:'translateX(-50%)',height:'auto',fontFamily:'RBUBoot,monospace',textAlign:'center',top:'auto',bottom:'10%',width:'min(88vw,700px)',borderRadius:'2px',padding:'0',background:'#0a111c',border:'2px solid '+accent});
   const m=message(kind,g,side,play),color=m.color||bg;
-  if(play?.nativeDetail)m.detail=play.nativeDetail;
+  if(play?.nativeDetail&&(!play.yards||!['td','field-goal','field-goal-missed'].includes(kind)))m.detail=play.nativeDetail;
+  if(id==='espn'){const dock=collegeDock();if(dock&&collegeResult(kind,g,side,m,color,dock))return;}
+  active=null;
   if(play?.native)m.score=''; // The official score may not have updated yet.
   const title=node(m.title,{fontSize:'clamp(13px,2.4vw,26px)',color:'#fff',fontWeight:'bold',letterSpacing:'.07em',overflowWrap:'anywhere'});
   const name=node(m.name.toUpperCase(),{fontSize:'clamp(15px,3vw,32px)',fontWeight:'bold',letterSpacing:'.02em',overflowWrap:'anywhere',color:'#fff',textShadow:'1px 2px #000'});
@@ -202,7 +239,7 @@
      const evt=resultEvent(st,lastBallState,down,!!Number(key.gmlkicking),side,player);
      if(evt&&!(nativeState&&nativeState.state===st&&Date.now()-nativeState.at<3000)&&!root.RBUPregame?.active?.()){
       show(evt.kind,g,profile,evt.side,evt);
-      if(evt.kind==='incomplete'||evt.kind==='sack'){
+      if(!active&&(evt.kind==='incomplete'||evt.kind==='sack')){
        Object.assign(layer.style,{width:'min(62vw,420px)',bottom:'7%'});
        shownUntil=Date.now()+1700;
       }
@@ -217,6 +254,8 @@
  // Called synchronously by the native result-message constructor, before its first draw.
  function nativeKind(state,title,detail,down){
   const line=(String(title)+' '+String(detail)).toUpperCase().replace(/[^A-Z0-9]+/g,' ');
+  if(/^(HALFTIME|HALF TIME)\b/.test(line.trim()))return 'halftime';
+  if(/^(FINAL SCORE|FINAL|END OF GAME|GAME OVER)\b/.test(line.trim()))return 'final';
   if(down===6&&[7,8,9,10,11,13].includes(state))return 'conversion-missed';
   if(/\b(OUT OF BOUNDS|OUT OF BOUND)\b/.test(line)||state===8)return 'out-of-bounds';
   if(/\b(FIRST DOWN|1ST DOWN)\b/.test(line))return 'first-down';
@@ -234,7 +273,7 @@
   return null;
  }
  function resetMatch(c,scores){
-  match=c;previous=scores;lastBallState=null;seenIntro=true;pendingScore=null;injuryConditions=new Map();nextInjuryPoll=0;nativeResults.clear();nativeState=null;
+  hide();match=c;previous=scores;lastBallState=null;seenIntro=true;pendingScore=null;injuryConditions=new Map();nextInjuryPoll=0;nativeResults.clear();nativeState=null;
  }
  function nativeAnnouncement(state,title,detail,c){
   try{
@@ -257,8 +296,14 @@
    const play=scoring?root.RBUStatCommentary?.scoringPlay?.(c,side):null;
    const validPlay=play&&(kind==='td'?['run','catch'].includes(play.kind):play.kind===kind);
    const player=holder&&['td','conversion','interception','sack','fumble'].includes(kind)?root.RBUStatCommentary?.playerName?.(holder):'';
+   let kicker='',kickYards=null;
+   if(['field-goal','field-goal-missed','extra-point','extra-point-missed'].includes(kind)){
+    try{const roster=c.gmlteam_roster?.[side];if(roster!=null&&roster!==-4){const map=root.gml_Script_s_get_player_by_position_from_roster?.(c,c,10,1,roster);kicker=root.RBUStatCommentary?.playerName?.({gmlpmap:map})||'';}}
+    catch(_){}
+    const scrim=Number(c.gmlscrimmage);if(Number(c.gmlkicking)&&Number(c.gmldown)>=1&&Number(c.gmldown)<=4&&Number.isFinite(scrim)&&scrim>=-50&&scrim<=50)kickYards=Math.round(64-scrim);
+   }
    const nativeDetail=text(detail).trim();
-   const data={...(validPlay?play:{}),side,kind:validPlay?play.kind:kind,native:true,name:player||(validPlay?play.name:'')};
+   const data={...(validPlay?play:{}),side,kind:validPlay?play.kind:kind,native:true,name:player||(validPlay?play.name:'')||kicker,yards:validPlay&&play.yards?play.yards:kickYards};
    if(nativeDetail&&!/^[! .-]*$/.test(nativeDetail))data.nativeDetail=nativeDetail;
    show(kind,g,profiles[activeProfile(g)]||profiles.espn,side,data);
    nativeState={state:Number(state),kind,side,at:Date.now()};
@@ -267,7 +312,7 @@
   }catch(_){return false;}
  }
  function activeProfile(g){const style=root.RBUClassicBroadcast?.getStyle?.();return style&&style!=='native'&&profiles[style]?style:profiles[g?.scorebug]?g.scorebug:'espn';}
- root.RBUBroadcastPresentation={profiles:keys,profileFor:activeProfile,family,resultEvent,scoreEvent,message,scanInjuries,nativeKind,nativeAnnouncement,theme(id){const p=profiles[id];return p?{label:p[0],bg:p[1],accent:p[2],index:keys.indexOf(id)}:null;},setEnabled(v){enabled=!!v;if(!enabled)hide();}};
+ root.RBUBroadcastPresentation={profiles:keys,profileFor:activeProfile,family,resultEvent,scoreEvent,message,scanInjuries,nativeKind,nativeAnnouncement,collegeDock,current(){return active&&Date.now()<active.until?{...active}:null;},theme(id){const p=profiles[id];return p?{label:p[0],bg:p[1],accent:p[2],index:keys.indexOf(id)}:null;},setEnabled(v){enabled=!!v;if(!enabled)hide();}};
  const timer=root.setInterval(tick,150);
  root.addEventListener('pagehide',()=>{root.clearInterval(timer);hide();});
 })(window);
