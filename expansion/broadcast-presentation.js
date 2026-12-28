@@ -30,7 +30,7 @@
   if(state===previous||![0,1].includes(side))return null;
   const kind=({7:'incomplete',9:'interception',11:'sack',12:'safety',13:'fumble',15:down===6?'extra-point-missed':'field-goal-missed'})[state]||(state===14&&down===6?'extra-point':null);
   if(!kind)return null;
-  if(state===15&&!kicking&&down!==6)return null;
+  if((state===14||state===15)&&!kicking)return null;
   return {side:state===9||state===12?1-side:side,kind,name:holderName||''};
  }
  function scoreEvent(previous,scores,play){
@@ -56,7 +56,7 @@
  function show(kind,g,profile,side,play){
   if(!layer)layer=create();
   const [label,bg,accent,motion]=profile,id=keys.find(k=>profiles[k]===profile)||'espn',f=family(id);
-  layer.replaceChildren();Object.assign(layer.style,{top:'auto',bottom:'10%',width:'min(88vw,700px)',borderRadius:'2px',padding:'0',background:'#0a111c',borderColor:accent});
+  layer.replaceChildren();Object.assign(layer.style,{top:'auto',bottom:'10%',width:'min(88vw,700px)',borderRadius:'2px',padding:'0',background:'#0a111c',border:'2px solid '+accent});
   const m=message(kind,g,side,play),color=m.color||bg;
   const title=node(m.title,{fontSize:'clamp(13px,2.4vw,26px)',color:'#fff',fontWeight:'bold',letterSpacing:'.07em',overflowWrap:'anywhere'});
   const name=node(m.name.toUpperCase(),{fontSize:'clamp(15px,3vw,32px)',fontWeight:'bold',letterSpacing:'.02em',overflowWrap:'anywhere',color:'#fff',textShadow:'1px 2px #000'});
@@ -141,9 +141,9 @@
   try{
    if(!enabled||!root.RBC27||root.RBC27.online()||root.RBC27CareerStart?.practice?.()||root.RBC27H2HGameplay?.suppressScorebug){match=null;previous=null;lastBallState=null;hide();return;}
    const info=root.RBCScorebug?.inspect?.(),g=info?.game;
-   if(!g?.away||!g?.home){match=null;previous=null;hide();return;}
+   if(!g?.away||!g?.home){match=null;previous=null;lastBallState=null;hide();return;}
    const key=root.RBC27.controller?.();
-   if(!key){hide();return;}
+   if(!key){lastBallState=null;hide();return;}
    const scores=[Number(g.awayScore),Number(g.homeScore)];
    if(scores.some(n=>!Number.isInteger(n)||n<0))return;
    const profile=profiles[activeProfile(g)]||profiles.espn;
@@ -173,10 +173,30 @@
    if(ball&&Number(key.gmlstate)===2){
     const st=Number(ball.gmlstate);
     if(lastBallState!==null){
-     const evt=resultEvent(st,lastBallState,Number(key.gmldown),!!Number(key.gmlkicking),Number(key.gmlpossession),'');
+     const side=Number(key.gmlpossession), down=Number(key.gmldown);
+     let player='';
+     if(st===9||st===13||st===11){
+      try{
+       const holder=Number(ball.gmlholder)>0?root.GetWithArray?.(ball.gmlholder)?.[0]:null;
+       if(holder&&(st===9?!holder.gmloffense:!!holder.gmloffense))player=root.RBUStatCommentary?.playerName?.(holder)||'';
+      }catch(_){}
+     }
+     if(st===14||st===15){
+      try{
+       const roster=key.gmlteam_roster?.[side];
+       if(roster!=null&&roster!==-4){
+        const map=root.gml_Script_s_get_player_by_position_from_roster?.(key,key,10,1,roster);
+        player=root.RBUStatCommentary?.playerName?.({gmlpmap:map})||'';
+       }
+      }catch(_){}
+     }
+     const evt=resultEvent(st,lastBallState,down,!!Number(key.gmlkicking),side,player);
      if(evt&&!root.RBUPregame?.active?.()){
       show(evt.kind,g,profile,evt.side,evt);
-      if(evt.kind==='incomplete'||evt.kind==='sack')shownUntil=Date.now()+1700;
+      if(evt.kind==='incomplete'||evt.kind==='sack'){
+       Object.assign(layer.style,{width:'min(62vw,420px)',bottom:'7%'});
+       shownUntil=Date.now()+1700;
+      }
      }
     }
     lastBallState=st;
