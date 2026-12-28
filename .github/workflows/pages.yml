@@ -21,7 +21,15 @@ jobs:
       - uses: actions/checkout@v5
       - name: Retrieve upstream game
         run: |
-          git clone --depth 1 https://github.com/jaxsonbunch/retro-bowl-modded.git site
+          # Reproducible upstream baseline: the last compatible revision before the
+          # upstream menu/online changes of 2026-12-28.
+          UPSTREAM_SHA=8ebdbef6a03ec1cfa385483e28391208429b2c66
+          git init site
+          git -C site remote add origin https://github.com/jaxsonbunch/retro-bowl-modded.git
+          git -C site fetch --depth 1 origin "$UPSTREAM_SHA"
+          git -C site checkout --detach FETCH_HEAD
+          test "$(git -C site rev-parse HEAD)" = "$UPSTREAM_SHA"
+          echo "Upstream game revision: $UPSTREAM_SHA"
           rm -rf site/.git site/.github
           test -f site/retro-bowl-ultimate/game/index.html
           node expansion/patch-presentation.mjs site/retro-bowl-ultimate/game
