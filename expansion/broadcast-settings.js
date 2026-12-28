@@ -28,7 +28,7 @@
   picker.setAttribute('aria-label','Broadcast package');
   choices.forEach(([value,text])=>{const option=node('option',text);option.value=value;picker.appendChild(option);});picker.value=state.style;
   picker.addEventListener('change',()=>change({style:picker.value}));label.appendChild(picker);d.appendChild(label);
-  for(const [key,text] of [['presentation','Pregame intros & scoring graphics'],['analyst','Stat analyst']]){
+  for(const [key,text] of [['presentation','Pregame intros & scoring graphics'],['analyst','Extra statistical analysis']]){
    const row=node('label',null,{display:'flex',gap:'10px',alignItems:'center',padding:'10px 0',fontSize:'12px'});
    const input=node('input',null,{width:'18px',height:'18px',accentColor:'#a8d5ae'});input.type='checkbox';input.checked=state[key];input.addEventListener('change',()=>change({[key]:input.checked}));row.append(input,node('span',text));d.appendChild(row);
   }
