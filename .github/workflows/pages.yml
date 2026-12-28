@@ -63,15 +63,17 @@ jobs:
           node --check expansion/player-stat-strip.js
           cp expansion/player-stat-strip.js site/retro-bowl-ultimate/game/js/expansion-player-stat-strip.js
           node --check expansion/classic-broadcast.js
+          node --check expansion/stadium-atmosphere.js
           node --test expansion/expansion.test.mjs
           cp expansion/classic-broadcast.js site/retro-bowl-ultimate/game/js/expansion-classic-broadcast.js
+          cp expansion/stadium-atmosphere.js site/retro-bowl-ultimate/game/js/expansion-stadium-atmosphere.js
           python3 - <<'PY'
           from pathlib import Path
           p = Path("site/retro-bowl-ultimate/game/index.html")
           html = p.read_text(encoding="utf-8")
           if html.count("</body>") != 1:
               raise SystemExit("Unexpected game HTML: refusing to patch")
-          html = html.replace("</body>", '<script src="js/expansion-classic-broadcast.js"></script><script src="js/expansion-historical-rosters.js"></script><script src="js/expansion-historical-exhibition.js"></script><script src="js/expansion-exhibition-year-ui.js"></script><script src="js/expansion-broadcast-presentation.js"></script><script src="js/expansion-stat-commentary.js"></script><script src="js/expansion-pregame.js"></script><script src="js/expansion-coach-eras.js"></script><script src="js/expansion-broadcast-settings.js"></script><script src="js/expansion-player-stat-strip.js"></script>\n</body>', 1)
+          html = html.replace("</body>", '<script src="js/expansion-classic-broadcast.js"></script><script src="js/expansion-historical-rosters.js"></script><script src="js/expansion-historical-exhibition.js"></script><script src="js/expansion-exhibition-year-ui.js"></script><script src="js/expansion-broadcast-presentation.js"></script><script src="js/expansion-stat-commentary.js"></script><script src="js/expansion-pregame.js"></script><script src="js/expansion-coach-eras.js"></script><script src="js/expansion-broadcast-settings.js"></script><script src="js/expansion-stadium-atmosphere.js"></script><script src="js/expansion-player-stat-strip.js"></script>\n</body>', 1)
           p.write_text(html, encoding="utf-8")
           PY
           cp expansion/host.html site/index.html

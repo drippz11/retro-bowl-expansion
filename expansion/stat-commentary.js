@@ -164,6 +164,8 @@
   else if(state===4&&/\b(brought|biggain|dragged|wrapped|stopped|stuffed|nowhere|hit|down)\b/.test(k)&&runner)line=runner+(gain<0?' is stopped behind the line.':gain===0?' is stopped for no gain.':' is brought down'+(gain>0&&gain<=100?' after '+gain+' yards':'')+'.');
   else if(state===5&&/\b(gotroom|lane|breaking|lookgo|stillfeet|nobody|alltheway|at20|at10|cutout)\b/.test(k)&&offensiveName)line=offensiveName+(/at20/.test(k)?' reaches the twenty!':/at10/.test(k)?' inside the ten!':' finds room!');
   if(!line)return !!(speaking&&speechPriority>=2&&speechPriority>=pri);
+  if(/\bsacked\b/.test(k)||/\b(gotto)\b/.test(k))root.RBUStadiumAtmosphere?.reaction?.('sack',root.RBUStadiumAtmosphere.atmosphere?.(c));
+  if(/\b(intercepted|pickedoff|pickeddef)\b/.test(k))root.RBUStadiumAtmosphere?.reaction?.('interception',root.RBUStadiumAtmosphere.atmosphere?.(c));
   // A second action call can arrive in the same frame as a catch. Don't cut
   // the player's name off for incidental running commentary.
   if(speaking&&speechPriority===pri&&pri<3&&root.performance.now()-lastAt<350&&!(offensiveName&&line.includes(offensiveName)&&!lastText.includes(offensiveName)))return true;

@@ -219,6 +219,29 @@ test('2020 BYU uses the native team UID and official roster player identities',(
  assert.equal(x.players.length,24);assert.equal(x.players.find(v=>v.pos==='QB').name,'Zach Wilson');assert.equal(x.players.find(v=>v.pos==='RB').name,'Tyler Allgeier');assert.equal(x.players.find(v=>v.pos==='K').name,'Jake Oldroyd');
 });
 
+test('stadium atmosphere reacts to native down, score and independent crowd settings',()=>{
+ const storage=new Map([['rbu-broadcast-settings-v1',JSON.stringify({style:'espn',presentation:true,analyst:false,crowd:true,crowdVolume:40})]]);
+ const root={
+  localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},
+  document:{hidden:false},
+  performance:{now:()=>10000},
+  setInterval:()=>1,clearInterval(){},addEventListener(){},
+  ds_map_find_value:(m,k)=>m?.[k],
+  RBC27:{online:()=>false,controller:()=>({gmlhuman_team:1,gmlpossession:1,gmldown:3,gmlquarter:4,gmlteam_score:[14,17],gmlteam:[{capacity:80000,rivalry:1},{capacity:80000,rivalry:1}]})}
+ };
+ runInNewContext(readFileSync(new URL('./stadium-atmosphere.js',import.meta.url),'utf8'),{window:root});
+ const a=root.RBUStadiumAtmosphere;
+ const c={gmlhuman_team:1,gmlpossession:1,gmldown:3,gmlquarter:4,gmlteam_score:[14,17],gmlteam:[{capacity:80000,rivalry:1},{capacity:80000,rivalry:1}],gmlplayoffs:true};
+ const base=a.atmosphere(c);
+ assert.equal(base.capacity,80000);assert.equal(base.home,1);assert.equal(base.playoff,true);
+ assert.ok(base.crowd>a.atmosphere({...c,gmldown:1,gmlquarter:2,gmlplayoffs:false}).crowd);
+ assert.ok(a.atmosphere({...c,gmlteam_score:[21,17]}).crowd<a.atmosphere({...c,gmlteam_score:[14,17]}).crowd);
+ assert.equal(a.get().enabled,true);assert.equal(a.get().volume,40);
+ a.setEnabled(false);assert.equal(a.get().enabled,false);
+ a.setEnabled(true);a.setVolume(100);assert.equal(a.get().volume,100);
+ assert.equal(a.validate({enabled:false,crowdVolume:500}).volume,100);
+});
+
 test('Exhibition skins live room controls, preserves their actions and leaves other rooms alone',()=>{
  const buttons=[100785,100790,100791,100792,100793,100794,100796,100797,100798,100799,100802,100803,100804,109904,109905,109906];
  const calls=[],labels=[],stars=[],instances=new Map();

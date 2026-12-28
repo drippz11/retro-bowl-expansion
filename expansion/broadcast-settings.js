@@ -4,12 +4,12 @@
  if(root.RBUBroadcastSettings)return;
  const KEY='rbu-broadcast-settings-v1';
  const choices=[['native','Automatic / native network'],['abc','ABC College'],['nbc','NBC College'],['espn','ESPN College'],['fox','FOX College'],['cbs','CBS College'],['cw','CW'],['tnt','TNT'],['usa','USA'],['flosports','FloSports'],['swactv','SWAC TV'],['cfp','College Playoff'],['nflespn','NFL Monday Night'],['nflfox','NFL FOX'],['nflnbc','NFL Sunday Night'],['nfltnf','NFL Thursday Night'],['nflnetflix','NFL Holiday Football'],['classic-1990s','1990s-inspired'],['classic-2000s','2000s-inspired'],['classic-2010s','2010s-inspired'],['sec-style','SEC-inspired'],['big-ten-style','Big Ten-inspired'],['acc-style','ACC-inspired']];
- const defaults={style:'native',presentation:true,analyst:true};
- function validate(v){return {style:choices.some(c=>c[0]===v?.style)?v.style:defaults.style,presentation:typeof v?.presentation==='boolean'?v.presentation:true,analyst:typeof v?.analyst==='boolean'?v.analyst:true};}
+ const defaults={style:'native',presentation:true,analyst:true,crowd:true,crowdVolume:65};
+ function validate(v){return {style:choices.some(c=>c[0]===v?.style)?v.style:defaults.style,presentation:typeof v?.presentation==='boolean'?v.presentation:true,analyst:typeof v?.analyst==='boolean'?v.analyst:true,crowd:typeof v?.crowd==='boolean'?v.crowd:true,crowdVolume:Number.isFinite(v?.crowdVolume)?Math.max(0,Math.min(100,Math.round(v.crowdVolume))):defaults.crowdVolume};}
  let state=defaults,dialog=null;
  try{state=validate(JSON.parse(root.localStorage.getItem(KEY)));}catch(_){}
- function apply(){root.RBUClassicBroadcast?.setStyle(state.style);root.RBUBroadcastPresentation?.setEnabled(state.presentation);root.RBUPregame?.setEnabled(state.presentation);root.RBUStatCommentary?.setEnabled(state.analyst);}
- function change(patch){state=validate({...state,...patch});try{root.localStorage.setItem(KEY,JSON.stringify(state));}catch(_){}apply();}
+ function apply(){root.RBUClassicBroadcast?.setStyle(state.style);root.RBUBroadcastPresentation?.setEnabled(state.presentation);root.RBUPregame?.setEnabled(state.presentation);root.RBUStatCommentary?.setEnabled(state.analyst);root.RBUStadiumAtmosphere?.setEnabled(state.crowd);root.RBUStadiumAtmosphere?.setVolume(state.crowdVolume);}
+ function change(patch){state=validate({...state,...patch});try{root.localStorage.setItem(KEY,JSON.stringify(state));root.localStorage.setItem('rbu-stadium-atmosphere-v1',JSON.stringify({enabled:state.crowd,volume:state.crowdVolume}));}catch(_){}apply();}
  function node(tag,text,style){const e=root.document.createElement(tag);if(text!==null)e.textContent=text;if(style)Object.assign(e.style,style);return e;}
  function close(){if(dialog){dialog.close();dialog.remove();dialog=null;}}
  function open(){
@@ -26,6 +26,10 @@
    const row=node('label',null,{display:'flex',gap:'10px',alignItems:'center',padding:'10px 0',fontSize:'12px'});
    const input=node('input',null,{width:'18px',height:'18px',accentColor:'#a8d5ae'});input.type='checkbox';input.checked=state[key];input.addEventListener('change',()=>change({[key]:input.checked}));row.append(input,node('span',text));d.appendChild(row);
   }
+  const crowdRow=node('label',null,{display:'flex',gap:'10px',alignItems:'center',padding:'10px 0',fontSize:'12px'});
+  const crowdInput=node('input',null,{width:'18px',height:'18px',accentColor:'#a8d5ae'});crowdInput.type='checkbox';crowdInput.checked=state.crowd;crowdInput.addEventListener('change',()=>change({crowd:crowdInput.checked}));crowdRow.append(crowdInput,node('span','Dynamic stadium crowd'));d.appendChild(crowdRow);
+  const volumeRow=node('label','Crowd volume',{display:'block',fontSize:'12px',margin:'4px 0 12px'});
+  const volume=node('input',null,{width:'100%',accentColor:'#a8d5ae'});volume.type='range';volume.min='0';volume.max='100';volume.step='1';volume.value=state.crowdVolume;volume.setAttribute('aria-label','Crowd volume');volume.addEventListener('input',()=>change({crowdVolume:Number(volume.value)}));volumeRow.appendChild(volume);d.appendChild(volumeRow);
   d.appendChild(node('p','Offline broadcast options. Original gameplay and sound settings are unchanged.',{fontSize:'11px',lineHeight:'1.6',color:'#ddd'}));
   const actions=node('div',null,{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'8px',marginTop:'14px'});
   const credit=node('a','Upstream credits',{color:'#ddd',fontSize:'11px'});credit.href='upstream-credits.html';credit.target='_blank';credit.rel='noopener noreferrer';
