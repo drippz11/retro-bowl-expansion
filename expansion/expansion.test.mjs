@@ -442,3 +442,36 @@ test('broadcast native result graphics classify transitions without repeated cal
  assert.equal(a.message('interception',g,1,a.resultEvent(9,3,2,false,0,'Actual Defender')).name,'Actual Defender');
  assert.equal(a.message('incomplete',g,0,null).detail,'PASS NOT COMPLETED');
 });
+
+test('native presentation replaces touchdown at play end and never repeats it at score update',()=>{
+ const body={children:[],appendChild(n){this.children.push(n)}};
+ const element=()=>({children:[],style:{},hidden:true,setAttribute(){},appendChild(n){this.children.push(n)},replaceChildren(){this.children=[]},animate(){}});
+ const g={away:{name:'Georgia',code:'UGA'},home:{name:'BYU',code:'BYU'},awayScore:0,homeScore:0,scorebug:'espn'};
+ const c={gmldown:1,gmlpossession:0,gmlstate:2};
+ let tick;
+ const root={document:{body,createElement:element},RBC27:{online:()=>false,controller:()=>c},RBCScorebug:{inspect:()=>({game:g})},RBUStatCommentary:{scoringPlay:()=>({kind:'run',side:0,name:'Actual Runner',yards:12})},setInterval(fn){tick=fn;return 1},clearInterval(){},addEventListener(){},matchMedia:()=>({matches:true})};
+ runInNewContext(readFileSync(new URL('./broadcast-presentation.js',import.meta.url),'utf8'),{window:root});
+ const a=root.RBUBroadcastPresentation;
+ const content=n=>[n.textContent,...(n.children||[]).flatMap(content)].filter(Boolean);
+ tick();
+ assert.equal(a.nativeAnnouncement(6,'Touchdown!','',c),true);
+ const layer=body.children[0];
+ assert.ok(content(layer).includes('TOUCHDOWN'));
+ assert.equal(g.awayScore,0,'touchdown graphic precedes score mutation');
+ assert.equal(a.nativeAnnouncement(8,'Out of bounds','',c),true);
+ assert.ok(content(layer).includes('OUT OF BOUNDS'));
+ assert.equal(layer.style.width,'min(55vw,400px)');
+ g.awayScore=6;tick();
+ // The score transition must not replace the later result with a second TD.
+ assert.ok(content(layer).includes('OUT OF BOUNDS'));
+ c.gmldown=6;
+ assert.equal(a.nativeAnnouncement(6,'2 point conversion','Good',c),true);
+ assert.ok(content(layer).includes('2-POINT CONVERSION'));
+ assert.equal(a.nativeKind(7,'Incomplete','',6),'conversion-missed');
+ assert.equal(a.nativeKind(14,'Extra point','Good',6),'extra-point');
+ assert.equal(a.nativeKind(14,'Field goal','Good',4),'field-goal');
+ assert.equal(a.nativeKind(8,'Out of bounds','',1),'out-of-bounds');
+ assert.equal(a.nativeKind(0,'First down!','',1),'first-down');
+ a.setEnabled(false);
+ assert.equal(a.nativeAnnouncement(6,'Touchdown','',c),false);
+});
