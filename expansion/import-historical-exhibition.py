@@ -78,18 +78,44 @@ def historical_ncaa(year):
         starts=integer(r.get("games_started"));games=integer(r.get("games_played"))
         out[school_key(school)].setdefault(pid,[pid,first,last,position,age(r.get("player_class")),starts,games])
     return out
+def official_college_rows(path=None):
+    path=Path(path) if path else Path(__file__).with_name("official-college-rosters.json")
+    if not path.exists():return []
+    try:data=json.loads(path.read_text(encoding="utf-8"))
+    except (ValueError,OSError):return []
+    return data.get("seasons",[]) if isinstance(data,dict) else []
+
+def official_pool(season):
+    out={};missing=0;raw=0
+    for row in season.get("players",[]):
+        if not isinstance(row,list) or len(row)<4:continue
+        raw+=1
+        first,last,rawpos,cls=[str(x or "").strip() for x in row[:4]]
+        p=pos(rawpos)
+        if not first or not last or not p or len(first)>40 or len(last)>40 or not rawpos or rawpos.upper()=="NA":missing+=1;continue
+        pid="official:"+slug(first+last)+":"+str(season.get("year"))
+        out.setdefault(pid,[pid,first,last,p,age(cls),0,0])
+    return out,raw,missing
+
+def slug(s):
+    return re.sub(r"[^a-z0-9]+","",unicodedata.normalize("NFKD",str(s or "")).lower())
+
+FULL_POSITIONS=[("OUTSIDE LINEBACKER","OLB"),("INSIDE LINEBACKER","ILB"),("MIDDLE LINEBACKER","MLB"),("DEFENSIVE TACKLE","DL"),("DEFENSIVE END","DL"),("DEFENSIVE LINEMAN","DL"),("DEFENSIVE LINE","DL"),("NOSE TACKLE","DL"),("OFFENSIVE TACKLE","OL"),("OFFENSIVE GUARD","OL"),("OFFENSIVE LINEMAN","OL"),("OFFENSIVE LINE","OL"),("RUNNING BACK","RB"),("WIDE RECEIVER","WR"),("TIGHT END","TE"),("QUARTERBACK","QB"),("FULLBACK","RB"),("HALFBACK","RB"),("CORNERBACK","DB"),("DEFENSIVE BACK","DB"),("FREE SAFETY","S"),("STRONG SAFETY","S"),("SAFETY","S"),("LINEBACKER","OLB"),("PLACEKICKER","K"),("PUNTER","P"),("KICKER","K"),("CENTER","OL"),("GUARD","OL"),("TACKLE","OL")]
 def pos(raw,group=""):
     raw=str(raw or "").upper().strip()
     if raw in POSITIONS:return raw
+    for name,code in FULL_POSITIONS:
+        if name in raw:return code
     for t in reversed(re.findall(r"[A-Z]+(?:/[A-Z]+)?",raw)):
         if t in POSITIONS:return t
-    if "PUNTER" in raw:return "P"
-    if "KICKER" in raw:return "K"
     return group if group in POSITIONS else ""
 def age(cl):
     try:n=int(cl)
     except (ValueError,TypeError):
-        n={"FR":1,"SO":2,"JR":3,"SR":4,"GR":5}.get(re.sub(r"[^A-Z]","",str(cl).upper()),3)
+        key=re.sub(r"[^A-Z]","",str(cl).upper())
+        key={"FRESHMAN":"FR","SOPHOMORE":"SO","JUNIOR":"JR","SENIOR":"SR","GRADUATE":"GR","GRADUATESTUDENT":"GR"}.get(key,key)
+        key=re.sub(r"^R(FR|SO|JR|SR|GR)$",r"\1",key)
+        n={"FR":1,"SO":2,"JR":3,"SR":4,"GR":5}.get(key,3)
     return 17+max(1,min(7,n)) if 1<=n<=8 else 20
 def extract(rows,year,kind):
     out=defaultdict(dict)
@@ -150,6 +176,31 @@ def main():
                 if any(r[0]==year for r in index[uid]):continue
                 players=lineup(pool)
                 if players:index[uid].append([year,name,"ncaa-history",players]);counts[year]+=1
+    # Official school athletic roster archives (Division II and lower). The
+    # compact cache is refreshed separately by import-college-official.py.
+    official_details=[]
+    for season in official_college_rows():
+        year=season.get("year");team=season.get("team");source=season.get("source")
+        if year not in years or not team:continue
+        key=school_key(team)
+        entry={"year":year,"team":team,"division":season.get("division","D2"),"source":source,"complete":False,"players":0,"validPositions":0,"missingPositions":0,"missingSlots":[],"note":""}
+        official_details.append(entry)
+        if key not in teams:
+            entry["note"]="No matching native school";continue
+        uid,name=teams[key]
+        pool,raw,missing=official_pool(season)
+        entry["players"]=raw;entry["validPositions"]=len(pool);entry["missingPositions"]=missing
+        if any(r[0]==year for r in index[uid]):
+            entry["complete"]=True;entry["note"]="Season already covered by CFBD/NCAA source";continue
+        players=lineup(pool)
+        if players:
+            index[uid].append([year,name,"official-school",players]);counts[year]+=1
+            entry["complete"]=True;entry["note"]="Imported complete 24-slot lineup"
+        else:
+            for slot in SLOTS:
+                if not any(r[3] in ALIASES[slot] for r in pool.values()):entry["missingSlots"].append(slot)
+            if not entry["missingSlots"]:entry["missingSlots"]=["position conflict (scarce overlapping positions)"]
+            entry["note"]="Incomplete: needs 24-slot lineup"
     if 2025 in years:
         for key,pool in extract(fetch(NCAA+"all.csv"),2025,"ncaa").items():
             if key not in teams:continue
@@ -161,7 +212,12 @@ def main():
     if not index or any(counts[y]==0 for y in years if y>=2020):raise SystemExit("Regression: recent season has no complete lineups")
     coverage={str(y):dict(Counter(divisions.get(int(uid),"Other") for uid,rows in index.items() if any(r[0]==y for r in rows))) for y in years}
     # This is the division assigned by the current native game, not historical alignment.
-    manifest={"requestedYears":years,"nativeDivisionCounts":coverage,"nativeTeams":dict(Counter(divisions.values())),"supplementErrors":errors}
+    official_summary={}
+    for entry in official_details:
+        row=official_summary.setdefault(str(entry["year"]),{"seasons":0,"complete":0,"incomplete":0,"missingPositions":0})
+        row["seasons"]+=1;row["complete" if entry["complete"] else "incomplete"]+=1;row["missingPositions"]+=entry["missingPositions"]
+    manifest={"requestedYears":years,"nativeDivisionCounts":coverage,"nativeTeams":dict(Counter(divisions.values())),"supplementErrors":errors,
+        "officialCollegeSources":{"description":"Official school athletic roster archives (Sidearm pages) with verified season titles. Complete means a full 24-slot native lineup was imported or the season was already covered.","summary":official_summary,"seasons":official_details}}
     a.output.parent.mkdir(parents=True,exist_ok=True)
     a.output.with_name("historical-roster-coverage.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
     print("Historical roster division coverage (native alignment):",json.dumps(coverage,sort_keys=True))

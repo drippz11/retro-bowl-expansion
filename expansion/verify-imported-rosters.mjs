@@ -16,7 +16,7 @@ for(const uid of Object.keys(root.RBUImportedRosterIndex)){
   years.add(p.year);count++;
  }
 }
-assert.ok(count>=1087,'Previous published coverage must not shrink');for(let y=2020;y<=2025;y++)assert.ok(years.has(y));assert.ok(years.size>6,'No older season added');
+assert.ok(count>=1087,'Previous published coverage must not shrink');for(const y of [2006,2007,2008])assert.ok(years.has(y),'Official Division II archive seasons missing');for(let y=2020;y<=2025;y++)assert.ok(years.has(y));assert.ok(years.size>6,'No older season added');
 const report=root.RBUAppearance.audit(audit);
 assert.equal(report.ok,true,'Duplicate portraits in imported historical rosters: '+JSON.stringify(report.duplicates.slice(0,5)));
 assert.equal(report.players,count*24);

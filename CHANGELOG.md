@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased (branch `hist-appearance-batch3`)
+## Unreleased (branch `hist-d2-official-batch4`)
+
+- Division II historical rosters: new source `expansion/import-college-official.py` parses official school athletic roster archives (Sidearm pages with season-verified titles) and caches them in `expansion/official-college-rosters.json`. Verified sources: Hillsdale (2008, 2012–2025), Grand Valley State (2006–2007, 2009–2010, 2013–2025), Northwest Missouri State (2008–2025), Valdosta State (2011–2025) and Pittsburg State (2011–2025): 79 school-seasons, 9,200 parsed players. Seasons not actually present are rejected because those sites serve the current roster for missing years.
+- Importer: `import-historical-exhibition.py` merges complete official-school lineups only when CFBD/NCAA has no lineup for that school and season. Full position names (Running Back, Wide Receiver, Linebacker, Safety, etc.) and redshirt/full class names are now parsed. Result: 3,470 lineups (was 3,407); first playable Division II seasons 2006–2008. Division II lineups by year: 2006–2008 1 each; 2009–2012 2–3; 2013–2018 5–6; 2019–2024 3–5.
+- Coverage report: `historical-roster-coverage.json` now has `officialCollegeSources` with per-season entries: year, team, division, source URL, players parsed, valid positions, missing positions, missing slots, complete flag and note. 73 of 79 school-seasons imported or already covered; 6 incomplete (missing P or K): Pittsburg State 2011–2012 and 2020, Valdosta State 2014–2015, Grand Valley State 2020. Northwest Missouri State 2008 page could not be parsed.
+- Tests: new `expansion/test-college-official.py`; both workflows run it. `verify-imported-rosters.mjs` now requires 2006–2008 and audits appearances: 3,470 lineups, 83,280 players, 0 duplicate rosters, all fallback.
+
+## Deployed (PR #20, merge `8b10f8d`)
+
 
 - Player appearance registry (`expansion/appearance.js`): faces are assigned from stable player IDs, not names or list positions, and stay consistent between screens and seasons. Overrides live in a separate storage key (`rb_expansion_appearance_v1`) and survive roster updates; `setOverride` and `resetOverride` are ready for the face editor. Default faces are generic fallbacks, not verified likenesses.
 - Historical NFL: fixed identical faces. `nfl-history.js` no longer sets `skin` by list index and now gives each player a distinct native portrait index per club (0–95) from their stable ID; native `portrait(p)` reads it. This removes the old `id % 8` repetition.

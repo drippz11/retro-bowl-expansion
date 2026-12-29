@@ -26,3 +26,4 @@ jobs:
       - run: python3 expansion/test-1998-archive.py
       - run: python3 expansion/test-nfl-history-rosters.py
       - run: python3 expansion/test-historical-exhibition.py
+      - run: python3 expansion/test-college-official.py
