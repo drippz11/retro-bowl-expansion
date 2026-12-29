@@ -1,3 +1,12 @@
+## Historical Moments scenario framework (batch 1)
+
+- Added `expansion/historical-moments.js` with a shared scenario schema and validation.
+- Added custom scenario save, duplicate, delete, import and export helpers.
+- Added What If scenario creation, cross-era rule resolution, completion and medal tracking, and single-elimination tournament setup.
+- Added a starter catalog of historical moments. Entries are marked unverified where details are incomplete.
+- Added `expansion/historical-moments.test.mjs` with 5 passing tests.
+- Wired the module into the site build and script tags.
+
 ## Complete Game Audit batch 1: audit report and broadcast event fix
 
 - Added an independent repository audit report (`docs/AUDIT-2026-12-29.md`) with status categories and evidence. Added separate support docs for known issues, historical data coverage, testing, save compatibility, release history and engine limitations.

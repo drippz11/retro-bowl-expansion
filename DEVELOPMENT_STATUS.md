@@ -14,7 +14,8 @@ Updated: 2026-12-29
 
 ## Current verified checks (before audit batch deployment)
 
-- Node suites after the new regression test: 148 tests, 137 pass, 11 skip, 0 fail. The 11 skipped tests need `RBU_GAME_DIR` from a built site.
+- Node suites after the new regression test: 148 tests, 137 pass, 11 skip, 0 fail.
+- Historical Moments batch 1 added 5 tests; combined local run now 153 tests, 142 pass, 11 skip, 0 fail. The 11 skipped tests need `RBU_GAME_DIR` from a built site.
 - Python suites: 5 importer/data test scripts pass.
 - New audit regression: broadcast event feed records a caught pass with no `speechSynthesis` present.
 - Static scans: no `eval`, `new Function`, `innerHTML` or inline HTML injection in expansion JavaScript. No secrets found.
