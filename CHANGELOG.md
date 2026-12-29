@@ -1,3 +1,12 @@
+## Coaching philosophies and situational CPU play calling
+
+- Expanded `expansion/playbook-system.js` to all 10 requested offensive philosophies: Air Raid, Spread, West Coast, Pro Style, Triple Option, Power Run, Pistol, Run and Shoot, RPO Heavy and Balanced. Added all 8 defensive philosophies: 4-3, 3-4, 4-2-5, 3-3-5, Multiple, Aggressive Blitz, Tampa 2 and Bend But Don't Break. Old saved playbook IDs move to the new IDs.
+- The existing native `RBDefense.passChance` hook now applies situational football. It reads quarter, clock, score margin, timeouts, field position, power play, two-point tries and overtime from the real match controller.
+- Added call adjustments for two-minute drills, four-minute offense, red-zone and goal-line snaps, third and long, fourth and short, late leads, late deficits, hail-Mary snaps, overtime and two-point tries.
+- `RBUPlaybooks.readSituation` and `situation` return tags such as `red-zone`, `two-minute`, `four-minute`, `goal-line`, `hail-mary`, `overtime` and `two-point` for tests and future UI.
+- The Broadcast Settings menu now labels these as CPU offensive and defensive philosophies and states that they change real CPU play-call tendencies. User controls, native routes, physics and saves are unchanged.
+- This batch covers the coaching philosophy and situational football parts of the Advanced Football Intelligence assignment. Automatic per-coach schemes, player traits, line play, sliders, film room, practice mode and simulation testing remain tracked in `DEVELOPMENT_ROADMAP.md` section 13.
+
 ## Broadcast event data foundation with real player-safe events
 
 - Added `expansion/broadcast-event-data.js`. It keeps an in-memory live event log from actual gameplay events shown by the broadcast layer and called by commentary. It does not invent players, change the engine or save fake statistics.

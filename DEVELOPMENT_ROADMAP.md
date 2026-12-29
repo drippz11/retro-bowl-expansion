@@ -305,6 +305,50 @@ First batch: `expansion/broadcast-event-data.js` with `broadcast-event-data.test
 3. Complete missing network event treatments one at a time and test each package. Do not add unfinished packages in bulk.
 4. Continue in requested order: pregame, weekly shows, commentary settings, replay playback, halftime/postgame, atmosphere and championship presentation.
 
+---
+
+## 13. Advanced Football Intelligence assignment
+
+Native audit (2026-12-29): the upstream engine already contains shared CPU brain toggles (`cpuIdentity`, `cpuLearnsYou`, `cpuCoverage`, `cpuGameManagement`, `cpuClock`, `cpuScramble`, `cpuSmartFourth`, `cpuSidelineReads`), coverage and front modifiers, pursuit and run-fit logic, scrambling, two-minute clock logic, penalties, fatigue hooks and extensive roster/scheme data. The expansion builds on these hooks and does not replace the engine.
+
+### Batch 1 — Coaching philosophies and situational football
+
+Done in `expansion/playbook-system.js`, `expansion/broadcast-settings.js`, `expansion/patch-playbook-system.mjs` and tests:
+- 10 offensive philosophies and 8 defensive philosophies, with old saved IDs migrated.
+- Real controller inputs: quarter, clock, score margin, timeouts, field position (`gmlscrimmage`), down, distance and overtime.
+- New situational modifiers for two-minute drill, four-minute offense, red zone, goal line, third and long, fourth and short, late deficit/lead, overtime, hail Mary and two-point tries.
+- Settings modal now calls them CPU offensive and defensive philosophies and explains that they affect real CPU calls.
+- Limit: philosophies are selected CPU styles, not automatic per-coach assignments yet. The module changes call selection only; native AI still runs routes, throws, coverage and tackles.
+
+### Remaining batches
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| 1. Intelligent CPU quarterbacks | Existing native + follow-up | Native engine has read personality, safe pass arcs, lane checks, early scramble, throwaways and sideline reads. Need expose/test elite vs inexperienced behavior and tune via existing hooks. |
+| 2. Realistic defensive intelligence | Existing native + follow-up | Coverage/front/blitz modifiers, run fits, pursuit and coverage parity exist. Cover 6, match coverage, disguised blitzes, spies and double teams need audit and supported adjustments. |
+| 3. Offensive and defensive lines | Existing native + follow-up | Run fits and block ratings exist. Pass-rush moves, stunts, double teams, pulls, screen blocking and fatigue need audit and tuning hooks. Do not add cosmetic-only line systems. |
+| 4. Player individuality | Not started | Traits must connect to real gameplay hooks; avoid card-only labels. |
+| 5. Coaching philosophies | In progress | Batch 1 adds selectable CPU schemes. Per-team coach identity, recruiting/draft fit and historical documented tendencies pending. |
+| 6. Situational football | In progress | Batch 1 adds play-call situations. Fourth-down decisions, two-point decisions and clock rules are partly native; need verification and UI/reporting. |
+| 7. Advanced pre-snap controls | Existing native / not started | Native engine already has audibles in places; hot routes, motion, defensive adjustments and optional Settings toggle need engine audit and careful hooks. |
+| 8. Realistic special teams | Existing native + follow-up | Native kickoff, punt, onside, fair catch, wind and block logic exists; era rules and accurate special-teams stats need audit. |
+| 9. Penalties and officiating | Existing native + follow-up | Native penalty hooks exist. Need supported list, frequency setting, disable option, referee graphics and announcements. |
+| 10. Fatigue, injuries, substitutions | Existing native + follow-up | Native fatigue and injury hooks exist. Need settings, recovery display, rotation opportunities and practice/test coverage. |
+| 11. Dynamic home-field advantage | Existing native + follow-up | Stadium Pulse and dynamic crowd exist. Need document/native check of attendance, rivalry, rankings and noise limits. |
+| 12. Difficulty and gameplay sliders | Not started | Build only over real engine knobs and settings. Need verify tuning override path before adding any slider. |
+| 13. Film room and scouting | Not started | Use actual game and simulated stats only. |
+| 14. Practice mode | Not started | Must not change franchise stats or saves. |
+| 15. Gameplay stats connection | In progress | Broadcast event feed added in section 12. Stats Central integration for targets, drops, pressures, YAC and special teams pending actual event sources. |
+| 16. Testing and balancing | In progress | Unit tests cover new call logic. CPU-vs-CPU simulation harness across teams, eras and presets still needed. |
+| 17. Development requirements | In progress | Stable batches, docs, CI and live checks continue. Menu music stays postponed. |
+
+### Resume point
+
+1. Verify the new CPU philosophies and situational calls in live exhibition and dynasty games, including settings save and old-save migration.
+2. Audit native modifiers for coverage/front/blitz and add supported defensive packages without changing user controls.
+3. Check which engine tuning knobs are safe to expose for real gameplay sliders; do not add cosmetic sliders.
+4. Build a CPU-vs-CPU simulation report tool using real engine simulations and recorded stats, then use it to balance philosophies and situations.
+
 
 
 
