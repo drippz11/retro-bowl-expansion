@@ -1,3 +1,10 @@
+## Historical Division II roster archive expansion 2
+
+- Added 11 more verified official Division II school roster archives: West Florida, CSU Pueblo, Minnesota Duluth, Augustana, Emporia State, Washburn, Central Washington, Ashland, Wayne State, Missouri Western and Nebraska-Kearney.
+- The official school cache now holds 23 schools, 336 verified school-seasons and 37,793 parsed players. The 11 new archives add 164 school-seasons and 18,519 players. Coverage spans 2006-2025 for the full cache; West Florida starts in 2014 and the Nebraska-Kearney archive starts in 2017.
+- Each cached season comes from an official school Sidearm roster page with a matching season title. Players include names, positions, class, jersey, height, weight and hometown where the school publishes them. Six old archive pages stay rejected and recorded in the cache `errors` list; no partial or invented data was added.
+- The build importer merges this cache into historical exhibition rosters and the coverage report automatically. `expansion/test-college-official.py` now checks at least 23 schools and at least 330 cached school-seasons.
+
 ## Optional Campus View and NFL City View foundation
 
 - Added `expansion/world-view.js`, the first Living Campus View and NFL City View batch. Campus View and City View are both optional and OFF by default. The native Options menu now has a `WORLD VIEW` row showing ON or OFF; users can switch back to traditional franchise menus at any time.

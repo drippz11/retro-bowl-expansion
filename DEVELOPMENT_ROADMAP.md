@@ -35,7 +35,7 @@ This is the permanent roadmap. Every requested feature stays here, including old
 | H1 | Master team registry: NFL, FBS, FCS, D2, D3, historical-only college programs; permanent IDs; names, abbreviations, year conference/division, colors, rivals, active seasons; null unknown fields | Deployed (PR #27) | Native Teams_CO/Conferences, 1998–2026 conference archive, 32 NFL clubs | Registry uniqueness/build test (`test-master-teams.py`), live JSON check | Add stadium, establishment date, historical uniform and championship sources. Prepare D3/NAIA/JUCO/AFL/AAFC fields for future selectable use. |
 | H2 | Historical NFL rosters from nflverse weekly rosters | Deployed 2002–2025 (32 clubs × 24 slots, 24 seasons) | nflverse weekly rosters | Importer tests, roster verifier, live dashboard | 1998–2001 blocked by 30/31-club league sizes and weekly roster start year. Add full player metadata (height, weight, college, draft, stats, awards, hometown). |
 | H3 | Historical college FBS/FCS rosters from CFBD/NCAA/SportsDataverse and official school archives | In progress | CFBD/NCAA bulk sources, school archive cache, 24-slot mapper | `test-historical-exhibition.py`, `verify-imported-rosters.mjs` | 2009–2012 FBS partial, FCS missing from bulk source. 2013–2025 mostly covered. 2004–2008 blocked on missing positions. Pre-1998 not covered. 49 playable college teams have no roster data yet. |
-| H4 | Historical Division II rosters and official school archives | In progress | School archive cache (`official-college-rosters.json`), Sidearm parser | `test-college-official.py`, roster verifier | 12 schools in cached official archive (172 school-seasons, 19,274 parsed players; 7 new D2 archives added with 93 school-seasons for 2012–2025 in the D2 batch) and 113 D2 teams in 2025 bulk. Expand to all 160 native D2 schools and historical-only D2 programs. Fill incomplete K/P seasons. |
+| H4 | Historical Division II rosters and official school archives | In progress | School archive cache (`official-college-rosters.json`), Sidearm parser | `test-college-official.py`, roster verifier | 23 schools in cached official archive (336 school-seasons, 37,793 parsed players; 11 new D2 archives added in roster batch 2 with 164 school-seasons and 18,519 players) and 113 D2 teams in 2025 bulk. Expand to all 160 native D2 schools and historical-only D2 programs. Fill incomplete K/P seasons. |
 | H5 | Permanent player records with full identity and source fields | In progress | Roster importers, player ID registry | Import schema/duplicate checks, appearance audit | Imported records currently cover ID, name, team, season, jersey (partial), position, age/class (partial), source, confidence partial. Missing/partial: height, weight, eligibility, hometown, recruiting, stats, awards, draft info, transfers, last verification date. |
 | H6 | Historical Coach Mode opening rosters | Deployed preview 2009–2025 | Imported roster index, native roster loader | Coach preview test, live Coach Mode checks | Improve coverage and missing positions. Keep Preview label until completeness gates pass. |
 | H7 | Historical rules / era metadata and adapters | In progress | `coach-eras.js`, native rule code | All-year era tests, native patches, live gameplay checks | Deployed: NFL overtime adapter, college Coach Mode overtime 1998–2026, CFP field size 2014–2026. Pending: BCS bowl selection 1998–2013, FCS/D2 brackets, full schedule/calendar, recruiting, NIL (2021+), transfer portal (2018+), eligibility, transfer rules, NFL rule changes beyond overtime. |
@@ -197,6 +197,37 @@ Priority order follows the 52-part assignment. First functional batch adds role/
 - Current focus: Living Campus View and NFL City View. First batch adds `expansion/world-view.js`: optional OFF-by-default pixel canvas Campus and City worlds, 19 campus and 18 city buildings, 7 college and 6 NFL presets, existing-menu shortcuts, grid editor foundation, weather/day-night overlays, minimap, saved settings and native NFL facility upgrades.
 - Next franchise batches (priority order): roster management (practice squad/IR/PUP/waivers), expanded contract and cap model (bonuses/guarantees/dead cap/restructures), trade center, free agency, scouting/combine/reports, draft presentation/trades, coaching staff/scheme fit, development/training camp, historical NFL rules, offseason/weekly workflow, owner/stadium/create-team/relocation/expansion, commissioner/multi-team, legacy/HOF/record book, long-term seeded testing.
 - Always check `git status`, remote pull requests and live site before starting a new batch.
+
+---
+
+## 10. Complete Historical Football Universe assignment
+
+This assignment is tracked in stable batches. OpenHands owns native UI, customization, League Rules interfaces, franchise dashboards, Campus View, City View and classic Madden-inspired presentation. This work owns the football database, identity, historical accuracy, simulation and shared data interfaces.
+
+| Area | Status | Current batch and next work |
+| --- | --- | --- |
+| Historical roster coverage | In progress | Roster batch 2 added 11 official DII archives. Cache: 23 schools, 336 school-seasons, 37,793 players. Next: add more official DII/FCS/FBS archives, defunct/renamed programs and fill kicker/punter gaps. |
+| Central player identity and duplicate validation | Not started | Reuse and extend `appearance.js` ID registry; connect college and NFL identities; add validators for duplicates, teams, ages and positions. |
+| All-time teams | Deployed foundation | Four methods already exist in `all-time-engine.js` and all-time teams are tested. Next: strengthen position/era evidence and inspect rationale. |
+| Accurate pixel faces | In progress | Existing ID-based portrait registry and fallback audit. Next: verified references and varied persistent appearance configurations; keep unverified appearances labeled. |
+| Historical Coach Mode | In progress | Year profiles, CFP field size, overtime and roster preview exist. Next: BCS/FCS/D2 postseason and complete year-specific rules with League Rules integration. |
+| Conference realignment progression | In progress | Year conference membership and custom conference queue exist. Next: frozen/dynamic progression options and unified membership use. |
+| Historical draft classes | Not started | Next: authentic and dynamic draft class modes tied to college identities. |
+| Historical recruiting | In progress | Native college recruiting exists; historical restrictions/classes need integration. |
+| Ratings and CPU intelligence | In progress | Position-based estimates exist. Next: position-specific era-aware ratings, depth charts and CPU decision logic. |
+| Living college/NFL universe | Not started | Next: simultaneous league simulation and shared player lifecycle. |
+| Stats Central data | In progress | Current stats and coverage data exist. Next: game logs, season/career records and filters with documented interfaces. |
+| Commentary/broadcast event data | In progress | Existing event commentary adapters. Next: verify every event links the correct player identities. |
+| Historical moments | Not started | Next: verified rosters, scores, situations and rules for scenarios. |
+| Testing/performance/docs | In progress | Node and Python tests pass for new archive cache; live build verified after each PR. Verify mobile/Chromebook performance. |
+
+### Resume point for this assignment
+
+1. Continue roster coverage with official archives for more DII and FCS programs. Verify each URL and season title with the importer; never invent players.
+2. Build central player identity/duplicate validation on top of the existing persistent registry.
+3. Continue in the requested development order through faces, historical rules, progression, draft, recruiting, ratings, CPU logic, universe simulation, Stats Central and scenarios.
+4. Do not start v0.7.3 menu music. Keep native engine, controls, saves and pixel art unchanged.
+
 
 ---
 

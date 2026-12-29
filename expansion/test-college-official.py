@@ -30,11 +30,14 @@ except ValueError:
 cache = Path(__file__).with_name("official-college-rosters.json")
 import json
 data = json.loads(cache.read_text(encoding="utf-8"))
-assert len(data["sources"]) >= 12 and any(s["division"] == "D2" for s in data["sources"])
+assert len(data["sources"]) >= 23 and any(s["division"] == "D2" for s in data["sources"])
 assert all(any(s["team"] == name for s in data["sources"]) for name in [
     "Colorado Mines", "Slippery Rock", "Shepherd", "Minnesota State",
-    "Lenoir-Rhyne", "Ouachita Baptist", "Harding"])
-assert len(data["seasons"]) >= 170
+    "Lenoir-Rhyne", "Ouachita Baptist", "Harding", "West Florida",
+    "CSU Pueblo", "Minnesota Duluth", "Augustana", "Emporia State",
+    "Washburn", "Central Washington", "Ashland", "Wayne State",
+    "Missouri Western", "Nebraska-Kearney"])
+assert len(data["seasons"]) >= 330
 assert all(season["source"].startswith("https://") for season in data["seasons"])
 assert all(len(season["players"]) > 0 for season in data["seasons"])
 assert all(len(p) >= 4 and p[0] and p[1] and p[2] for season in data["seasons"] for p in season["players"])
