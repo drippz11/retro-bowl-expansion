@@ -40,6 +40,8 @@ jobs:
           node expansion/patch-credits.mjs site/retro-bowl-ultimate/game
           node --check site/retro-bowl-ultimate/game/js/p329993fb1ce421f00434744ed2381676a36778cd404391f3b210a54ed88d538b.js
           node --check expansion/broadcast-presentation.js
+          node --test expansion/stats-voices.test.mjs
+          node --test expansion/college-presentation.test.mjs
           node --check expansion/pregame.js
           node expansion/patch-broadcast-settings.mjs site/retro-bowl-ultimate/game
           node --check site/retro-bowl-ultimate/game/js/pdc8d152e984f876c2244089c26c62ee91ab90c091928a7b68ec3bf76bda0e9ae.js
@@ -66,7 +68,8 @@ jobs:
           node expansion/patch-historical-exhibition.mjs site/retro-bowl-ultimate/game
           node expansion/patch-coach-roster-preview.mjs site/retro-bowl-ultimate/game
           node expansion/patch-historical-nfl.mjs site/retro-bowl-ultimate/game
-          python3 expansion/import-nfl-history.py --output site/retro-bowl-ultimate/game/js
+          python3 expansion/test-nfl-history-rosters.py
+          python3 expansion/import-nfl-history.py --output site/retro-bowl-ultimate/game/js --start 2025 --end 2002
           python3 expansion/import-conference-history.py --output site/retro-bowl-ultimate/game/js/historical-conferences.json
           node --check expansion/nfl-history.js
           node --check expansion/dynasty-rules.js

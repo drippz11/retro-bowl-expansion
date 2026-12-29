@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased (branch `broadcast-on-main`, based on remote main `7a26715`, not yet pushed or deployed)
+## Unreleased (branch `hist-nfl-rosters-batch1`)
+
+- NFL historical rosters: fixed nflverse old club codes (BLT/BAL, CLV/CLE, HST/HOU, SL/LA) and added earliest complete regular-season week fallback per club. This expands selectable NFL Coach Mode start seasons from 7 (2016, 2019–2022, 2024, 2025) to 24 (2002–2025), 32 clubs each.
+- NFL importer: same-week dual listings are excluded; reserve listings are ranked below active players; chosen week per club is written to `nfl-historical-coverage.json` and each season archive. No player or stat is invented.
+- Tests: new `expansion/test-nfl-history-rosters.py`; `expansion-tests.yml` now runs stats-voices, college-presentation, dynasty-rules and the Python roster tests; Pages build runs the new tests and accepts NFL import years 2002–2025.
+- Docs: release notes and historical requirements updated for NFL 2002–2025 coverage. 1998–2001 NFL seasons remain blocked (weekly rosters start in 2002; native league has 32 club slots).
+
+## Deployed (PR #16, merge `bc6e71a`)
 
 - Merge: rebased the scorebug, animation and booth work onto the newer remote `main` (`7a26715`). Kept remote main's upstream-artwork delegation, ESPN touchdown wing, CW/CBS/scoring packages, natural-voice guards and overlap protection; added the full per-network scorebug fallbacks, full-field scoring sweep, robotic-voice rejection, and two-person booth with analyst follow-ups.
 

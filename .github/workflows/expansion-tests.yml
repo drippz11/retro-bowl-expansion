@@ -19,3 +19,8 @@ jobs:
       - run: node --test expansion/asset-packs.test.mjs
       - run: node --test expansion/playbook-system.test.mjs
       - run: node --test expansion/native-version.test.mjs
+      - run: node --test expansion/stats-voices.test.mjs
+      - run: node --test expansion/college-presentation.test.mjs
+      - run: node --test expansion/dynasty-rules.test.mjs
+      - run: python3 expansion/test-1998-archive.py
+      - run: python3 expansion/test-nfl-history-rosters.py

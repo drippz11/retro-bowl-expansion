@@ -1,5 +1,7 @@
-/* Historical NFL opening selections. The native franchise owns progression.
-   Positions and names are source data; bars, ages if absent, and portraits are estimates. */
+/* Historical NFL opening selections (2002-2025 from nflverse weekly rosters;
+   earliest complete regular-season week per club). The native franchise owns
+   progression. Positions, names and club codes are source data; bars, ages if
+   absent, and portraits are estimates. */
 (function(root){
  const slots='QB RB WR WR WR TE OL OL OL OL OL DL DL DL DL OLB OLB MLB DB DB S S K P'.split(' ');
  function years(){return Object.keys(root.RBUNFLRosterIndex||{}).map(Number).filter(y=>opening(y)!==null).sort((a,b)=>a-b);}
