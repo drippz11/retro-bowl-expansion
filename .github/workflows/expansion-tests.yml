@@ -28,3 +28,4 @@ jobs:
       - run: python3 expansion/test-nfl-history-rosters.py
       - run: python3 expansion/test-historical-exhibition.py
       - run: python3 expansion/test-college-official.py
+      - run: python3 expansion/test-master-teams.py

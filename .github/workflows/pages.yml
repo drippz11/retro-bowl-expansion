@@ -85,6 +85,8 @@ jobs:
           python3 expansion/test-college-official.py
           python3 expansion/import-nfl-history.py --output site/retro-bowl-ultimate/game/js --start 2025 --end 2002
           python3 expansion/import-conference-history.py --output site/retro-bowl-ultimate/game/js/historical-conferences.json
+          python3 expansion/test-master-teams.py
+          python3 expansion/import-master-teams.py --game site/retro-bowl-ultimate/game --conferences site/retro-bowl-ultimate/game/js/historical-conferences.json --nfl site/retro-bowl-ultimate/game/js/expansion-nfl-roster-index.js --output site/retro-bowl-ultimate/game/js/master-teams.json
           node --check expansion/nfl-history.js
           node --test expansion/appearance.test.mjs
           node --check expansion/dynasty-rules.js
@@ -110,6 +112,8 @@ jobs:
           python3 expansion/test-1998-archive.py
           python3 expansion/import-1998-archive.py --game site/retro-bowl-ultimate/game --output site/retro-bowl-ultimate/game/js
           cp expansion/archive-1998-runtime.js site/retro-bowl-ultimate/game/js/expansion-archive-1998-runtime.js
+          node --check expansion/build-historical-dashboard.mjs
+          node expansion/build-historical-dashboard.mjs --game site/retro-bowl-ultimate/game --master site/retro-bowl-ultimate/game/js/master-teams.json --college-index site/retro-bowl-ultimate/game/js/expansion-imported-roster-index.js --nfl-index site/retro-bowl-ultimate/game/js/expansion-nfl-roster-index.js --output site/retro-bowl-ultimate/game/js/historical-status.json
           cp expansion/historical-coverage.html site/historical-coverage.html
           node --check expansion/exhibition-year-ui.js
           cp expansion/exhibition-year-ui.js site/retro-bowl-ultimate/game/js/expansion-exhibition-year-ui.js
