@@ -11,35 +11,58 @@
  const portraitCount=portraitRows.length*8;
  function applyPortraits(pack,players){
   const used=new Set();
-  function assign(i,slot){
-   if(!Number.isInteger(slot)||slot<0||slot>=portraitCount||used.has(slot))
+  const slotFace=slot=>{const [skin,face_y]=portraitRows[Math.floor(slot/8)];return {skin,face_y,face_x:slot%8,face_set:1};};
+  const faceKey=face=>root.RBUAppearance?.visibleKey?root.RBUAppearance.visibleKey('college',face):[face.skin,face.face_y,face.face_x].join(':');
+  function place(i,face){
+   const key=faceKey(face);
+   if(!Number.isInteger(face.skin)||!Number.isInteger(face.face_y)||!Number.isInteger(face.face_x)||face.face_x<0||face.face_x>=8||used.has(key))
     throw Error('Invalid or repeated portrait for '+players[i].name);
-   used.add(slot);
-   const [skin,face_y]=portraitRows[Math.floor(slot/8)];
-   Object.assign(players[i],{skin,face_y,face_x:slot%8,face_set:1});
+   used.add(key);
+   Object.assign(players[i],{skin:face.skin,face_y:face.face_y,face_x:face.face_x,face_set:1});
    const id=root.RBC27FaceScans?.rosterId?.(pack.teamUid,players[i].name);
    if(id && pack.players[i].origin==='historical')players[i].rb_facescan_id=id;
   }
-  // Keep authored slots stable as new seasons are added. Older imported
-  // packs without portrait IDs get deterministic, collision-free defaults.
+  // Keep authored slots stable as new seasons are added. Imported packs use
+  // the persistent appearance registry keyed by stable player ID; older packs
+  // without the registry keep deterministic, collision-free team defaults.
   const missing=[];
   pack.players.forEach((p,i)=>{
    if(p.portrait==null)missing.push(i);
-   else assign(i,p.portrait);
+   else{
+    if(!Number.isInteger(p.portrait)||p.portrait<0||p.portrait>=portraitCount)throw Error('Invalid or repeated portrait for '+players[i].name);
+    place(i,slotFace(p.portrait));
+   }
   });
-  missing.sort((a,b)=>players[a].name.localeCompare(players[b].name)||players[a].id.localeCompare(players[b].id));
-  for(const i of missing){
+  if(root.RBUAppearance?.allocate&&missing.length){
+   const allocated=root.RBUAppearance.allocate(missing.map(i=>({id:players[i].id,preferredSkin:pack.players[i].skin})),{kind:'college',used:[...used]});
+   for(const i of missing){
+    const a=allocated.get(String(players[i].id));
+    if(!a)throw Error('Missing appearance for '+players[i].name);
+    place(i,a);
+   }
+   return;
+  }
+  const seen=new Set();
+  const assignSlot=(i,slot)=>{
+   if(!Number.isInteger(slot)||slot<0||slot>=portraitCount)
+    throw Error('Invalid or repeated portrait for '+players[i].name);
+   const face=slotFace(slot);if(seen.has(faceKey(face)))throw Error('Invalid or repeated portrait for '+players[i].name);
+   seen.add(faceKey(face));place(i,face);
+  };
+  const missingSorted=missing.slice().sort((a,b)=>players[a].name.localeCompare(players[b].name)||players[a].id.localeCompare(players[b].id));
+  for(const i of missingSorted){
    const preferred=pack.players[i].skin;
    let seed=pack.teamUid;
    for(const ch of players[i].name)seed=(Math.imul(seed,31)+ch.charCodeAt(0))>>>0;
    let fallback;
    for(let n=0;n<portraitCount;n++){
     const slot=(seed+n*37)%portraitCount;
-    if(used.has(slot))continue;
+    const face=slotFace(slot),key=faceKey(face);
+    if(seen.has(key))continue;
     if(fallback==null)fallback=slot;
-    if(preferred==null||portraitRows[Math.floor(slot/8)][0]===preferred){fallback=slot;break;}
+    if(preferred==null||face.skin===preferred){fallback=slot;break;}
    }
-   assign(i,fallback);
+   assignSlot(i,fallback);
   }
  }
  function validate(pack){

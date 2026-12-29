@@ -1,6 +1,16 @@
 # Changelog
 
-## Unreleased (branch `hist-ncaa-coverage-batch2`)
+## Unreleased (branch `hist-appearance-batch3`)
+
+- Player appearance registry (`expansion/appearance.js`): faces are assigned from stable player IDs, not names or list positions, and stay consistent between screens and seasons. Overrides live in a separate storage key (`rb_expansion_appearance_v1`) and survive roster updates; `setOverride` and `resetOverride` are ready for the face editor. Default faces are generic fallbacks, not verified likenesses.
+- Historical NFL: fixed identical faces. `nfl-history.js` no longer sets `skin` by list index and now gives each player a distinct native portrait index per club (0–95) from their stable ID; native `portrait(p)` reads it. This removes the old `id % 8` repetition.
+- Historical college: imported exhibition and Coach Mode opening rosters now use the same ID-based registry, so the same player keeps the same face across teams and seasons and each roster has 24 distinct visible faces. Authored 1998 packs keep their authored faces.
+- Duplicate portrait audit: `RBUAppearance.audit` reports repeated visible faces per roster and counts verified, approximate and fallback appearances. `verify-imported-rosters.mjs` now audits every imported lineup: 3,407 lineups, 81,768 players, 0 duplicate rosters, all fallback (0 verified, 0 approximate).
+- Branding: new `expansion/patch-branding.mjs` changes remaining user-facing "Retro Bowl Ultimate" text to "Retro Bowl Expansion" in the welcome message, settings credits, scrolling credits, display name and menu title. The upstream credits page still names the upstream mod for attribution.
+- Tests: new `expansion/appearance.test.mjs` (5 tests). Both workflows run it.
+
+## Deployed (PR #18, merge `aa579b6`)
+
 
 - Historical college rosters: fixed school-name matching between NCAA history / CFBD names and native school names. A trailing "St"/"St." now resolves as "State" (Arizona St -> Arizona State, Michigan St -> Michigan State), and abbreviated NCAA names (Pittsburgh, Southern California, Miami FL, Alcorn, Central Conn. St., ETSU, NC A&T, Southeast Mo. St., St. Thomas MN and others) now map to their native schools. Miami (OH) no longer maps to the wrong school.
 - Coverage gain from the fixed matcher (native division counts in `historical-roster-coverage.json`): 2013 177 -> 211 lineups, 2018 197 -> 217, 2022 204 -> 242, 2024 197 -> 231, 2025 367 -> 379. FCS coverage rises from 48–66 to 70–105 schools for 2013–2024; FBS 2009–2012 adds Pitt and Michigan State. 2004–2008 still have no complete lineups.
