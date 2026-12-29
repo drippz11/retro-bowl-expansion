@@ -55,3 +55,4 @@ test('historical Coach Mode save loader retains every supported start era',{skip
  assert.equal(restore({side:'unknown',year:2004}),null);
  assert.equal(restore({side:'nfl',role:'invalid',year:2002}).role,'');
 });
+import './coach-tools.test.mjs';

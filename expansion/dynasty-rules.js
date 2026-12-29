@@ -143,7 +143,7 @@
     const tile=add(g,'div',null,{padding:'12px',border:'1px solid #536180',background:'#1a2540'});
     add(tile,'strong',name,{color:gold,fontSize:'13px'});add(tile,'p',desc,{margin:'8px 0 0',lineHeight:'1.5'});
    }
-   section('AVAILABLE CONTROLS','NFL overtime rules are functional. Custom conference moves use the existing offseason scheduler where available. Historical alignment presets and automatic yearly changes beyond NFL overtime are not implemented yet.');
+   section('AVAILABLE CONTROLS','NFL overtime rules are functional. Custom conference moves use the existing offseason scheduler where available. New college dynasties can choose an opening alignment. Conference presets below apply next offseason. Only NFL overtime changes automatically each year.');
   }
   function rules(){
    const current=state(),p=section('RULES MODE','Changes apply to future NFL overtime periods, not games already underway.');
@@ -160,7 +160,7 @@
   }
   function conferences(){
    const choices=root.RBC27Realignment?.manualChoices?.();
-   const p=section('CONFERENCE REALIGNMENT','Browse current membership and queue a school move for the next offseason. This is not a historical alignment preset.');
+   const p=section('CONFERENCE REALIGNMENT','Browse current membership and queue a school move for the next offseason. Choose a preset or move individual schools in Custom Rules.');
    if(!choices?.teams?.length||!choices?.conferences?.length){add(p,'p','Conference moves are unavailable in this save.');return;}
    const presets=select(p,'Conference preset (next offseason)',[['','Choose preset'],...alignmentPresets.map(x=>[x.id,x.label])],'');
    const presetInfo=add(p,'p','Select a preset to preview moves.',{color:muted,lineHeight:'1.5'});

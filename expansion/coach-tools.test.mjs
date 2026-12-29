@@ -66,3 +66,62 @@ test('invalid or duplicate NFL identities cannot start a redraft',{skip:!dir},()
   s.teams.pop();
   assert.throws(()=>w.RBEFantasy.create(s,0));
 });
+function tsv(name) {
+  const [head,...rows]=readFileSync(join(dir,'html5game/v2/'+name+'_CO.txt'),'utf8').trim().split(/\r?\n/);
+  return rows.map(row=>Object.fromEntries(row.split('\t').map((v,i)=>[head.split('\t')[i],v])));
+}
+function schoolWorld(){
+  const m={gmlco_mode:true,gmlyear:1,gmlweek:0,gmlteamlist:tsv('Teams'),
+    gmlconferences:tsv('Conferences').map(c=>({gmluid:+c.uid,gmlactive:+c.active,gmltier:+c.tier}))};
+  const w={RBC27:{online:()=>false},global:{},ds_exists:(v,t)=>t===2?Array.isArray(v):!!v,
+    ds_map_set:(t,k,v)=>t[k]=v,ds_map_find_value:(t,k)=>t[k],ds_map_delete:(t,k)=>delete t[k],
+    ds_list_size:l=>l.length,ds_list_find_value:(l,i)=>l[i],array_length:l=>l.length,yyInst:(_m,_n,c)=>c};
+  runInNewContext(src('coach-alignment.js'),{window:w,console});
+  return {m,w};
+}
+test('new Coach job offers use the actual 2009 SEC and Big 12 team maps before kickoff',{skip:!dir},()=>{
+  const {m,w}=schoolWorld();
+  const p={side:'college',year:2009,alignment:'season'};
+  w.RBC27CoachMode={applyOpening:master=>w.RBEAlign.apply(master,p)};
+  const code=native('p07af9e0');
+  const a=code.indexOf('root.gml_Script_s_update_job_offer_buttons = function');
+  const b=code.indexOf('      if (target===0 || target===1)',a);
+  assert.ok(a>=0&&b>a);
+  runInNewContext(code.slice(a,b)+'};',{root:w,...w,getMaster:()=>m,isList:Array.isArray,
+    string_hash_to_newline:s=>s,gml_Script_s_team_interested:()=>true});
+  const inst={gmlconference:17,gmlbtn:Array.from({length:16},()=>({}))};
+  const offers=()=>{w.gml_Script_s_update_job_offer_buttons(inst,inst);return inst.gmlbtn.filter(b=>b.gmlactive).map(b=>b.gmluid);};
+  const sec=offers();
+  assert.equal(sec.length,12);
+  assert.ok(sec.includes(142));
+  inst.gmlconference=4;
+  const b12=offers();
+  assert.equal(b12.length,12);
+  for(const id of [61,64,74,129,146,150])assert.ok(!sec.includes(id)&&b12.includes(id));
+  assert.equal(m.gmlteamlist.filter(t=>+t.conference===10).length,10);
+  const record=m.gmlteamlist.find(t=>+t.uid===64).rb_conference_move;
+  assert.ok(JSON.parse(record)[0].applied);
+  w.RBEAlign.restore(m);
+  assert.equal(+m.gmlteamlist.find(t=>+t.uid===64).conference,17);
+});
+test('alignment respects mode, season boundaries and rejects partial changes',{skip:!dir},()=>{
+  for(const [year,sec,b12,pac] of [[2011,12,10,12],[2012,14,10,12],[2014,14,10,12],[2023,14,14,12],[2024,16,16,8]]) {
+    const {m,w}=schoolWorld();
+    const pick={side:'college',year,alignment:'season'};
+    for(const guard of [{gmlweek:2},{gmlyear:2},{rbHS:true},{gmlqb_mode:1},{rbSetupCommitted:true}]){
+      w.RBEAlign.apply({...m,...guard},pick);
+    }
+    w.RBEAlign.apply(m,{...pick,side:'nfl'});
+    w.RBEAlign.apply(m,{...pick,alignment:'modern'});
+    assert.ok(!m.gmlteamlist.some(t=>t.rb_conference_move));
+    w.RBEAlign.apply(m,pick);
+    const members=id=>m.gmlteamlist.filter(t=>+t.conference===id && +t.active).length;
+    assert.deepEqual([members(17),members(4),members(10)],[sec,b12,pac]);
+  }
+  const {m,w}=schoolWorld();
+  m.gmlschedule=[{}];
+  w.RBC27ScheduleInput={rebuildOpening(){throw Error('Simulator refused league');}};
+  w.RBEAlign.apply(m,{side:'college',year:2026,alignment:'2009'});
+  assert.ok(!m.gmlteamlist.some(t=>t.rb_conference_move));
+  assert.equal(+m.gmlteamlist.find(t=>+t.uid===64).conference,17);
+});
