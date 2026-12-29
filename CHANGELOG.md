@@ -1,3 +1,13 @@
+## Optional Campus View and NFL City View foundation
+
+- Added `expansion/world-view.js`, the first Living Campus View and NFL City View batch. Campus View and City View are both optional and OFF by default. The native Options menu now has a `WORLD VIEW` row showing ON or OFF; users can switch back to traditional franchise menus at any time.
+- Added an original procedural pixel-art canvas world: elevated top-down buildings, roads, sidewalks, trees, shadows, animated flags, walking fans, moving vehicles, weather overlays, day and night phases and a compact minimap. No external assets are loaded and rendering starts only when the world opens.
+- Added 19 functional college Campus buildings with 7 campus presets and 18 NFL City buildings with 6 city presets. Buildings open existing screens: Recruiting Center opens native recruiting, Athletics and Operations open League Rules, and NFL buildings open Franchise Central or the native NFL franchise screens.
+- Added layout editor foundations: select and move buildings on a grid, rotate, undo, redo, choose a preset and reset the visual layout. Invalid or overlapping placements are rejected. Facility levels and football progress are kept.
+- NFL facility levels read native `RBC27FranchiseCore.office(state).facilities`. NFL upgrades use native coaching credits and native effects. Campus facility levels are visual in this batch and do not add new football bonuses.
+- World settings persist in the franchise save through `RBC27.saveFields` key `rb_expansion_world_v1`, with a localStorage fallback. Existing saves receive valid default layouts without changing finances, stadium data or facility upgrades.
+- This batch covers the foundation, renderer, camera, basic layouts, shortcuts, persistence and NFL facility integration. Game-day changes, construction, interiors, office scenes, museums, historical environments and editor import/export remain tracked in `DEVELOPMENT_ROADMAP.md` section 9.
+
 ## NFL Franchise Central foundation, roles and real cap views
 
 - New `expansion/nfl-franchise.js` adds the first Ultimate NFL Franchise, GM and Owner Mode batch. It reads the live native NFL league through `RBC27ProLeague.state()` and `RBC27FranchiseCore`; it does not replace the engine, saves or native screens.

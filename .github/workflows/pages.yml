@@ -95,6 +95,7 @@ jobs:
           node --check expansion/nfl-franchise.js
           node --test expansion/nfl-franchise.test.mjs
           cp expansion/nfl-franchise.js site/retro-bowl-ultimate/game/js/expansion-nfl-franchise.js
+          cp expansion/world-view.js site/retro-bowl-ultimate/game/js/expansion-world-view.js
           cp expansion/nfl-history.js site/retro-bowl-ultimate/game/js/expansion-nfl-history.js
           node --check expansion/all-time-engine.js
           cp expansion/all-time-engine.js site/retro-bowl-ultimate/game/js/expansion-all-time-engine.js

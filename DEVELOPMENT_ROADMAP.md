@@ -194,6 +194,67 @@ Priority order follows the 52-part assignment. First functional batch adds role/
 
 - Latest verified deployed stable build before current PR: merge `ef680c4d`, release `0.7.2`, live build `EF680C4D` (DII archive expansion + permanent roadmap). Earlier: PR #29 all-time engine, merge `fa980a48`, build `FA980A48`.
 - Deployed DII archive batch: merge `ef680c4d`, live dashboard 3,550 college lineups, 85,200 college players, 412 all-time teams, 47 unavailable, all-time-roster list updated. Current batch: pixelated League Rules menu on the Coach Mode Scorebug visual standard with Galaxy backdrop.
-- Current focus: Ultimate NFL Franchise, GM and Owner Mode. First franchise batch adds `expansion/nfl-franchise.js`: 8 roles, 8 presets, 13 delegation duties, real cap/contract/depth/schedule/standings views and pixel Franchise Central in active NFL Coach Mode.
+- Current focus: Living Campus View and NFL City View. First batch adds `expansion/world-view.js`: optional OFF-by-default pixel canvas Campus and City worlds, 19 campus and 18 city buildings, 7 college and 6 NFL presets, existing-menu shortcuts, grid editor foundation, weather/day-night overlays, minimap, saved settings and native NFL facility upgrades.
 - Next franchise batches (priority order): roster management (practice squad/IR/PUP/waivers), expanded contract and cap model (bonuses/guarantees/dead cap/restructures), trade center, free agency, scouting/combine/reports, draft presentation/trades, coaching staff/scheme fit, development/training camp, historical NFL rules, offseason/weekly workflow, owner/stadium/create-team/relocation/expansion, commissioner/multi-team, legacy/HOF/record book, long-term seeded testing.
 - Always check `git status`, remote pull requests and live site before starting a new batch.
+
+---
+
+## 9. Living Campus View & NFL City View assignment
+
+First batch: `expansion/world-view.js` and `expansion/world-view.test.mjs`. Both views are optional and OFF by default. The world opens existing management screens and never replaces native systems. Status values match the project status list.
+
+| ID | Requirement | Status | Implemented / remaining work |
+| --- | --- | --- | --- |
+| WV1 | Optional Campus View / City View, OFF by default, instant traditional switch | Implemented | `expansion/world-view.js` stores `campusView:false` and `cityView:false` defaults in `rb_expansion_world_v1`. Native Options row `WorldView` shows ON/OFF and opens settings or the world. TRADITIONAL VIEW closes the world. No essential function is map-only. |
+| WV2 | Pixel-art visual direction | In progress | Original procedural canvas pixel rendering: elevated top-down buildings with outlines and shadows, team accent roofs, roads, sidewalks, trees, flags, pixel fans/vehicles, rain/snow/fog, day/night overlays and pixel font. Detailed sprite atlases, seasonal decorations and construction visuals are pending. |
+| WV3 | College campus layout | Implemented | 19 buildings in `campusBuildings`: stadium, operations, athletics, recruiting, indoor practice, outdoor practice, weight room, medical, academic, dormitories, dining hall, student union, team store, trophy museum, media, alumni, parking, entrance and student tailgating. 7 presets exist; all presets currently share the modular base layout with different stadium size and accent. |
+| WV4 | NFL city layout | Implemented | 18 buildings in `cityBuildings`: stadium, HQ, GM office, ownership office, training, practice fields, scouting HQ, medical, draft war room, team store, media studio, Hall of Fame museum, fan entertainment district, restaurants, hotels, parking, transportation and championship plaza. 6 presets exist; modular base layout. |
+| WV5 | Interactive buildings open native management menus | Implemented | Building panels show real team/record/facility data and action buttons. Campus: recruiting opens native `RBC27RecruitScreen.open("season")`; athletics/operations/stadium open `RBUDynastyRules.open()`. City: Franchise Central tabs for schedule, roster, contracts, setup, depth chart, home and standings; scouting, war room and Hall of Fame open native `RBC27ProLeague.franchise()`. No duplicate management data is created. Buildings without a dedicated system use the nearest real screen until their system exists. |
+| WV6 | Campus and city customization | In progress | Move buildings on the 30x18 grid in EDIT LAYOUT mode; rejects out-of-bounds and overlaps. Rotate, undo, redo, cycle presets and reset visual layout keep facility progress. Road/sidewalk/tree/landscaping/banner/statue/parking/entrance editing and import/export are pending. |
+| WV7 | Building upgrade system | In progress | NFL Weight/Training, Medical and Operations/Stadium levels read native `office(state).facilities[1,2,0]` (1-10) and change building drawing. Upgrade button calls native `RBC27FranchiseCore.upgrade(state,"facility",i)` using real coaching credits. College facility levels are visual only; no new bonuses invented. |
+| WV8 | Stadium visual progression | In progress | Stadium drawing shows tiers, upper decks, lights, scoreboards and team ends based on native facility/preset level. Stadium Management integration, attendance sync, banners, field designs and in-game appearance are pending. |
+| WV9 | Construction and renovations | Not started | Not started. No construction costs, timeline, scaffolding, crews, temporary restrictions or sandbox instant build yet. |
+| WV10 | Living campus population | In progress | Lightweight pooled fans walk along the main path; count drops in low-performance and reduced-motion modes. Calendar/schedule-driven students, recruits, bands, buses, alumni and maintenance are pending. |
+| WV11 | Living NFL city district | In progress | Lightweight fans and vehicles move through the district; count is capped and reduces in low-performance mode. Media trucks, team buses, tailgating groups, traffic queues and championship crowds are pending. |
+| WV12 | Game-day transformation | Not started | Not started. No attendance/fan-support/opponent/importance-driven game-day transformation or rivalry intensity yet. |
+| WV13 | Team arrival presentation | Not started | Not started. No bus arrival, tunnel or matchup arrival sequence yet. |
+| WV14 | Campus recruiting visits | Not started | Not started. Native recruiting opens from Recruiting Center, but no visual tour, visit sequence or recruit panel yet. |
+| WV15 | Signing day celebrations | Not started | Not started. No commitment announcements or National Signing Day event yet. |
+| WV16 | NFL Draft war room | In progress | Draft War Room building exists and opens native NFL franchise screens; no scouts/boards/coaches scene or draft-night presentation yet. |
+| WV17 | Free agency and trade events | Not started | Not started. No transaction arrival/press conference events yet. |
+| WV18 | Weather and seasonal changes | In progress | Weather overlay cycles sunny, overcast, rain, fog and snow; `weatherEffects` setting disables it. Location probabilities, seasons, time-of-year and native weather reuse/sync are pending. |
+| WV19 | Dynamic day and night | In progress | Morning, afternoon, sunset and night phases set sky overlay, lit windows, street/stadium lights. Kickoff-time synchronization and richer team-colored lighting are pending. |
+| WV20 | Program growth | In progress | Preset stadium size and accent provide starting visual levels. Finances/prestige/facility-investment-driven campus growth and monuments are pending. |
+| WV21 | NFL franchise growth | In progress | NFL facility levels reflect native investments; district growth from performance, support, market and ownership is pending. |
+| WV22 | Team-specific architecture | Not started | Team accent colors are used in building roofs. Verified reference research and original per-team architecture are pending; no proprietary assets copied. |
+| WV23 | Historical campus and city view | Not started | Not started. Era/historical stadium and city adaptation is pending. |
+| WV24 | Franchise relocation integration | Not started | Not started. Relocation district updates and redesign are pending. |
+| WV25 | Trophy museum | Not started | Not started. Buildings only shortcut to native/current history-related screens; no interactive trophy list with season/player inspection yet. |
+| WV26 | Championship plaza | Not started | Not started. Plaza building exists visually; achievement-unlocked monuments are pending. |
+| WV27 | Championship parades | Not started | Not started. No parade sequence yet. |
+| WV28 | Rivalry week | Not started | Not started. No rivalry-week visual changes yet. |
+| WV29 | Player and coach interactions | Not started | Not started. No selectable roster members with real identity panels yet. |
+| WV30 | Personal coach office | Not started | Not started. No coach office interior yet. |
+| WV31 | General manager office | In progress | GM office shortcut opens Contracts, Depth Chart and related Franchise Central tabs; dedicated interior and memorabilia are pending. |
+| WV32 | Owner office | In progress | Ownership office shortcut opens Franchise Setup; dedicated owner interior and deeper finance/ticket/relocation controls are pending. |
+| WV33 | Team locker room | Not started | Not started. No locker room interior or selection yet. |
+| WV34 | Interior building views | Not started | Not started. No walkable interiors yet. |
+| WV35 | Team store and merchandise | Not started | Not started. Store building exists visually and opens Home; merchandise and sales systems are pending. |
+| WV36 | Fan entertainment district | In progress | Fan district and restaurants exist visually and open Home/Schedule; ownership revenue and fan satisfaction links are pending. |
+| WV37 | Campus academic and player support | In progress | Academic center, medical, dining and dorms exist visually with existing-screen shortcuts; eligibility/development/recovery/recruiting effects are pending. |
+| WV38 | World map and navigation | Implemented | Drag pan, mouse wheel zoom, two-pointer pinch zoom, arrow-key pan, +/- zoom, 0 reset, Escape close panel, building tap/click, minimap, quick bar, reset camera, preset, edit, settings and TRADITIONAL VIEW. High-contrast indicators and full touch-button alternatives pending. |
+| WV39 | World editor | In progress | Editor foundation supports selecting/moving buildings on grid with bounds/overlap validation, rotation flag, undo/redo and reset; JSON import/export with safe validation, roads, decorations, landscaping and stadium surroundings pending. |
+| WV40 | Team world presets | Implemented | 7 college presets and 6 NFL presets are selectable and saved; currently modular base layout with preset stadium level/accent. Unique layouts per preset are pending. |
+| WV41 | World view settings | In progress | Saved pixel settings menu covers Campus/City toggles, default view, crowds, vehicles, weather, day/night, construction animations, championship celebrations, interiors, reduced motion, low performance, camera speed, zoom and graphics quality. Ambient sound is stored but no audio playback yet. Construction/interior/championship toggles are reserved for future scenes. |
+| WV42 | Performance optimization | In progress | Lazy creation on open, requestAnimationFrame paused when closed/hidden, low-performance 150ms throttle, reduced-motion 200ms, capped agents, no external assets. Sprite atlases, cached static background, viewport culling and compressed textures pending. |
+| WV43 | Save compatibility | Implemented | Validated `rb_expansion_world_v1` SaveField with defaults, layout validation, reset without losing progress and save/load tests. Migration tests for every legacy shape pending. |
+| WV44 | Accessibility | In progress | Reduced-motion CSS and setting, aria labels/status, aria-pressed, focus-visible outlines, touch targets, keyboard navigation, traditional menu alternative. High-contrast indicator mode and interface scale pending. |
+| WV45 | Development order | In progress | Steps 1-8 foundation implemented and tested. Steps 9-24 are partial or pending as listed above. Continue in this order before decorative extras. |
+| WV46 | Development requirements | In progress | Original canvas art, native engine/screen reuse, no separate game, saves preserved, docs synced. Verify Chromebook/mobile performance and live deployment before announcing. |
+
+### Resume point
+
+- Next World View batches, in requested development order: (9) construction and renovation system; (10) stadium visual progression tied to stadium management; (11) deeper customization including roads, landscaping, banners, monuments and import/export; (12) calendar-driven population and game-day transformation; (13) weather/lighting synchronization; (14) recruiting visits and draft events; (15) trophy museum, championship monuments and celebrations; (16) coach/GM/owner office interiors and locker room; (17) historical and era environments and relocation; (18) editor import/export validation; (19) performance and accessibility refinements.
+- Before every new batch: check `git status`, remote pull requests and live site. Run `node --test expansion/world-view.test.mjs` plus the other expansion tests. Verify the live build and asset before announcing deployment.
+- Do not start v0.7.3 menu music until all v0.7.2 work is finished, tested and polished.
