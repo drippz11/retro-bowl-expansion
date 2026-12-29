@@ -7,9 +7,9 @@ function replace(old,value){if(s.split(old).length!==2)throw Error('Coach year p
 replace("role: '', club: Math.floor(Math.random() * 32), go: go","role: '', year: 2026, alignment:'season', fantasy:false, club: Math.floor(Math.random() * 32), go: go");
 replace("    h += lines(pick.side === 'nfl' ? 'COLLEGE KEEPS PLAYING BEHIND YOU AND FEEDS YOUR DRAFT.|JOBS ON BOTH SIDES OPEN UP EVERY OFFSEASON.' :\n      'THE NFL KEEPS PLAYING BEHIND YOU AND DRAFTS YOUR PLAYERS.|JOBS ON BOTH SIDES OPEN UP EVERY OFFSEASON.', 28, 184, 424, true);",`    var nfl=pick.side==='nfl', selectStyle=';box-sizing:border-box;font-family:inherit;font-size:'+gp(8)+';padding:0 '+gp(4)+';color:#fff;background:#192643;border:1px solid #82a5cb;border-radius:'+gp(2);
     var years=nfl?(root.RBUNFLHistory?.years()||[]):(root.RBUCoachRosterPreview?.years()||[]);
-    h+='<label style="'+at(24,184,46,14)+';font-size:'+gp(7)+'">YEAR</label>';
-    h+='<select aria-label="Choose coaching start year" data-rbu-year style="'+at(65,178,131,23)+selectStyle+'">'+
-      [2026,...years.slice().reverse()].map(function(y){return '<option value="'+y+'"'+(pick.year===y?' selected':'')+'>'+y+(y===2026?' CURRENT':' PREVIEW')+'</option>';}).join('')+'</select>';
+    h+='<label style="'+at(18,184,30,14)+';font-size:'+gp(7)+'">YEAR</label>';
+    h+='<select aria-label="Choose coaching start year" data-rbu-year style="'+at(47,178,153,23)+selectStyle+'">'+
+      [2026,...years.slice().reverse()].map(function(y){return '<option value="'+y+'"'+(pick.year===y?' selected':'')+'>'+y+(y===2026?' CURRENT':' ROSTER PREVIEW')+'</option>';}).join('')+'</select>';
     var matched=pick.year>=2009&&pick.year<=2023;
     var options=nfl?[['standard','Team rosters'],['draft','Fantasy draft']]:[['season',matched?pick.year+' era':'Modern (default)'],['modern','Modern'],['2009','2009 era'],['2011','2011 era'],['2012','2012 era'],['2013','2013 era'],['2014','2014 era'],['2023','2023 era']];
     var mode=nfl?(pick.fantasy?'draft':'standard'):pick.alignment;
@@ -19,7 +19,10 @@ replace("    h += lines(pick.side === 'nfl' ? 'COLLEGE KEEPS PLAYING BEHIND YOU 
     var detail=nfl?(pick.fantasy?'32 CLUBS / 24 ROUNDS / SNAKE DRAFT':'32 CLUBS / ORIGINAL LINEUPS'):
       (mode==='modern'||mode==='season'&&!matched?'MODERN LEAGUES':'ERA SEC, BIG 12, BIG TEN, ACC + PAC');
     h+=lines(detail,24,205,432,true);
-    h+=lines(pick.year===2026?'CURRENT ROSTERS':nfl?'ESTIMATED RATINGS / MODERN RULES':(root.RBUCoachRosterPreview?.count(pick.year)||0)+' IMPORTS / OTHER SCHOOLS USE DEFAULTS|MODERN PLAYOFFS AND RECRUITING',44,236,307,true);`);
+    var eraInfo=(!nfl&&pick.year!==2026)?root.RBUCoachEras?.profile?.(pick.year):null;
+    var cover=pick.year===2026?'CURRENT ROSTERS':nfl?'ESTIMATED RATINGS / MODERN RULES':
+      (root.RBUCoachRosterPreview?.count(pick.year)||0)+' IMPORTS / '+(eraInfo?eraInfo.postseasonFormat.label+' / '+(eraInfo.overtime.alternatingTwoPointFrom?'2-PT TRIES FROM '+eraInfo.overtime.alternatingTwoPointFrom+'OT':'2-PT FROM '+eraInfo.overtime.mandatoryTwoPointFrom+'OT'):'MODERN PLAYOFFS')+'|ROSTER PREVIEW / OTHER SCHOOLS USE DEFAULTS';
+    h+=lines(cover,44,236,307,true);`);
 replace("available(pick.side, pick.role) ? '' : 'rbc-ui-off');","available(pick.side, pick.role) && (pick.year===2026 || ((pick.side==='college'?root.RBUCoachRosterPreview?.years():root.RBUNFLHistory?.years())?.includes(pick.year))) ? '' : 'rbc-ui-off');");
 replace("      page.addEventListener('click', function (e) {","      page.addEventListener('change', function(e){if(pick&&e.target.matches('[data-rbe-format]')){if(pick.side==='nfl')pick.fantasy=e.target.value==='draft';else pick.alignment=e.target.value;render();page.querySelector('[data-rbe-format]')?.focus();}else if(pick && e.target.matches('[data-rbu-year]')){pick.year=Number(e.target.value);render();page.querySelector('[data-rbu-year]')?.focus();}});\n      page.addEventListener('click', function (e) {");
 replace("        if (act === 'go') {","        if (act === 'go') {\n          if(pick.year!==2026 && (!(pick.side==='college'?root.RBUCoachRosterPreview?.years():root.RBUNFLHistory?.years())?.includes(pick.year)))return;");

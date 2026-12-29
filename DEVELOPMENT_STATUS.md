@@ -5,23 +5,26 @@ Updated: 2026-12-29
 ## Repository state
 
 - Official repo: https://github.com/drippz11/retro-bowl-expansion
-- Verified remote `main` HEAD: `8b10f8dcac5e22ef869e8b4d435807ad41827db9` (PR #20 merged: "Add persistent player appearance registry and fix identical historical faces").
-- Production site https://drippz11.github.io/retro-bowl-expansion/ serves build `8B10F8DC` with the appearance registry and branding fix. Live `js/expansion-appearance.js` is present and the host page shows the PR #20 notes.
+- Verified remote `main` HEAD: `53fd14d75853df7a3b2700107c10b732cb149b87` (PR #24 merged: "Coach Mode opening eras, NFL fantasy draft and historical roster improvements").
+- Production site https://drippz11.github.io/retro-bowl-expansion/ serves build `53FD14D7` with the Coach Mode opening eras, conference presets and NFL fantasy draft.
 - Both GitHub workflows have `workflow` permission and pass on `main`: "Build Retro Bowl Expansion" and "Expansion regression tests".
 - Terminal push works: official GitHub CLI 2.108.0 installed in `/tmp/ghbin`, device login as `drippz11` with scopes `repo` and `workflow`, `gh auth setup-git` configured. No credentials are stored in the repo.
 
 ## Current branch
 
-- Local branch `hist-d2-official-batch4` from `8b10f8d`.
+- Local branch `hist-college-era-rules` from `53fd14d`.
 - Deployed in PR #17: NFL historical roster importer fixed (old club codes, earliest complete week per club). 2002–2025 all 32/32 clubs, 24 selectable seasons.
 - Deployed in PR #18: historical college school-name matching fixed (trailing St -> State, NCAA abbreviations, Miami OH mapping). 2013 211 lineups, 2018 217, 2022 242, 2024 231, 2025 379; FCS 70–105 schools for 2013–2024.
 - Deployed in PR #20: `expansion/appearance.js` persistent ID-based appearance registry and duplicate audit; NFL historical opening uses distinct native portrait indexes; imported college lineups use the registry. Branding patch replaces in-game "Retro Bowl Ultimate" text.
-- Unreleased in PR for batch 4: official school Division II archives (Hillsdale, Grand Valley State, Northwest Missouri State, Valdosta State, Pittsburg State), 79 school-seasons, 9,200 parsed players, cached in `expansion/official-college-rosters.json`. Importer now 3,470 lineups (was 3,407), first D2 seasons 2006–2008, D2 3–6 schools/year for 2009–2024. Coverage report has `officialCollegeSources` per-season detail; 6 school-seasons incomplete (missing P or K).
-- No changes to native engine, controls, saves, or pixel art.
+- Deployed in PR #21: official school Division II archives (Hillsdale, Grand Valley State, Northwest Missouri State, Valdosta State, Pittsburg State), 79 school-seasons, 9,200 parsed players, cached in `expansion/official-college-rosters.json`. Importer 3,470 lineups, first D2 seasons 2006–2008, D2 3–6 schools/year for 2009–2024. Coverage report has `officialCollegeSources` per-season detail; 6 school-seasons incomplete (missing P or K).
+- Deployed in PR #22–#24: full-screen Coach Mode settings, 2009 SEC and classic Pac-12 conference presets, opening-era start flow and NFL fantasy draft.
+- Unreleased in PR for batch 5: historical college Coach Mode overtime rules follow the selected season year through `expansion/patch-college-overtime.mjs` and `expansion/dynasty-rules.js` helpers. Every year 1998–2026 now has bowl/playoff, FCS, Division II and overtime metadata in `expansion/coach-eras.js`. The Dynasty Rules Era tab and Coach start-year picker show the year's format and overtime rule. College starts keep the ROSTER PREVIEW label because postseason, recruiting, NIL, portal and calendar adapters are still missing.
+- No changes to native engine identity, controls, saves, or pixel art. Played and simulated overtime snaps use the existing native overtime coordinator with year-aware conditions.
 
 ## Architecture map
 
-- Build: `.github/workflows/pages.yml` fetches upstream `jaxsonbunch/retro-bowl-modded` at `8ebdbef6a03ec1cfa385483e28391208429b2c66`, applies `expansion/patch-*.mjs`, copies `expansion/*.js`, appends script tags to game HTML, copies `expansion/host.html` to `site/index.html`, stamps the release, uploads and deploys Pages.
+- Build: `.github/workflows/pages.yml` fetches upstream `jaxsonbunch/retro-bowl-modded` at `8ebdbef6a03ec1cfa385483e28391208429b2c66`, applies `expansion/patch-*.mjs` (including `patch-college-overtime.mjs` for era overtime rules), copies `expansion/*.js`, appends script tags to game HTML, copies `expansion/host.html` to `site/index.html`, stamps the release, uploads and deploys Pages.
+- College era metadata: `expansion/coach-eras.js` holds the year profiles and sources; `expansion/dynasty-rules.js` exposes the active Coach Mode season helpers `collegeOvertime`, `collegeOtPatChoice`, `collegeOtForcedTwo` and `collegeOtShootout`; `expansion/patch-college-overtime.mjs` wires those helpers into native college overtime setup, PAT choice, conversion and simulated-kick checks.
 - Tests: `.github/workflows/expansion-tests.yml` runs expansion, asset-packs, playbook-system, native-version, stats-voices, college-presentation, dynasty-rules, appearance and the Python roster/archive/exhibition/official-school checks. Pages build also runs `coach-roster-preview.test.mjs` and `historical-loader.test.mjs` with `RBU_GAME_DIR`.
 - Historical college: `expansion/historical-rosters.js` (curated 1998 packs) plus build-time `expansion/import-historical-exhibition.py` (CFBD 2009–2025 + NCAA history 2013–2025) into `RBUImportedRosterIndex`; used by exhibition year picker and college Coach Mode opening-roster preview for years with at least 100 covered schools (2009–2025).
 - Historical NFL: `expansion/import-nfl-history.py` writes `expansion-nfl-roster-index.js` and `nfl-historical-coverage.json`. `expansion/nfl-history.js` validates 32 clubs × 24 slots. `expansion/patch-historical-nfl.mjs` feeds the selected year into native NFL league creation. `expansion/dynasty-rules.js` stores per-save rule mode and the NFL overtime adapter.
@@ -32,7 +35,6 @@ Updated: 2026-12-29
 - Historical college coverage: 2009–2012 FBS has 103–110 schools (CFBD; FCS not in source). 2013–2024 has 128–137 FBS and 70–105 FCS schools after the batch 2 name fix. Division II has 1 school in 2006–2008, 2–3 in 2009–2012, 3–6 in 2013–2024 from official school archives (5 schools total) and 113 in 2025. 2004–2005 and 2008 FBS/FCS still have no playable lineups from CFBD. 1998–2003 have curated packs only (Tennessee, Montana, Harding; more research queued).
 - NFL 1998–2001 cannot load into the 32-club native league yet; needs 30/31-club handling and expansion/relocation team mapping.
 - Ratings, ages, portraits and jersey-display are estimates in historical modes; source citations remain in the data files. Appearance database has 0 verified and 0 approximate likenesses; all faces are generic fallbacks until photo references are added. Face scan editor UI is not built yet.
-- College Coach Mode historical starts still use modern rules, conferences and calendar. BCS/CFP, recruiting, NIL, portal, overtime and schedule adapters are not built. Coach Mode labels non-2026 years as ROSTER PREVIEW.
+- Historical college Coach Mode overtime now follows the selected start season's NCAA rules (1998–2018, 2019–2020, 2021+). Bowl/playoff, FCS and Division II formats exist as metadata for every year 1998–2026. Postseason brackets, schedule, recruiting, NIL, portal, eligibility and calendar adapters are not built. Historical college starts keep the ROSTER PREVIEW label.
 - Historical NCAA 2004–2008 FBS/FCS remain blocked on positions: open bulk sources have mostly unknown positions; official school archives now work for individual schools (D2 added). Division II coverage is 5 schools, not all 160.
-- College Coach Mode historical starts still use modern rules, conferences and calendar. BCS/CFP, recruiting, NIL, portal and schedule adapters are not built. Coach Mode labels non-2026 years as ROSTER PREVIEW.
 - UI and gameplay verification is data-level and static-page inspection, not full play-through testing.

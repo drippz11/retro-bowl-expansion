@@ -102,6 +102,45 @@ test('historical FBS era boundaries and completeness guard',()=>{
  assert.equal(a.profile(2022).firstDownStopsClock,'all');assert.equal(a.profile(2023).firstDownStopsClock,'last-two-minutes');assert.equal(a.profile(2024).twoMinuteTimeout,true);
  assert.throws(()=>a.profile(1997));assert.equal(a.readiness(2008,{openingRosters:true}).ready,false);
 });
+
+test('college era overtime and postseason formats are complete for every supported year',()=>{
+ const root={};runInNewContext(readFileSync(new URL('./coach-eras.js',import.meta.url),'utf8'),{window:root});
+ const a=root.RBUCoachEras;
+ for(let y=1998;y<=2026;y++){
+  const p=a.profile(y);
+  assert.ok(p.overtime&&p.postseasonFormat&&p.fcsPlayoffFormat&&p.d2PlayoffFormat,'Missing college format '+y);
+  assert.ok(p.overtime.summary&&p.postseasonFormat.summary&&p.fcsPlayoffFormat.summary&&p.d2PlayoffFormat.summary,'Missing format summary '+y);
+ }
+ assert.equal(a.profile(2018).overtime.patChoiceThroughRound,2);
+ assert.equal(a.profile(2018).overtime.mandatoryTwoPointFrom,3);
+ assert.equal(a.profile(2018).overtime.alternatingTwoPointFrom,null);
+ assert.equal(a.profile(2019).overtime.mandatoryTwoPointFrom,3);
+ assert.equal(a.profile(2019).overtime.alternatingTwoPointFrom,5);
+ assert.equal(a.profile(2021).overtime.patChoiceThroughRound,1);
+ assert.equal(a.profile(2021).overtime.mandatoryTwoPointFrom,2);
+ assert.equal(a.profile(2021).overtime.alternatingTwoPointFrom,3);
+ assert.equal(a.profile(2026).overtime.alternatingTwoPointFrom,3);
+ assert.deepEqual([a.profile(2005).postseasonFormat.id,a.profile(2005).postseasonFormat.teams,a.profile(2005).postseasonFormat.games],['bcs',8,4]);
+ assert.deepEqual([a.profile(2006).postseasonFormat.id,a.profile(2006).postseasonFormat.teams,a.profile(2006).postseasonFormat.games],['bcs',10,5]);
+ assert.match(a.profile(2005).postseasonFormat.championshipGame,/one of the four/);
+ assert.match(a.profile(2006).postseasonFormat.championshipGame,/Standalone/);
+ assert.deepEqual([a.profile(2014).postseasonFormat.id,a.profile(2014).postseasonFormat.teams,a.profile(2014).postseasonFormat.games],['cfp4',4,3]);
+ assert.deepEqual([a.profile(2024).postseasonFormat.id,a.profile(2024).postseasonFormat.teams,a.profile(2024).postseasonFormat.games],['cfp12',12,11]);
+ assert.match(a.profile(2024).postseasonFormat.byeRule,/conference champions/);
+ assert.match(a.profile(2025).postseasonFormat.byeRule,/Top four ranked teams/);
+ assert.equal(a.profile(2009).fcsPlayoffFormat.teams,16);
+ assert.equal(a.profile(2010).fcsPlayoffFormat.teams,20);assert.equal(a.profile(2010).fcsPlayoffFormat.byes,12);
+ assert.equal(a.profile(2013).fcsPlayoffFormat.teams,24);assert.equal(a.profile(2013).fcsPlayoffFormat.byes,8);
+ assert.equal(a.profile(2020).fcsPlayoffFormat.teams,16);
+ assert.equal(a.profile(2021).fcsPlayoffFormat.teams,24);
+ assert.equal(a.profile(2003).d2PlayoffFormat.teams,16);
+ assert.equal(a.profile(2004).d2PlayoffFormat.teams,24);
+ assert.equal(a.profile(2014).d2PlayoffFormat.teams,24);
+ assert.equal(a.profile(2015).d2PlayoffFormat.teams,28);
+ assert.equal(a.profile(2024).d2PlayoffFormat.teams,28);
+ assert.equal(a.profile(2025).d2PlayoffFormat.teams,32);
+ for(let y=2009;y<=2025;y++){const r=a.readiness(y,{openingRosters:true,overtimeRules:true});assert.equal(r.ready,false);assert.ok(r.missing.length>0);}
+});
 test('pregame record derives completed games and ignores future fixtures',()=>{
  const root={RBC27:{},ds_map_exists:(m,k)=>!!m&&Object.hasOwn(m,k),ds_map_find_value:(m,k)=>m[k],ds_exists:Array.isArray,ds_list_size:a=>a.length,ds_list_find_value:(a,i)=>a[i],setInterval:()=>1,clearInterval(){},addEventListener(){}};
  runInNewContext(readFileSync(new URL('./pregame.js',import.meta.url),'utf8'),{window:root});

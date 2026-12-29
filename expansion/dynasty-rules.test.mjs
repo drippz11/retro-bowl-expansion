@@ -13,6 +13,35 @@ test('historical rules boundary and save-scoped switch',()=>{
  a.set({version:1,mode:'custom',custom:{regularOT:7,regularPossession:'both'}});assert.equal(a.nflOT(false).minutes,7);fields.save(io);fields.fresh();assert.equal(a.nflOT(false),null);fields.load(io);assert.equal(a.nflOT(false).minutes,7);
  root.RBC27.online=()=>true;assert.equal(a.nflOT(false),null);assert.equal(a.set({version:1,mode:'yearly'}),false);
 });
+test('historical college Coach Mode chooses overtime rules by season year',()=>{
+ const master={gmlyear:1,gmlco_mode:true};let savedYear=2018,side='college';
+ const root={global:{},RBC27:{online:()=>false,master:()=>master,saveFields:{add:()=>{}}},RBC27CoachMode:{saved:()=>({side,year:savedYear}),historicalYear:()=>savedYear}};
+ load('coach-eras.js',root);load('dynasty-rules.js',root);const a=root.RBUDynastyRules;
+ assert.equal(a.timeline(2024).college.postseasonFormat.id,'cfp12');
+ assert.equal(a.timeline(2024).college.overtime.alternatingTwoPointFrom,3);
+ assert.equal(a.timeline(2024).college.fcsPlayoffFormat.teams,24);
+ assert.equal(a.timeline(2024).college.d2PlayoffFormat.teams,28);
+ assert.equal(a.timeline(2009).college.postseason,'BCS');
+ // 2018: PAT choice through OT 2, forced two from OT 3, no shootout.
+ assert.equal(a.collegeOvertime().year,2018);
+ assert.equal(a.collegeOtPatChoice(2),true);assert.equal(a.collegeOtPatChoice(3),false);
+ assert.equal(a.collegeOtForcedTwo(2),false);assert.equal(a.collegeOtForcedTwo(3),true);
+ assert.equal(a.collegeOtShootout(4),false);assert.equal(a.collegeOtShootout(5),false);
+ // 2019-2020: shootout starts at OT 5.
+ savedYear=2019;assert.equal(a.collegeOtShootout(4),false);assert.equal(a.collegeOtShootout(5),true);
+ // 2021+: forced two from OT 2, shootout starts at OT 3.
+ savedYear=2021;assert.equal(a.collegeOtPatChoice(1),true);assert.equal(a.collegeOtPatChoice(2),false);
+ assert.equal(a.collegeOtForcedTwo(2),true);assert.equal(a.collegeOtShootout(2),false);assert.equal(a.collegeOtShootout(3),true);
+ // A 2018 start advances with the dynasty season: season 4 is 2021.
+ savedYear=2018;master.gmlyear=4;assert.equal(a.collegeOvertime().year,2021);assert.equal(a.collegeOtShootout(3),true);
+ master.gmlyear=1;
+ // Modern starts, exhibition games, NFL side and high school mode keep native rules.
+ savedYear=2026;assert.equal(a.collegeOvertime(),null);assert.equal(a.collegeOtShootout(3),undefined);assert.equal(a.collegeOtPatChoice(2),undefined);
+ savedYear=2021;root.global.gmlexhibition=true;assert.equal(a.collegeOvertime(),null);
+ root.global.gmlexhibition=false;root.global.rbCollegeExhibition=true;assert.equal(a.collegeOvertime(),null);
+ root.global.rbCollegeExhibition=false;side='nfl';assert.equal(a.collegeOvertime(),null);
+ side='college';master.rbHS=true;assert.equal(a.collegeOvertime(),null);
+});
 test('NFL historical opening rejects incomplete or duplicate players',()=>{
  const teams=Array.from({length:32},(_,t)=>Array.from({length:24},(_,i)=>[t+':'+i,'Player '+t+' '+i,'Player',25]));
  const root={RBUNFLRosterIndex:{2009:teams}};load('nfl-history.js',root);

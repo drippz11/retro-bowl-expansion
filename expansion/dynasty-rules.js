@@ -11,8 +11,10 @@
   return start+(Number.isFinite(n)&&n>=1?Math.floor(n)-1:0);
  }
  function timeline(y){
-  return {college:{nil:y>=2021,portal:y>=2018,postseason:y<2014?'BCS':y<2024?'4-team CFP':'12-team CFP',fcsPlayoff:y<2010?16:y<2013?20:24,
-    clock:y<2023?'all first downs':'last two minutes',otTwo:y<2021?3:2,otShootout:y<2019?null:y<2021?5:3},
+  const e=root.RBUCoachEras?.profile?.(y);
+  return {college:{nil:e?e.nilEra:y>=2021,portal:y>=2018,postseason:e?e.postseason:(y<2014?'BCS':y<2024?'4-team CFP':'12-team CFP'),fcsPlayoff:e?e.fcsPlayoff:(y<2010?16:y<2013?20:24),d2Playoff:e?e.d2Playoff:(y<2004?16:y<2015?24:y<2025?28:32),
+    clock:e?e.firstDownStopsClock:(y<2023?'all first downs':'last two minutes'),otTwo:e?e.mandatoryTwoPointFrom:(y<2021?3:2),otShootout:e?e.alternatingTwoPointFrom:(y<2019?null:y<2021?5:3),
+    postseasonFormat:e?e.postseasonFormat:null,overtime:e?e.overtime:null,fcsPlayoffFormat:e?e.fcsPlayoffFormat:null,d2PlayoffFormat:e?e.d2PlayoffFormat:null},
     nfl:{games:y<2021?16:17,playoffs:y<2020?12:14,regularOT:y<2017?15:10,postseasonOT:15,regularPossession:y<2012?'sudden':y<2025?'modified':'both',postseasonPossession:y<2010?'sudden':y<2022?'modified':'both'}};
  }
  function valid(s){
@@ -27,6 +29,26 @@
   try{const m=R.master();return !!(m&&m.gmlco_mode&&!m.rbHS&&!Number(m.gmlqb_mode)&&!root.global?.gmlexhibition&&!R.online()&&root.RBC27CoachMode?.saved?.());}catch(_){return false;}
  }
  function set(next){if(!active())return false;const v=valid(next);if(!v)return false;saved=v;return true;}
+ // Historical college Coach Mode uses the selected start year's NCAA overtime
+ // rules in played and simulated games. Modern 2026 starts and exhibition games
+ // keep the native current rules.
+ function collegeEra(){
+  if(!active()||root.global?.rbCollegeExhibition)return null;
+  const saved=root.RBC27CoachMode?.saved?.();
+  if(!saved||saved.side!=='college')return null;
+  const start=root.RBC27CoachMode?.historicalYear?.();
+  if(!Number.isInteger(start)||start>=2026)return null;
+  const y=year('college');
+  if(!Number.isInteger(y)||y<1998||y>2026)return null;
+  return root.RBUCoachEras?.profile?.(y)||null;
+ }
+ function collegeOvertime(){
+  const p=collegeEra();
+  return p?{year:p.year,patChoiceThroughRound:p.patChoiceThroughRound,mandatoryTwoPointFrom:p.mandatoryTwoPointFrom,alternatingTwoPointFrom:p.alternatingTwoPointFrom}:null;
+ }
+ function collegeOtPatChoice(round){const p=collegeEra();return p?Number(round)<=p.patChoiceThroughRound:undefined;}
+ function collegeOtForcedTwo(round){const p=collegeEra();return p?Number(round)>=p.mandatoryTwoPointFrom:undefined;}
+ function collegeOtShootout(round){const p=collegeEra();if(!p)return undefined;return p.alternatingTwoPointFrom!=null&&Number(round)>=p.alternatingTwoPointFrom;}
  function nflOT(playoff){
   if(!active())return null;const s=state();if(s.mode==='native')return null;
   const p=s.mode==='yearly'?timeline(year('nfl')).nfl:s.custom;
@@ -136,17 +158,21 @@
   }
   function grid(parent){return add(parent,'div',null,{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,230px),1fr))',gap:'12px'});}
   function overview(){
-   const c=timeline(year('college')).college,n=timeline(year('nfl')).nfl;
-   const p=section('ERA OVERVIEW','Historical reference values only. These do not change the native schedule, playoff, recruiting or NIL systems yet.');
+   const cy=year('college'),ny=year('nfl');
+   const c=timeline(cy).college,n=timeline(ny).nfl,era=root.RBUCoachEras?.profile?.(cy);
+   const collegeDesc=era
+    ? [era.postseasonFormat.summary,'Overtime: '+era.overtime.summary,'FCS: '+era.fcsPlayoffFormat.summary,'D-II: '+era.d2PlayoffFormat.summary,'NIL: '+(era.nilEra?'allowed':'not yet allowed')].join('\n')
+    : c.postseason+' / '+c.fcsPlayoff+'-team FCS playoff / NIL '+(c.nil?'era':'not yet allowed');
+   const p=section('ERA OVERVIEW','College overtime follows the selected historical start year in games. Bowl, playoff, FCS, Division II and recruiting formats are reference metadata; the native postseason, calendar and recruiting systems still run.');
    const g=grid(p);
-   for(const [name,desc] of [['COLLEGE • '+year('college'),c.postseason+' / '+c.fcsPlayoff+'-team FCS playoff / NIL '+(c.nil?'era':'not yet allowed')],['NFL • '+year('nfl'),n.games+' games / '+n.playoffs+' playoff teams']]){
+   for(const [name,desc] of [['COLLEGE • '+cy,collegeDesc],['NFL • '+ny,n.games+' games / '+n.playoffs+' playoff teams']]){
     const tile=add(g,'div',null,{padding:'12px',border:'1px solid #536180',background:'#1a2540'});
-    add(tile,'strong',name,{color:gold,fontSize:'13px'});add(tile,'p',desc,{margin:'8px 0 0',lineHeight:'1.5'});
+    add(tile,'strong',name,{color:gold,fontSize:'13px'});add(tile,'p',desc,{margin:'8px 0 0',lineHeight:'1.5',whiteSpace:'pre-line'});
    }
-   section('AVAILABLE CONTROLS','NFL overtime rules are functional. Custom conference moves use the existing offseason scheduler where available. New college dynasties can choose an opening alignment. Conference presets below apply next offseason. Only NFL overtime changes automatically each year.');
+   section('AVAILABLE CONTROLS','NFL overtime follows the rules setting. Historical college Coach Mode overtime follows the start season automatically. Custom conference moves use the existing offseason scheduler where available. New college dynasties can choose an opening alignment. Conference presets apply next offseason. College historical starts stay ROSTER PREVIEW until every system matches the year.');
   }
   function rules(){
-   const current=state(),p=section('RULES MODE','Changes apply to future NFL overtime periods, not games already underway.');
+   const current=state(),p=section('RULES MODE','Changes apply to future NFL overtime periods, not games already underway. Historical college overtime is automatic by season year.');
    const mode=select(p,'Rule policy',[['native','Native game rules'],['yearly','Yearly changes — NFL overtime only'],['custom','Custom rules']],current.mode);
    const g=grid(p),poss=[['sudden','Sudden death'],['modified','Opening TD wins'],['both','Both teams possess']];
    const mins=Array.from({length:15},(_,i)=>[String(i+1),(i+1)+' minutes']);
@@ -239,5 +265,5 @@
   timer=root.setInterval(()=>{if(!canOpen())close();},250);
   return true;
  }
- root.RBUDynastyRules={timeline,year,state,set,active,nflOT,canOpen,open,close,alignmentPlan,queueAlignmentPreset};
+ root.RBUDynastyRules={timeline,year,state,set,active,nflOT,collegeEra,collegeOvertime,collegeOtPatChoice,collegeOtForcedTwo,collegeOtShootout,canOpen,open,close,alignmentPlan,queueAlignmentPreset};
 })(window);
