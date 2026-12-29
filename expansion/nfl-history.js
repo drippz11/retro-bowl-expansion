@@ -4,6 +4,8 @@
    absent, and portraits are estimates. */
 (function(root){
  const slots='QB RB WR WR WR TE OL OL OL OL OL DL DL DL DL OLB OLB MLB DB DB S S K P'.split(' ');
+ // Club order used by import-nfl-history.py and expansion-nfl-roster-index.js.
+ const CLUBS='BUF MIA NE NYJ DEN KC LAC LV BAL CIN CLE PIT HOU IND JAX TEN DAL NYG PHI WAS ARI LA SF SEA CHI DET GB MIN ATL CAR NO TB'.split(' ');
  function years(){return Object.keys(root.RBUNFLRosterIndex||{}).map(Number).filter(y=>opening(y)!==null).sort((a,b)=>a-b);}
  function opening(y){
   const rows=root.RBUNFLRosterIndex?.[y];if(!Array.isArray(rows)||rows.length!==32)return null;
@@ -28,5 +30,5 @@
   }
   return result;
  }
- root.RBUNFLHistory={years,opening};
+ root.RBUNFLHistory={years,opening,clubs:()=>CLUBS.slice()};
 })(window);

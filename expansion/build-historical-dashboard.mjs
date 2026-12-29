@@ -10,13 +10,13 @@ function loadGameScript(rel){const p=resolve(game,'js',rel);if(!existsSync(p))re
 for(const f of ['expansion-imported-roster-index.js'])if(!existsSync(resolve(game,'js',f)))throw Error('Missing '+f);
 runInNewContext(readFileSync(collegeIndex,'utf8'),{window:root});
 if(existsSync(nflIndex))runInNewContext(readFileSync(nflIndex,'utf8'),{window:root});
-for(const f of ['expansion-appearance.js','expansion-coach-eras.js','expansion-historical-rosters.js','expansion-imported-rosters.js','expansion-historical-exhibition.js','expansion-nfl-history.js'])loadGameScript(f);
+for(const f of ['expansion-appearance.js','expansion-coach-eras.js','expansion-historical-rosters.js','expansion-imported-rosters.js','expansion-historical-exhibition.js','expansion-nfl-history.js','expansion-all-time-engine.js'])loadGameScript(f);
 const appearance=root.RBUAppearance,eras=root.RBUCoachEras,packs=root.RBUHistoricalPacks||[],importIndex=root.RBUImportedRosterIndex||{};
 if(!appearance||!eras)throw Error('Appearance or era modules missing');
-// All-time roster availability comes from authored historical packs only.
-const allTimeUids=new Set(),allTimeNames=[];
-for(const p of packs)if(p.year==='all-time'){allTimeUids.add(Number(p.teamUid));allTimeNames.push({teamUid:p.teamUid,teamName:p.teamName,source:p.source||null});}
-for(const t of master.teams)if(t.nativeUid!=null)t.allTimeRoster=allTimeUids.has(Number(t.nativeUid));
+const allTimeEngine=root.RBUAllTime;
+if(!allTimeEngine)throw Error('All-time selection engine missing');
+const authoredAllTime=[];
+for(const p of packs)if(p.year==='all-time')authoredAllTime.push({teamUid:p.teamUid,teamName:p.teamName,source:p.source||null});
 const masterByUid=new Map(master.teams.filter(t=>t.nativeUid!=null).map(t=>[Number(t.nativeUid),t]));
 // College roster coverage from imported lineups and authored season packs.
 const years={};
@@ -79,6 +79,25 @@ if(root.RBUNFLHistory){
   }
  }
 }
+// Automated all-time roster coverage for every playable team. Only verified players count.
+const allTimeTeams=[],allTimeUnavailable=[],allTimeMethodCounts={};let allTimeLineups=0;
+for(const t of master.teams){
+ if(!t.nativePlayable)continue;
+ const ref=t.sport==='nfl'?{sport:'nfl',club:t.id.split(':')[1],name:t.name}:{sport:'college',uid:t.nativeUid,name:t.name};
+ const st=allTimeEngine.status(ref);
+ t.allTimeRoster=st.available;
+ t.allTimeMethods=st.available?allTimeEngine.methods.map(m=>m.id):[];
+ if(!st.available){allTimeUnavailable.push({teamId:t.id,name:t.name,league:t.league,reason:st.reason,missingPositions:st.missingPositions});continue;}
+ const methods=[];
+ for(const m of allTimeEngine.methods){
+  try{
+   const pack=allTimeEngine.build(ref,m.id);
+   if(pack.players.length!==24||new Set(pack.players.map(x=>x.id)).size!==24||pack.players.some(x=>x.origin!=='historical'))throw Error('invalid generated lineup');
+   methods.push(m.id);allTimeMethodCounts[m.id]=(allTimeMethodCounts[m.id]||0)+1;allTimeLineups++;
+  }catch(e){allTimeUnavailable.push({teamId:t.id,name:t.name,league:t.league,method:m.id,reason:String(e.message||e),missingPositions:e.missingPositions||[]});}
+ }
+ if(methods.length===4)allTimeTeams.push({teamId:t.id,teamUid:t.nativeUid??null,name:t.name,league:t.league,sport:t.sport,poolPlayers:st.poolPlayers,seasons:st.seasons,methods});
+}
 // Year rules and adapters. Unknown or unbuilt adapters are explicitly false.
 const rules={};
 for(let y=1998;y<=2026;y++){
@@ -87,16 +106,16 @@ for(let y=1998;y<=2026;y++){
   conferenceArchive:true,recruitingAdapter:false,nilAdapter:false,portalAdapter:false,nativeFranchiseReady:false};
 }
 // Overall summary uses real loaded records only. Incomplete roster years never count as complete.
-const allTimeAvailable=allTimeUids.size;
+const allTimeAvailable=allTimeTeams.length;
 const summary={teams:master.teams.length,playableTeams:master.teams.filter(t=>t.nativePlayable).length,historicalOnlyTeams:master.teams.filter(t=>!t.nativePresence).length,
  byLeague:master.summary.byLeague,collegeLineups,collegePlayers,nflSelectableYears:nfl.selectableYears.length,nflCompleteYears:nfl.completeYears.length,nflLineups:nfl.lineups,nflPlayers:nfl.players,
  verifiedPortraits:faces.verified,approximatePortraits:faces.approximate,fallbackPortraits:faces.fallback,missingPortraits:faces.missing,duplicatePortraitWarnings:duplicateWarnings.length,
- allTimeRosters:allTimeAvailable,allTimePrograms:master.teams.filter(t=>t.sport==='college'&&t.nativePlayable).length+nfl.clubs,
+ allTimeRosters:allTimeAvailable,allTimePrograms:master.teams.filter(t=>t.nativePlayable).length,allTimeLineups:allTimeLineups,allTimeUnavailable:allTimeUnavailable.length,allTimeMethodCounts:allTimeMethodCounts,
  completeSeasons:Object.values(years).filter(y=>y.status==='Complete').length,previewYears:Object.values(years).filter(y=>y.lineups>0).length};
-const doc={version:1,generatedAt:new Date().toISOString().slice(0,10),summary,master:master.summary,teams:master.teams.map(t=>({id:t.id,name:t.name,league:t.league,sport:t.sport,nativePlayable:t.nativePlayable,historicalOnly:!t.nativePresence,allTimeRoster:t.allTimeRoster,activeSeasons:t.activeSeasons,rosterYears:t.nativeUid!=null?[...(rosterYearsByTeam.get(Number(t.nativeUid))||[])].sort((a,b)=>a-b):[]})),
+const doc={version:1,generatedAt:new Date().toISOString().slice(0,10),summary,master:master.summary,teams:master.teams.map(t=>({id:t.id,name:t.name,league:t.league,sport:t.sport,nativePlayable:t.nativePlayable,historicalOnly:!t.nativePresence,allTimeRoster:t.allTimeRoster,allTimeMethods:t.allTimeMethods||[],activeSeasons:t.activeSeasons,rosterYears:t.nativeUid!=null?[...(rosterYearsByTeam.get(Number(t.nativeUid))||[])].sort((a,b)=>a-b):[]})),
  years:Object.values(years),rules,nfl,faces:{...faces,duplicateWarnings:duplicateWarnings.slice(0,50),byYear:facesByYear,note:'Imported and authored rosters use the persistent ID appearance registry. Current default portraits are generic fallbacks, not verified photographs.'},
- allTime:{available:allTimeAvailable,programs:summary.allTimePrograms,teams:allTimeNames,methods:['best-individual-season','best-career-with-team','era-adjusted-greatest','user-customized'],selectionEngine:false},
- sources:{teamRegistry:master.generatedFrom,rosters:'CFBD/NCAA/SportsDataverse + official school archives (build time)',nfl:'nflverse weekly rosters',facescans:'expansion/appearance.js fallback registry; no verified photograph matches yet'}};
+ allTime:{available:allTimeAvailable,programs:summary.allTimePrograms,lineups:allTimeLineups,teams:allTimeTeams,unavailable:allTimeUnavailable,authoredEditorialPacks:authoredAllTime,methods:allTimeEngine.methods.map(m=>m.id),methodsDetail:allTimeEngine.methods,methodCounts:allTimeMethodCounts,selectionEngine:true,evidenceNote:'All-time lineups use only verified historical players from loaded rosters. No fictional substitutes are created. Imported lineups have position-based game rating estimates and no verified player stats or awards, so qualification text states this limit.'},
+ sources:{teamRegistry:master.generatedFrom,rosters:'CFBD/NCAA/SportsDataverse + official school archives (build time)',nfl:'nflverse weekly rosters',facescans:'expansion/appearance.js fallback registry; no verified photograph matches yet',allTime:'expansion/all-time-engine.js generated from authored packs, imported college rosters and nflverse opening rosters'}};
 writeFileSync(output,JSON.stringify(doc));
 writeFileSync(masterPath,JSON.stringify(master));
 console.log('Historical dashboard:',JSON.stringify({summary:summary,faces:{verified:faces.verified,approximate:faces.approximate,fallback:faces.fallback,duplicates:duplicateWarnings.length}}));
