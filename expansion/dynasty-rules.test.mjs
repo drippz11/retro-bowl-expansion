@@ -104,3 +104,13 @@ test('classic Pac-12 preset projects exactly twelve members, with correct depart
  assert.equal(projected.get(160),12);assert.equal(projected.get(115),13);
  choices.conferences=choices.conferences.filter(c=>c.id!==13);assert.equal(root.RBUDynastyRules.alignmentPlan('pac2023',choices).ok,false);
 });
+
+test('league rules menu uses the Coach Mode Scorebug pixel treatment',()=>{
+ const script=readFileSync(new URL('./dynasty-rules.js',import.meta.url),'utf8');
+ assert.match(script,/dialog\.rbu-league-pixel/);
+ assert.match(script,/font-family:RBUBoot,monospace/);
+ assert.match(script,/image-rendering:pixelated/);
+ assert.match(script,/border-radius:0!important/);
+ assert.match(script,/frame\.className='rbu-league-pixel'/);
+ assert.match(script,/data-rbu-pixel-menu','scorebug'/);
+});

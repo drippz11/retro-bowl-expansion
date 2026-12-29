@@ -47,3 +47,10 @@ Updated: 2026-12-29
 - `expansion/official-college-rosters.json`: 12 schools, 172 school-seasons, 19,274 parsed players; all seasons include source URL, player names, positions, class, jersey, height, weight and hometown where published.
 - No native game, save, player or historical fact was invented; missing seasons stay missing. DII remains incomplete: 5 new schools plus 7 archives are not all 160 native DII teams.
 - Next resume point: after this PR merges and live dashboard reflects the extra lineups, build verified player detail and facescan foundation, then native UI pixel-menu work on the Coach Mode Scorebug standard.
+
+## Pixelated League Rules batch (current PR)
+
+- `expansion/dynasty-rules.js` now applies `dialog.rbu-league-pixel` styling with RBUBoot pixel font, square pixel borders, beveled buttons, pixel selects and a Galaxy starfield, matching the Coach Mode Scorebug menu standard. All ERA / RULES / CONFERENCES behavior is unchanged.
+- `expansion/dynasty-rules.test.mjs` includes a regression test for the pixel treatment; all 8 rules tests pass.
+- Prior DII batch live verification (`ef680c4d`): 3,550 college lineups, 85,200 players, 412 all-time teams, 47 unavailable, 0 duplicate warnings. Visual browser inspection of the new pixel menu was not done in this session; verify desktop and mobile before further UI restyling.
+- Resume next: verified player detail/facescan foundation and the remaining UI modules (Options organization, Franchise Dashboard, Customization Hub, manual portrait editor).

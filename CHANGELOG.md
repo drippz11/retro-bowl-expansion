@@ -1,3 +1,9 @@
+## Pixelated League Rules menu on the Coach Mode Scorebug standard
+
+- Restyled the full-screen League Rules menu (`expansion/dynasty-rules.js`) to the native Coach Mode Scorebug visual standard: RBUBoot pixel font, square pixel borders, beveled blocky buttons, gold active-tab state, pixel-styled selects and status text, and a Galaxy starfield backdrop.
+- The style is injected once as `rbu-league-pixel-css` and scoped to `dialog.rbu-league-pixel`, so native game screens, controls, saves and the engine are unchanged. The menu keeps all ERA / RULES / CONFERENCES tabs, rules controls, alignment presets, move queue and rollback behavior.
+- `expansion/dynasty-rules.test.mjs` now checks the pixel style, RBUBoot usage, pixelated rendering and Scorebug marker. Live dashboard after the prior DII batch: 3,550 college lineups, 85,200 players, 412 all-time teams and 47 unavailable playable teams.
+
 ## Historical Division II official roster archive expansion
 
 - Added 7 official Division II school roster archives to `expansion/import-college-official.py` and the build cache: Colorado Mines, Slippery Rock, Shepherd, Minnesota State, Lenoir-Rhyne, Ouachita Baptist and Harding. Every cached season comes from the school's public Sidearm roster page and is accepted only when the page title matches the requested season.
