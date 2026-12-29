@@ -1,3 +1,12 @@
+## Career Settings presets over real Career Mode tuning
+
+- Added `expansion/career-settings.js` and a **CAREER SETTINGS** row in the Options screen. It is a pixel-styled menu with six presets: CLASSIC, ROAD TO GLORY, SUPERSTAR, REALISTIC, HARDCORE and SANDBOX.
+- Added five real tuning sliders: development speed, injury frequency, coach trust difficulty, recruiting difficulty and weekly activity cost. Also added media and press conferences, NIL and endorsements, and career events toggles.
+- Settings change real native Career Mode values through `RBC27Tuning`, including practice and film growth, injury chance, coach trust gains and losses, scholarship and transfer thresholds, weekly activity energy cost, NIL offers and press availability. They do not edit saves, rosters or online matches.
+- Settings persist on the device, reset to REALISTIC, and the module exposes validated export and import functions. The menu shows a plain note that these are real tuning values.
+- Added tests for all presets, ranges, persistence, online guard and workflow wiring. Updated all update notes and added section 14 to `DEVELOPMENT_ROADMAP.md`.
+- This is batch 1 of the Ultimate Career & Superstar Mode assignment. Existing native Career Mode already covers most career stages, creation, archetypes, recruiting, transfers, combine, draft, awards, retirement and coach transition. Remaining expansion work is tracked in section 14.
+
 ## Coaching philosophies and situational CPU play calling
 
 - Expanded `expansion/playbook-system.js` to all 10 requested offensive philosophies: Air Raid, Spread, West Coast, Pro Style, Triple Option, Power Run, Pistol, Run and Shoot, RPO Heavy and Balanced. Added all 8 defensive philosophies: 4-3, 3-4, 4-2-5, 3-3-5, Multiple, Aggressive Blitz, Tampa 2 and Bend But Don't Break. Old saved playbook IDs move to the new IDs.

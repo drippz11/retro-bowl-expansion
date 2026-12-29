@@ -349,6 +349,45 @@ Done in `expansion/playbook-system.js`, `expansion/broadcast-settings.js`, `expa
 3. Check which engine tuning knobs are safe to expose for real gameplay sliders; do not add cosmetic sliders.
 4. Build a CPU-vs-CPU simulation report tool using real engine simulations and recorded stats, then use it to balance philosophies and situations.
 
+---
+
+## 14. Ultimate Career & Superstar Mode assignment
+
+Native Career Mode audit (2026-12-29): the upstream engine already has a large Career Mode. It includes Starting Signing Day, high school seasons and senior recruiting, character builder and archetypes, position groups and player traits, weekly schedule and NIL, coach trust, depth chart battles, practice drills and live field sessions, college seasons, transfer portal, draft declaration, combine, NFL career, awards, trophy room, retirement and coach transition. Do not duplicate these systems. Expand gaps through real hooks and clearly document engine limits.
+
+### Batch 1 — Career Settings presets and real tuning
+
+Done in `expansion/career-settings.js`, `expansion/career-settings.test.mjs`, `expansion/patch-broadcast-settings.mjs` and workflows:
+- Pixel-styled CAREER SETTINGS menu from the Options screen.
+- Presets: CLASSIC, ROAD TO GLORY, SUPERSTAR, REALISTIC, HARDCORE, SANDBOX.
+- Real sliders: development speed, injury frequency, coach trust difficulty, recruiting difficulty, weekly activity cost.
+- Real toggles: media and press conferences, NIL and endorsements, career events.
+- Applies validated values to native `RBC27Tuning` career knobs from `RBC27Career.SHIPPED`, persists to `rbu-career-settings-v1`, supports reset, export and import APIs, and skips online matches.
+- Limit: this batch changes existing supported Career knobs only. It does not add new career screens or change save data.
+
+### Remaining batches
+
+| Assignment areas | Status | Notes and next work |
+| --- | --- | --- |
+| 1–5. Starting stages, character creator, positions, archetypes, high school | Existing native + audit | Native career start, builder, positions, traits and high school flow exist. Verify all 8 starting options, historical starts, export/import of created players, and unsupported positions are labeled honestly. |
+| 6–8. College recruiting, Signing Day, college career | Existing native + audit | Native senior recruiting, visits, offers, Signing Day, eligibility, bowls, championships and transfers exist. Check era-specific rules and modern NIL/transfer gating. |
+| 9–13. Coach trust, practice, weekly schedule, development, personality | Existing native + in progress | Core systems exist and batch 1 exposes real tuning. Audit roster depth roles, weekly automation, training limits and personality/reputation coverage. |
+| 14–18. Transfer, NIL, draft declaration, combine, draft night | Existing native + audit | Native transfer portal, NIL, draft and combine files exist. Verify draft logic, undrafted paths, team needs, trades, era rules and visual polish. |
+| 19–22. NFL career, agents, contracts, free agency and trades | Existing native + audit | Native pro career and franchise finance systems exist. Agent coverage and trade/free-agency UI need audit. |
+| 23–25. Control modes, sidelines, storylines | Existing native + audit | Player career and matchday files contain control and bench logic. Verify PLAYER LOCK, UNIT, FULL TEAM, SIMULATION and sideline simulation use real game logic. |
+| 26–30. Media, rivalries, awards, legacy, trophy room | Existing native + follow-up | Native social, awards and trophy room exist. Need legacy score breakdown and media expansion if missing. |
+| 31. Optional player home | Not started | Follow existing optional Campus View/City View module patterns. Keep it optional and connect only to real career functions. |
+| 32–35. Injuries, historical careers, retirement, coach transition | Existing native + audit | Native injury, retirement, HOF and coach progression files exist. Verify historical start data, Hall of Fame voting, and non-reset coach transition. |
+| 36–38. Career settings, UI, stats/records | In progress | Batch 1 adds settings presets. Native Career UI and stats exist; connect to Stats Central and verify persistent identity across stages. |
+| 39–40. Testing and priority | In progress | Added 4 tests (93 related tests pass). Need simulated career paths across positions, starting stages, presets and save compatibility. |
+
+### Resume point
+
+1. Verify Career Settings in a live career: preset changes, slider persistence after reload, NIL/media toggles, and online guard.
+2. Audit native Career start and builder for unsupported or missing features before writing any new UI.
+3. Check whether a small runtime bridge can apply development/injury settings to other existing systems without touching saves.
+4. Continue with the smallest real gaps from the priority list; never add cosmetic career menus.
+
 
 
 
