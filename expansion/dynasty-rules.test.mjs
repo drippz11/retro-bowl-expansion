@@ -46,3 +46,32 @@ test('league rules uses the native settings row, not a floating launcher',()=>{
  assert.match(patch,/RBUDynastyRules\?\.canOpen\(\)/);
  assert.doesNotMatch(script,/button\.textContent='DYNASTY RULES'/);
 });
+
+test('2009 SEC preset restores twelve members and queues only the four Big 12 departures',()=>{
+ const root={RBC27:{online:()=>false,master:()=>({gmlco_mode:true,gmlyear:1})},RBC27CoachMode:{saved:()=>({side:'college',year:2009}),historicalYear:()=>2009}};
+ load('dynasty-rules.js',root);const a=root.RBUDynastyRules;
+ const rows=[[138,'Alabama'],[139,'Arkansas'],[140,'Auburn'],[141,'Florida'],[142,'Georgia'],[143,'Kentucky'],[144,'LSU'],[145,'Mississippi State'],[147,'Ole Miss'],[148,'South Carolina'],[149,'Tennessee'],[151,'Vanderbilt'],[61,'Oklahoma'],[64,'Texas'],[146,'Missouri'],[150,'Texas A&M']];
+ const choices={teams:rows.map(([id,name])=>({id,name,conference:17})),conferences:[{id:17,name:'Southeastern Conference',tier:1},{id:4,name:'Big 12 Conference',tier:1}]};
+ const plan=a.alignmentPlan('sec2009',choices);
+ assert.equal(plan.ok,true);assert.equal(plan.memberCount,12);
+ assert.deepEqual(Array.from(plan.moves,x=>x.id).sort((a,b)=>a-b),[61,64,146,150]);
+ assert.ok(plan.moves.every(x=>x.to===4));
+ const pending=new Set();let rejected=146;
+ const api={manualChoices:()=>choices,manualMove(id,to){if(id===rejected)return {ok:false,reason:'test rejection'};pending.add(id);return {ok:true};},manualCancel(id){return pending.delete(id);}};
+ assert.equal(a.queueAlignmentPreset('sec2009',api).ok,false);
+ a.set({version:1,mode:'custom'});assert.equal(a.queueAlignmentPreset('sec2009',api).ok,false);assert.equal(pending.size,0);
+ rejected=-1;assert.equal(a.queueAlignmentPreset('sec2009',api).count,4);assert.equal(pending.size,4);
+ choices.teams[0].pending={to:4};assert.equal(a.alignmentPlan('sec2009',choices).ok,false);delete choices.teams[0].pending;
+ choices.teams.push({id:999,name:'Unexpected school',conference:17});assert.equal(a.alignmentPlan('sec2009',choices).ok,false);
+});
+test('classic Pac-12 preset projects exactly twelve members, with correct departure destinations',()=>{
+ const root={};load('dynasty-rules.js',root);
+ const old=[[126,'Arizona'],[127,'Arizona State'],[128,'California'],[129,'Colorado'],[130,'Oregon'],[131,'Oregon State'],[132,'Stanford'],[133,'UCLA'],[134,'USC'],[135,'Utah'],[136,'Washington'],[137,'Washington State']];
+ const leaving=[[115,'Boise State'],[116,'Colorado State'],[117,'Fresno State'],[121,'San Diego State'],[124,'Utah State'],[160,'Texas State']];
+ const choices={teams:[...old.map(([id,name])=>({id,name,conference:[131,137].includes(id)?10:4})),...leaving.map(([id,name])=>({id,name,conference:10}))],conferences:[[10,'Pac-12 Conference'],[13,'Mountain West Conference'],[12,'Sun Belt Conference'],[4,'Big 12 Conference']].map(([id,name])=>({id,name,tier:1}))};
+ const plan=root.RBUDynastyRules.alignmentPlan('pac2023',choices);assert.equal(plan.ok,true);assert.equal(plan.moves.length,16);
+ const projected=new Map(choices.teams.map(t=>[t.id,t.conference]));for(const m of plan.moves)projected.set(m.id,m.to);
+ assert.deepEqual([...projected].filter(([,c])=>c===10).map(([id])=>id).sort((a,b)=>a-b),old.map(([id])=>id));
+ assert.equal(projected.get(160),12);assert.equal(projected.get(115),13);
+ choices.conferences=choices.conferences.filter(c=>c.id!==13);assert.equal(root.RBUDynastyRules.alignmentPlan('pac2023',choices).ok,false);
+});
