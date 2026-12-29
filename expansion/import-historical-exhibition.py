@@ -14,11 +14,15 @@ NCAA_HISTORY="https://github.com/sportsdataverse/sportsdataverse-data/releases/d
 SLOTS=["QB","RB","WR","WR","WR","TE","OL","OL","OL","OL","OL","DL","DL","DL","DL","OLB","OLB","MLB","DB","DB","S","S","K","P"]
 ALIASES={"QB":["QB"],"RB":["RB","HB","FB","TB"],"WR":["WR"],"TE":["TE"],"OL":["OL","OT","OG","C","G","T","LT","RT","LG","RG","OC"],"DL":["DL","DE","DT","NT","EDGE"],"OLB":["OLB","LB","ILB","MLB"],"MLB":["MLB","ILB","LB","OLB"],"DB":["CB","DB","S","FS","SS"],"S":["S","FS","SS","DB","CB"],"K":["K","PK","K/P"],"P":["P","P/K","K/P"]}
 POSITIONS={v for a in ALIASES.values() for v in a}
-SCHOOL_ALIASES={"miamioh":"miamiohio","miamiflorida":"miami","brighamyoung":"byu","connecticut":"uconn","massachusetts":"umass","louisianalafayette":"louisiana","louisianamonroe":"ulm","texassanantonio":"utsa","texaselpaso":"utep","floridainternational":"fiu","centralflorida":"ucf","southernmethodist":"smu","texaschristian":"tcu","nevadalasvegas":"unlv","mississippi":"olemiss","southernmississippi":"southernmiss","hawaiiatmanoa":"hawaii","appalachianstate":"appstate","samhoustonstate":"samhouston"}
+SCHOOL_ALIASES={"miamifl":"miami","miamiflorida":"miami","brighamyoung":"byu","connecticut":"uconn","massachusetts":"umass","louisianalafayette":"louisiana","louisianamonroe":"ulmonroe","texassanantonio":"utsa","texaselpaso":"utep","floridainternational":"fiu","centralflorida":"ucf","southernmethodist":"smu","texaschristian":"tcu","nevadalasvegas":"unlv","mississippi":"olemiss","southernmississippi":"southernmiss","hawaiiatmanoa":"hawaii","appalachianstate":"appstate","samhoustonstate":"samhouston",
+ "alcorn":"alcornstate","arkpinebluff":"arkansaspinebluff","armywestpoint":"army","centralark":"centralarkansas","centralconnst":"centralconnecticut","centralconnstate":"centralconnecticut","charlestonso":"charlestonsouthern","easternill":"easternillinois","easternky":"easternkentucky","easternmich":"easternmichigan","easternwash":"easternwashington","etsu":"easttennesseestate","flaatlantic":"floridaatlantic","gasouthern":"georgiasouthern","lamaruniversity":"lamar","middletenn":"middletennessee","mississippival":"mississippivalleystate","ncat":"northcarolinaat","niu":"northernillinois","northala":"northalabama","northernariz":"northernarizona","northerncolo":"northerncolorado","pittsburgh":"pitt","prairieview":"prairieviewam","sfa":"stephenfaustin","southeasternla":"southeasternlouisiana","southeastmost":"southeastmissouristate","southeastmostate":"southeastmissouristate","southerncalifornia":"usc","southernill":"southernillinois","southernu":"southern","southfla":"southflorida","stthomasmn":"stthomas","ualbany":"albany","uiw":"incarnateword","ulm":"ulmonroe","uni":"northerniowa","westerncaro":"westerncarolina","westernill":"westernillinois","westernky":"westernkentucky","westernmich":"westernmichigan","westga":"westgeorgia","centralmich":"centralmichigan"}
 def norm(s):
-    return re.sub(r"[^a-z0-9]","",unicodedata.normalize("NFKD",str(s or "")).lower())
+    # NCAA and ESPN abbreviate a trailing "State" as "St"/"St." (e.g. Arizona St).
+    raw=re.sub(r"(?i)\bst\.?\s*$","State",str(s or "").strip())
+    return re.sub(r"[^a-z0-9]","",unicodedata.normalize("NFKD",raw).lower())
 def school_key(s):
-    n=norm(s);return SCHOOL_ALIASES.get(n,n)
+    n=norm(s)
+    return SCHOOL_ALIASES.get(n,n)
 def fetch(url):
     for i in range(3):
         try:

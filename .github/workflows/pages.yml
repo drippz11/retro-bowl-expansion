@@ -69,6 +69,7 @@ jobs:
           node expansion/patch-coach-roster-preview.mjs site/retro-bowl-ultimate/game
           node expansion/patch-historical-nfl.mjs site/retro-bowl-ultimate/game
           python3 expansion/test-nfl-history-rosters.py
+          python3 expansion/test-historical-exhibition.py
           python3 expansion/import-nfl-history.py --output site/retro-bowl-ultimate/game/js --start 2025 --end 2002
           python3 expansion/import-conference-history.py --output site/retro-bowl-ultimate/game/js/historical-conferences.json
           node --check expansion/nfl-history.js

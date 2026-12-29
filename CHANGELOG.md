@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased (branch `hist-nfl-rosters-batch1`)
+## Unreleased (branch `hist-ncaa-coverage-batch2`)
+
+- Historical college rosters: fixed school-name matching between NCAA history / CFBD names and native school names. A trailing "St"/"St." now resolves as "State" (Arizona St -> Arizona State, Michigan St -> Michigan State), and abbreviated NCAA names (Pittsburgh, Southern California, Miami FL, Alcorn, Central Conn. St., ETSU, NC A&T, Southeast Mo. St., St. Thomas MN and others) now map to their native schools. Miami (OH) no longer maps to the wrong school.
+- Coverage gain from the fixed matcher (native division counts in `historical-roster-coverage.json`): 2013 177 -> 211 lineups, 2018 197 -> 217, 2022 204 -> 242, 2024 197 -> 231, 2025 367 -> 379. FCS coverage rises from 48–66 to 70–105 schools for 2013–2024; FBS 2009–2012 adds Pitt and Michigan State. 2004–2008 still have no complete lineups.
+- Tests: new `expansion/test-historical-exhibition.py` checks school matching and non-matching pairs; both workflows run it.
+
+## Deployed (PR #17, merge `59da7e3`)
+
 
 - NFL historical rosters: fixed nflverse old club codes (BLT/BAL, CLV/CLE, HST/HOU, SL/LA) and added earliest complete regular-season week fallback per club. This expands selectable NFL Coach Mode start seasons from 7 (2016, 2019–2022, 2024, 2025) to 24 (2002–2025), 32 clubs each.
 - NFL importer: same-week dual listings are excluded; reserve listings are ranked below active players; chosen week per club is written to `nfl-historical-coverage.json` and each season archive. No player or stat is invented.
