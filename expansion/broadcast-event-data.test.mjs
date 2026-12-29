@@ -64,3 +64,20 @@ test('event feed shows non-scoring logs without duplicate stats and wires into b
  assert.ok(pages.includes('cp expansion/broadcast-event-data.js site/retro-bowl-ultimate/game/js/expansion-broadcast-event-data.js'));
  assert.ok(pages.includes('js/expansion-broadcast-event-data.js"></script>'));
 });
+test('commentary-recorded events still reach the event feed when speech synthesis is missing',()=>{
+ const root={RBUClassicBroadcast:{getStyle:()=> 'espn'},RBC27:{},performance:{now:()=>10000},ds_map_find_value:(m,k)=>m?.[k],addEventListener(){}};
+ runInNewContext(read('broadcast-event-data.js'),{window:root,console});
+ assert.equal(root.speechSynthesis,undefined);
+ runInNewContext(read('stat-commentary.js'),{window:root,console});
+ const c={gmlpossession:0,gmldown:1,gmlkicking:0,gmlteam:[{name:'Georgia'},{name:'Georgia Tech'}],gmlteam_score:[0,0],gmlquarter:1,gmlx_scrim:100,gmldrivedir:1};
+ const b={gmlstate:5,x:148};
+ const holder={gmlpmap:{fname:'Gunner',lname:'Stockton'},gmloffense:1,gmlposition:1};
+ const handled=root.RBUStatCommentary.nativeCall(['caught'],c,b,holder,{passed:true},()=>{},2);
+ assert.equal(handled,false);
+ const log=Array.from(root.RBUBroadcastEvents.log());
+ assert.equal(log.length,1);
+ assert.equal(log[0].kind,'pass-complete');
+ assert.equal(log[0].player,'Gunner Stockton');
+ assert.equal(log[0].yards,2);
+ root.RBUBroadcastEvents.reset();
+});

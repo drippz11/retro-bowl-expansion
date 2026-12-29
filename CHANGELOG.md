@@ -1,3 +1,12 @@
+## Complete Game Audit batch 1: audit report and broadcast event fix
+
+- Added an independent repository audit report (`docs/AUDIT-2026-12-29.md`) with status categories and evidence. Added separate support docs for known issues, historical data coverage, testing, save compatibility, release history and engine limitations.
+- Replaced stale development status claims with a synchronized status page and added the authoritative audit register to `DEVELOPMENT_ROADMAP.md` section 15.
+- Fixed a real broadcast event bug: `stat-commentary.js` returned early when browser speech synthesis was missing, so the event feed recorded nothing. Events now reach the feed without speech synthesis. Spoken calls still fail safely when speech is unavailable.
+- Added a regression test that records a caught pass with no `speechSynthesis` object. Node suites after the new regression test: 148 tests, 137 pass, 11 skip, 0 fail. All 5 Python data/importer test scripts pass.
+- No browser automation was available. No live gameplay, save reload, mobile, Chromebook or E2E test was done in this batch. Open issues and unverified areas are listed in `docs/KNOWN-ISSUES.md`.
+- No P0 critical bug was found in static and automated checks. Remaining P2: the full event feed still depends on narrator audio being enabled through the native commentary patch.
+
 ## Career Settings presets over real Career Mode tuning
 
 - Added `expansion/career-settings.js` and a **CAREER SETTINGS** row in the Options screen. It is a pixel-styled menu with six presets: CLASSIC, ROAD TO GLORY, SUPERSTAR, REALISTIC, HARDCORE and SANDBOX.

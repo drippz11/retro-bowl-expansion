@@ -388,6 +388,63 @@ Done in `expansion/career-settings.js`, `expansion/career-settings.test.mjs`, `e
 3. Check whether a small runtime bridge can apply development/injury settings to other existing systems without touching saves.
 4. Continue with the smallest real gaps from the priority list; never add cosmetic career menus.
 
+---
+
+## 15. Complete Game Audit, Optimization and Final Polish assignment
+
+Audit date: 2026-12-29. Full report: `docs/AUDIT-2026-12-29.md`. Support docs: `KNOWN-ISSUES.md`, `HISTORICAL-DATA-COVERAGE.md`, `TESTING.md`, `SAVE-COMPATIBILITY.md`, `RELEASE-HISTORY.md`, `ENGINE-LIMITATIONS.md` in `docs/`.
+
+### Audit evidence
+
+- Baseline live parent: `24afdba` (release `0.7.2`).
+- Node before the new regression: 147 tests, 136 pass, 11 skip, 0 fail. After the new regression: 148 tests, 137 pass, 11 skip, 0 fail. Python: 5 scripts pass.
+- No secrets found. No `eval`, `new Function`, `innerHTML` or HTML injection found in expansion JavaScript.
+- Cloud browser was unavailable. No real browser playthrough, screenshots, mobile, Chromebook or E2E tests were done.
+- 11 tests need a built game directory; they run in the build workflow but skip in a plain local run.
+
+### Authoritative feature register
+
+| Feature | Status | Files | Dependencies | Known bugs / gaps | Tests | Remaining work | Last verified | Deployment |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Native engine preservation | VERIFIED | Upstream pinned SHA, `pages.yml` | Upstream `8ebdbef6` | Upstream drift risk | Build syntax checks | Keep pinned, verify after updates | 2026-12-29 audit | Live `24afdba` |
+| All-time engine | PARTIAL | `expansion/all-time-engine.js` | Imported indices, appearances | Browser picker not checked | `all-time-engine.test.mjs` | Visual and small-program checks | 2026-12-29 | Live |
+| Historical roster imports | PARTIAL | `historical-rosters.js`, importers, `official-college-rosters.json` | Official sources, build generation | Incomplete seasons, 6 D-II missing P/K, 0 complete seasons | Python suites, loader tests | More verified rosters, keep preview labels | 2026-12-29 | Live |
+| Historical rules and conference alignment | PARTIAL | `dynasty-rules.js`, `coach-eras.js`, `coach-alignment.js`, historical patches | Native dynasty hooks | BCS/FCS/D2 brackets, full realignment pending | Node + Python tests | 2009 gameplay test, full rules UI | 2026-12-29 | Live |
+| NFL Franchise Central | PARTIAL | `nfl-franchise.js` | Native NFL Coach Mode | No live franchise flow test | `nfl-franchise.test.mjs` | Cap, contract, trade and offseason checks | 2026-12-29 | Live |
+| Campus View and City View | PARTIAL | `world-view.js` | Native menus, layouts | No touch/visual check | `world-view.test.mjs` | Browser visual, import/export tests | 2026-12-29 | Live |
+| Recruiting Central | PARTIAL | `recruiting-central.js` | Shared recruit pool | No browser UI check | `recruiting-central.test.mjs` | Mobile and native action checks | 2026-12-29 | Live |
+| Broadcast event data | PARTIAL | `broadcast-event-data.js`, `stat-commentary.js`, `broadcast-presentation.js` | Native commentary hooks | Event feed needs narrator audio on; fixed no-speech bug | `broadcast-event-data.test.mjs` | Silent record path when narrator off | 2026-12-29 audit | Audit batch PR |
+| Broadcast graphics and networks | PARTIAL | `classic-broadcast.js`, `broadcast-presentation.js`, `broadcast-settings.js`, `player-stat-strip.js` | Native scorebug hooks | Missing SECN/BTN/ACCN/MW/NFHS; timing unchecked | `stats-voices`, `college-presentation`, `expansion` | Browser animation checks, missing packages | 2026-12-29 | Live |
+| Coaching philosophies and situational calls | PARTIAL | `playbook-system.js`, `patch-playbook-system.mjs` | Native `RBDefense.passChance` | No CPU-vs-CPU balance run | `playbook-system.test.mjs` | Long-run stats, per-team identities | 2026-12-29 | Live |
+| Career Settings | PARTIAL | `career-settings.js` | Native `RBC27Tuning` | Browser menu/reload unchecked | `career-settings.test.mjs` | Live preset test, mobile layout | 2026-12-29 | Live |
+| Native Career Mode | PARTIAL | Upstream career files | Upstream engine | No full career playthrough | Upstream + smoke | Verify stages and stats persistence | 2026-12-29 | Native |
+| Stats Central | NOT IMPLEMENTED | None unified | Native stats + event feed | No single menu | None | Build only from real events | Not verified | Not deployed |
+| Gameplay sliders / trait / line controls | NOT IMPLEMENTED | Partial playbook tuning only | Native tuning hooks | Missing complete UI and verified effects | Playbook tests only | Audit hooks first, avoid fake sliders | Not verified | Not deployed |
+| Practice mode, player home, Film Room | NOT IMPLEMENTED | Native career practice only; world view only | Native career / world view | No main-menu practice, player home or scouting report | None | Build optional real modules later | Not verified | Not deployed |
+| Gameplay balance, difficulty, long simulations | NOT IMPLEMENTED | None benchmarked | Engine simulation | No data collected | None | Seeded simulation harness and benchmarks | Not verified | Not deployed |
+| Browser E2E, mobile, Chromebook | NOT IMPLEMENTED | None | Browser automation | Tool unavailable | None | Browser tests and performance traces | Not verified | Not deployed |
+| Save protection | PARTIAL | Upstream saves, local settings modules | IndexedDB/localStorage | No migration fixture test | Module validation tests | Browser reload/import/export tests | 2026-12-29 | Live |
+| Menu music | BLOCKED by decision | None | Licensed/original audio | Postponed | N/A | Only after v0.7.2 polish | N/A | Not deployed |
+
+### Bug triage and batch 1 changes
+
+- P0 critical bugs found in static and automated checks: none.
+- P1 major bugs confirmed by available tests: none.
+- P2 fixed: broadcast events were dropped when speech synthesis was absent. Added regression test.
+- P2 open: event feed needs narrator audio on. Add silent record path in a later batch.
+- P3 open: 11 tests skip locally; stale docs fixed in this batch; browser/device checks missing; historical data partial.
+- P4 open: visual polish and timing review not done.
+
+### Next batches (priority order)
+
+1. Fix silent event recording when narrator audio is off, with a native commentary patch test.
+2. Add a save compatibility browser test using real native save import/export and reload.
+3. Run built-site loader tests and a seeded long-run simulation benchmark.
+4. Add browser E2E coverage for main menu, exhibition, settings, exhibition year picker and save reload.
+5. Continue historical roster/rules completeness without weakening preview labels.
+6. Finish missing broadcast packages and visual timing checks only after core audits pass.
+7. Keep menu music postponed.
+
 
 
 

@@ -224,7 +224,7 @@
  }
  function nativeCall(keys,c,b,holder,S,stopAudio,pri=2){
   if(root.RBUPregame?.active?.()&&speakingMode==='pregame')return true;
-  if(!c||!b||root.document?.hidden||root.RBC27?.online?.()||root.RBC27CareerStart?.practice?.()||!root.speechSynthesis||typeof root.SpeechSynthesisUtterance!=='function')return false;
+  if(!c||!b||root.document?.hidden||root.RBC27?.online?.()||root.RBC27CareerStart?.practice?.())return false;
   const selectedProfile=activeNetwork();if(speaking&&speakingProfile&&speakingProfile!==selectedProfile)interrupt(true);
   // Do not let incidental chatter interrupt a scoring or turnover call.
   if(speaking&&speechPriority>pri)return true;
