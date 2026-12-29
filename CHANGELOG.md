@@ -1,3 +1,13 @@
+## Recruiting Central pixel dashboard and shared prospect data
+
+- Added `expansion/recruiting-central.js`, the first Ultimate College Dynasty and Recruiting batch. It reads the existing shared native `RBC27Recruiting` pool and does not create a second prospect database or change saves.
+- Added a pixelated Recruiting Central screen with tabs for Recruiting Board, National Prospects, US Recruiting Map, Position Rankings, Team Rankings, Roster Needs, Official Visits and Transfer Portal.
+- Added filters for stars, position, commitment status, region and state, plus sorting by game class rank, your interest, stars or name. Prospect detail shows class ranks, your interest, an estimate with an explicit +/-12 uncertainty range, scouted ratings and hidden potential, motivations, top schools and transfer origin.
+- Added a pixel US region and state map with prospect counts and commitment counts. Geography filters prospects, while native recruiting factors still decide interest and commitments.
+- All recruiting actions open the native `RBC27RecruitScreen` for real board, offer, visit and scouting changes to actual rosters. The Transfer Portal tab respects the current era rule and shows a clear OFF message when the portal is not enabled.
+- Added an Options row `RECRUITING CENTRAL` and connected the Campus View recruiting center to this screen. Rankings are game class ranks from the native pool, not real-world recruiting rankings.
+- Historical recruiting rules, Signing Day presentation, full offseason flow and long-term simulation testing remain tracked in `DEVELOPMENT_ROADMAP.md` section 11.
+
 ## Historical Division II roster archive expansion 2
 
 - Added 11 more verified official Division II school roster archives: West Florida, CSU Pueblo, Minnesota Duluth, Augustana, Emporia State, Washburn, Central Washington, Ashland, Wayne State, Missouri Western and Nebraska-Kearney.

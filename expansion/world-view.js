@@ -75,7 +75,7 @@
   nflNative:()=>{const ok=root.RBC27ProLeague?.franchise?.();return ok===false?!!root.RBUNFLFranchise?.open('HOME'):true;},
   collegeRules:()=>root.RBUDynastyRules?.open(),
   collegeOps:()=>root.RBUDynastyRules?.open(),
-  recruit:()=>root.RBC27RecruitScreen?.open('season')
+  recruit:()=>root.RBURecruitingCentral?.open?.()||root.RBC27RecruitScreen?.open('season')
  };
  let saved=null,dialog=null,raf=0,resizeHandler=null,keyHandler=null;
  function validSettings(v){

@@ -228,6 +228,43 @@ This assignment is tracked in stable batches. OpenHands owns native UI, customiz
 3. Continue in the requested development order through faces, historical rules, progression, draft, recruiting, ratings, CPU logic, universe simulation, Stats Central and scenarios.
 4. Do not start v0.7.3 menu music. Keep native engine, controls, saves and pixel art unchanged.
 
+---
+
+## 11. Ultimate College Dynasty and Recruiting assignment
+
+First batch: `expansion/recruiting-central.js` and `expansion/recruiting-central.test.mjs`. The module reads the existing shared native pool from `RBC27Recruiting`; it does not generate a second pool, invent prospects or directly edit rosters. Real actions open `RBC27RecruitScreen`.
+
+| Step / area | Status | Current state and remaining work |
+| --- | --- | --- |
+| 1. Inspect existing recruiting and historical systems | Implemented | Reviewed native `RBC27Recruiting`, `RBC27RecruitCore`, `RBC27RecruitScreen`, `RBC27RecruitGems`, needs, visits, portal and pool fields. |
+| 2. Shared prospect registry | In progress | Native shared pool already has persistent per-save prospect IDs, stars, bars, potential, state, preferences, board, scouting and suitors. Recruiting Central exposes a normalized read interface. Remaining: physical measurements, high school, rankings, class year and cross-college/NFL identity links. |
+| 3. Recruiting Central interface | Implemented foundation | Pixel tabs: BOARD, NATIONAL, STATES, POSITIONS, RANKINGS, NEEDS, VISITS, PORTAL. Star/position/status/region/state filters and sorting. All actual actions open native screen. Remaining: direct board/offer mutations from this screen. |
+| 4. CPU recruiting logic | Existing native foundation | Native CPU hours, suitors, visits, commitments, flips and portal logic are used unchanged. Remaining: deeper staff/scheme/facility factors and balance tests. |
+| 5. Motivations and school interest | Existing native foundation | Native prefs (prestige, winning, playing time, home, stability, atmosphere), suitors and interest exist. Recruiting Central shows them. More detailed motivations and NIL need integration. |
+| 6. Board and scouting | In progress | Board filter, scouting progress display, hidden potential display and native scouting actions via shortcut. Direct board priority and resource assignment need native-safe actions. |
+| 7. Scholarships and roster limits | In progress | Shows native open scholarships and needs. Full scholarship accounting and warnings need a dedicated roster/scholarship layer. |
+| 8. Recruiting actions and visits | In progress | Visits tab and remaining home games; actions open native screen with real hours, offers and visits. Dedicated visit scheduling UI pending. |
+| 9. Commitments and Signing Day | In progress | Shows commitments, signed prospects and class rankings. Native Signing Day exists. Dedicated pixel Signing Day presentation pending. |
+| 10. Historical recruiting integration | In progress | Portal tab respects the native era rule. Full year-specific recruiting calendars, limits, NIL and signing periods remain. |
+| 11. Transfer portal and retention | In progress | Portal tab filters native transfer prospects and shows origin. Era-off message shown. Retention meetings and promises pending. |
+| 12. Redshirts and eligibility | Not started | Native eligibility exists; dedicated UI and management pending. |
+| 13. NIL and financial systems | Not started | Native budget fields exist; NIL management pending. |
+| 14. Coaching staff and pipelines | Not started | Coaching staff recruiting roles and persistent pipelines pending. |
+| 15. Complete offseason | Not started | Native offseason stages exist; unified College Offseason flow pending. |
+| 16. Prestige and facilities | Not started | Quick start program strength exists; dynamic prestige/facility integration pending. |
+| 17. College-to-NFL tracking | Not started | Shared identity and alumni tracker pending. |
+| 18. Recruiting history and legacy | Not started | Class history and coach legacy score pending. |
+| 19. Long-term simulation testing | Not started | Seeded 5/10/25/50-season tests pending. |
+| 20. Performance and polish | In progress | Screen is lazy-built, uses native data and capped 80-row rendering. Browser/mobile visual verification still needed. |
+
+### Resume point for this assignment
+
+1. Verify the Recruiting Central screen in a browser on desktop and mobile. Check tab overflow, state map labels, detail panel and that native recruiting opens and returns correctly.
+2. Add native-safe board and priority actions, resource warnings, and scholarship accounting. Do not build a second recruiting engine.
+3. Continue in requested order: signing rules and calendars, Signing Day presentation, transfers/retention, redshirts, NIL, staff pipelines, offseason, prestige, college-to-NFL tracking, legacy and seeded multi-season tests.
+4. Keep OpenHands UI work separate. Expose data through `RBURecruitingCentral.snapshot`, `filterProspects`, `regions`, `stateIndex`, `rankings` and `needs`.
+
+
 
 ---
 
