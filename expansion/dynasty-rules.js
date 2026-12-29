@@ -47,6 +47,53 @@
    return true;
   }catch(_){return false;}
  }
+ // Targeted conference presets, using verified native IDs and exact team names.
+ // These restore specific conferences at the next offseason, not a whole era.
+ const alignmentPresets=[
+  {id:'sec2009',label:'2009 SEC membership',target:17,source:'https://big12sports.com/standings.aspx?standings=14',
+   members:[[138,'Alabama'],[139,'Arkansas'],[140,'Auburn'],[141,'Florida'],[142,'Georgia'],[143,'Kentucky'],[144,'LSU'],[145,'Mississippi State'],[147,'Ole Miss'],[148,'South Carolina'],[149,'Tennessee'],[151,'Vanderbilt']],
+   departures:[[61,'Oklahoma',4],[64,'Texas',4],[146,'Missouri',4],[150,'Texas A&M',4]]},
+  {id:'pac2023',label:'Classic Pac-12 (2023 membership)',target:10,source:'https://s3.amazonaws.com/sidearm.sites/pac-12.com/imported/2023-11/FBrelease11292023wSTATS.pdf',
+   members:[[126,'Arizona'],[127,'Arizona State'],[128,'California'],[129,'Colorado'],[130,'Oregon'],[131,'Oregon State'],[132,'Stanford'],[133,'UCLA'],[134,'USC'],[135,'Utah'],[136,'Washington'],[137,'Washington State']],
+   departures:[[115,'Boise State',13],[116,'Colorado State',13],[117,'Fresno State',13],[121,'San Diego State',13],[124,'Utah State',13],[160,'Texas State',12]]}
+ ];
+ function alignmentPlan(id,choices){
+  const p=alignmentPresets.find(x=>x.id===id),fail=reason=>({ok:false,reason,moves:[]});
+  if(!p||!Array.isArray(choices?.teams)||!Array.isArray(choices?.conferences))return fail('Preset or league unavailable.');
+  const teams=new Map(choices.teams.map(t=>[t.id,t])),confs=new Map(choices.conferences.map(c=>[c.id,c]));
+  const clean=x=>String(x).toLowerCase().replace(/[^a-z0-9]/g,'');
+  const expected=new Map([...p.members.map(([uid,name])=>[uid,{name,to:p.target}]),...p.departures.map(([uid,name,to])=>[uid,{name,to}])]);
+  const confNames={4:'Big 12 Conference',10:'Pac-12 Conference',12:'Sun Belt Conference',13:'Mountain West Conference',17:'Southeastern Conference'};
+  const moves=[];
+  for(const [uid,spec] of expected){
+   const t=teams.get(uid),c=confs.get(spec.to);
+   if(!t||clean(t.name)!==clean(spec.name)||!c||clean(c.name)!==clean(confNames[spec.to])||c.tier!==1)return fail('Required school or active conference missing: '+spec.name);
+   if(t.pending)return fail('Resolve the queued move for '+t.name+' first.');
+   if(t.conference!==spec.to)moves.push({id:uid,name:t.name,from:t.conference,to:spec.to});
+  }
+  // Never silently eject an unexpected school or claim a complete membership
+  // if a user's customized league cannot be restored from known destinations.
+  if(choices.teams.some(t=>!expected.has(t.id)&&(t.conference===p.target||t.pending?.to===p.target)))return fail('Unexpected school in this conference. Move it manually first.');
+  return {ok:true,moves,target:p.target,memberCount:p.members.length};
+ }
+ function queueAlignmentPreset(id,api=root.RBC27Realignment){
+  if(!active()||state().mode!=='custom')return {ok:false,reason:'Apply Custom Rules first.'};
+  const plan=alignmentPlan(id,api?.manualChoices?.());
+  if(!plan.ok)return plan;
+  if(!plan.moves.length)return {ok:true,count:0};
+  const queued=[];
+  for(const m of plan.moves){
+   let result;
+   try{result=api.manualMove(m.id,m.to);}catch(_){result={ok:false,reason:'Native move failed.'};}
+   if(!result?.ok){
+    const rollbackFailed=[];
+    for(const uid of queued.reverse()){try{if(!api.manualCancel(uid))rollbackFailed.push(uid);}catch(_){rollbackFailed.push(uid);}}
+    return {ok:false,reason:(result?.reason||'Move rejected.')+(rollbackFailed.length?' Check remaining queued moves; rollback incomplete.':' No preset moves were retained.')};
+   }
+   queued.push(m.id);
+  }
+  return {ok:true,count:queued.length};
+ }
  let panel=null,timer=null;
  function close(){
   if(timer!==null){root.clearInterval(timer);timer=null;}
@@ -115,6 +162,19 @@
    const choices=root.RBC27Realignment?.manualChoices?.();
    const p=section('CONFERENCE REALIGNMENT','Browse current membership and queue a school move for the next offseason. This is not a historical alignment preset.');
    if(!choices?.teams?.length||!choices?.conferences?.length){add(p,'p','Conference moves are unavailable in this save.');return;}
+   const presets=select(p,'Conference preset (next offseason)',[['','Choose preset'],...alignmentPresets.map(x=>[x.id,x.label])],'');
+   const presetInfo=add(p,'p','Select a preset to preview moves.',{color:muted,lineHeight:'1.5'});
+   const presetButton=button(p,'QUEUE PRESET',()=>{
+    const result=queueAlignmentPreset(presets.value);
+    show(2);
+    status.textContent=result.ok?result.count+' school moves queued; scheduler must validate next season.':result.reason;
+   },true);
+   function previewPreset(){
+    const plan=alignmentPlan(presets.value,root.RBC27Realignment?.manualChoices?.());
+    presetButton.disabled=!plan.ok||!plan.moves.length||state().mode!=='custom';
+    presetInfo.textContent=!presets.value?'Select a preset to preview moves.':!plan.ok?plan.reason:plan.moves.length?plan.moves.length+' moves: '+plan.moves.map(m=>m.name).join(', ')+'. Restores '+plan.memberCount+' members of the selected conference only.':'Conference already matches this preset.';
+   }
+   presets.addEventListener('change',previewPreset);previewPreset();
    const sorted=choices.teams.slice().sort((a,b)=>a.name.localeCompare(b.name));
    const confs=choices.conferences.slice().sort((a,b)=>a.name.localeCompare(b.name));
    const name=id=>confs.find(c=>c.id===id)?.name||'Conference '+id;
@@ -123,6 +183,19 @@
    search.type='search';search.placeholder='Search school';search.setAttribute('aria-label','Search schools');
    const team=select(p,'School',[],''),dest=select(p,'Destination',confs.map(c=>[c.id,c.name]),confs[0].id);
    const info=add(p,'p','',{color:muted,lineHeight:'1.5'});
+   const memberTitle=add(p,'h3','MEMBERSHIP',{fontFamily:pixel,fontSize:'13px'});
+   const memberList=add(p,'div',null,{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,180px),1fr))',gap:'6px',maxHeight:'240px',overflow:'auto'});
+   function renderMembers(){
+    memberList.replaceChildren();
+    const selected=filter.value,query=search.value.trim().toLowerCase();
+    const visible=sorted.filter(t=>(selected==='all'||t.conference===Number(selected)||t.pending?.to===Number(selected))&&t.name.toLowerCase().includes(query));
+    memberTitle.textContent='MEMBERSHIP • '+visible.length+' SCHOOLS';
+    for(const t of visible){
+     const card=add(memberList,'div',null,{padding:'8px',background:'#1a2540',border:'1px solid #536180',fontSize:'12px'});
+     add(card,'strong',t.name);add(card,'div',name(t.conference)+(t.pending?' → '+name(t.pending.to):''),{color:t.pending?gold:muted,fontSize:'11px',marginTop:'4px'});
+    }
+   }
+
    const actions=add(p,'div',null,{display:'flex',flexWrap:'wrap',gap:'8px'});
    const queue=button(actions,'QUEUE MOVE',()=>{
     if(state().mode!=='custom'){status.textContent='Apply Custom Rules on the Rules tab first.';return;}
@@ -140,7 +213,7 @@
     const t=sorted.find(x=>x.id===Number(team.value));
     queue.disabled=!t||state().mode!=='custom';undo.disabled=!t?.pending?.manual||state().mode!=='custom';
     info.textContent=t?t.name+' • '+name(t.conference)+(t.pending?' • queued: '+name(t.pending.to):''):'No matching schools.';
-    if(t?.pending)dest.value=String(t.pending.to);
+    if(t?.pending)dest.value=String(t.pending.to);renderMembers();previewPreset();
    }
    function populate(){
     const old=team.value,query=search.value.trim().toLowerCase();
@@ -166,5 +239,5 @@
   timer=root.setInterval(()=>{if(!canOpen())close();},250);
   return true;
  }
- root.RBUDynastyRules={timeline,year,state,set,active,nflOT,canOpen,open,close};
+ root.RBUDynastyRules={timeline,year,state,set,active,nflOT,canOpen,open,close,alignmentPlan,queueAlignmentPreset};
 })(window);
