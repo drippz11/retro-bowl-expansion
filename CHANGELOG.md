@@ -1,3 +1,12 @@
+## Historical CFP postseason formats in Coach Mode
+
+- Historical college postseason adapter (`expansion/historical-postseason.js`): the native 4-team College Football Playoff field (2014–2023) and 12-team CFP field (2024 and later) now follow the active Coach Mode season automatically. Rules advance with the dynasty: a 2014 start uses 4 teams through 2023 and switches to 12 teams when the dynasty reaches 2024. Modern 2026 starts, NFL Coach Mode, high school mode, exhibition games and online games keep their existing controls. BCS 1998–2013 bowl selection is still reference metadata and is not changed.
+- Native playoff patch (`expansion/patch-historical-postseason.mjs`): `RBC27Playoffs` resolves the season's forced size before building or rebuilding the bracket, exposes `sync()` to repair a season built before the adapter selected the era format, and ignores the manual size cycle while a historical CFP format is locked. The Options GAMEPLAY playoff-size button is hidden while a historical CFP season locks the field.
+- Dynasty Rules (`expansion/dynasty-rules.js`): the Era overview now says the 2014+ CFP field is selected automatically and that BCS bowl selection, FCS, Division II, recruiting, NIL and calendar formats remain metadata.
+- Release version sync: `.github/workflows/pages.yml` sets `EXPANSION_RELEASE` to `0.7.2` for the native Options version label and the stamped website build, instead of the `0.1` fallback.
+- Coach Mode verification: the live site was exercised through new college 2009 setup, save reload, bye-week advance, week advance, League Rules tabs and the Options Games Day/Gameplay pages with no JavaScript error and no crash reproduced. The earlier reported crash could not be reproduced in these paths.
+- Tests: new `expansion/historical-postseason.test.mjs`; both workflows run it. Pages build applies the native patch and syntax-checks both patched files.
+
 # Changelog
 
 ## Historical college Coach Mode era rules and playoff formats

@@ -14,6 +14,8 @@ permissions:
 concurrency:
   group: pages
   cancel-in-progress: false
+env:
+  EXPANSION_RELEASE: '0.7.2'
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -70,6 +72,12 @@ jobs:
           node expansion/patch-coach-roster-preview.mjs site/retro-bowl-ultimate/game
           node expansion/patch-historical-nfl.mjs site/retro-bowl-ultimate/game
           node expansion/patch-college-overtime.mjs site/retro-bowl-ultimate/game
+          node --test expansion/historical-postseason.test.mjs
+          node expansion/patch-historical-postseason.mjs site/retro-bowl-ultimate/game
+          node --check site/retro-bowl-ultimate/game/js/pc29b5af3c46522429bb0aaab42edb406895c54961b76309f06328619ef74803c.js
+          node --check site/retro-bowl-ultimate/game/js/pdc8d152e984f876c2244089c26c62ee91ab90c091928a7b68ec3bf76bda0e9ae.js
+          node --check expansion/historical-postseason.js
+          cp expansion/historical-postseason.js site/retro-bowl-ultimate/game/js/expansion-historical-postseason.js
           node --check site/retro-bowl-ultimate/game/js/p6a43e3911f8509d1fd90433c1816063df6e14acbfa738ae958f5acc4163b00b7.js
           node --check site/retro-bowl-ultimate/game/js/pd45ea7930cdc9cef9ac908f7eea0e422edebd2f85460103c6ae95e823b630e2e.js
           python3 expansion/test-nfl-history-rosters.py
@@ -127,7 +135,7 @@ jobs:
           html = p.read_text(encoding="utf-8")
           if html.count("</body>") != 1:
               raise SystemExit("Unexpected game HTML: refusing to patch")
-          html = html.replace("</body>", '<script src="js/expansion-classic-broadcast.js"></script><script src="js/expansion-appearance.js"></script><script src="js/expansion-historical-rosters.js"></script><script src="js/expansion-imported-roster-index.js"></script><script src="js/expansion-imported-rosters.js"></script><script src="js/expansion-historical-exhibition.js"></script><script src="js/expansion-archive-1998.js"></script><script src="js/expansion-archive-1998-runtime.js"></script><script src="js/expansion-exhibition-year-ui.js"></script><script src="js/expansion-broadcast-presentation.js"></script><script src="js/expansion-stat-commentary.js"></script><script src="js/expansion-ncaa-stats.js"></script><script src="js/expansion-pregame.js"></script><script src="js/expansion-coach-eras.js"></script><script src="js/expansion-coach-roster-preview.js"></script><script src="js/expansion-nfl-roster-index.js"></script><script src="js/expansion-nfl-history.js"></script><script src="js/expansion-dynasty-rules.js"></script><script src="js/expansion-broadcast-settings.js"></script><script src="js/expansion-asset-packs.js"></script><script src="js/expansion-playbook-system.js"></script><script src="js/expansion-stadium-atmosphere.js"></script><script src="js/expansion-galaxy-options.js"></script><script src="js/expansion-player-stat-strip.js"></script>\n</body>', 1)
+          html = html.replace("</body>", '<script src="js/expansion-classic-broadcast.js"></script><script src="js/expansion-appearance.js"></script><script src="js/expansion-historical-rosters.js"></script><script src="js/expansion-imported-roster-index.js"></script><script src="js/expansion-imported-rosters.js"></script><script src="js/expansion-historical-exhibition.js"></script><script src="js/expansion-archive-1998.js"></script><script src="js/expansion-archive-1998-runtime.js"></script><script src="js/expansion-exhibition-year-ui.js"></script><script src="js/expansion-broadcast-presentation.js"></script><script src="js/expansion-stat-commentary.js"></script><script src="js/expansion-ncaa-stats.js"></script><script src="js/expansion-pregame.js"></script><script src="js/expansion-coach-eras.js"></script><script src="js/expansion-historical-postseason.js"></script><script src="js/expansion-coach-roster-preview.js"></script><script src="js/expansion-nfl-roster-index.js"></script><script src="js/expansion-nfl-history.js"></script><script src="js/expansion-dynasty-rules.js"></script><script src="js/expansion-broadcast-settings.js"></script><script src="js/expansion-asset-packs.js"></script><script src="js/expansion-playbook-system.js"></script><script src="js/expansion-stadium-atmosphere.js"></script><script src="js/expansion-galaxy-options.js"></script><script src="js/expansion-player-stat-strip.js"></script>\n</body>', 1)
           p.write_text(html, encoding="utf-8")
           PY
           cp expansion/host.html site/index.html

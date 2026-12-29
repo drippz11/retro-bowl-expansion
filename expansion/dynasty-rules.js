@@ -163,13 +163,13 @@
    const collegeDesc=era
     ? [era.postseasonFormat.summary,'Overtime: '+era.overtime.summary,'FCS: '+era.fcsPlayoffFormat.summary,'D-II: '+era.d2PlayoffFormat.summary,'NIL: '+(era.nilEra?'allowed':'not yet allowed')].join('\n')
     : c.postseason+' / '+c.fcsPlayoff+'-team FCS playoff / NIL '+(c.nil?'era':'not yet allowed');
-   const p=section('ERA OVERVIEW','College overtime follows the selected historical start year in games. Bowl, playoff, FCS, Division II and recruiting formats are reference metadata; the native postseason, calendar and recruiting systems still run.');
+   const p=section('ERA OVERVIEW','College overtime follows the selected historical start year in games. The 2014–2023 four-team CFP and 2024+ twelve-team CFP field are selected automatically by year in native Coach Mode. BCS 1998–2013 bowl selection, FCS, Division II, recruiting, calendar and NIL formats are reference metadata; most native systems still run.');
    const g=grid(p);
    for(const [name,desc] of [['COLLEGE • '+cy,collegeDesc],['NFL • '+ny,n.games+' games / '+n.playoffs+' playoff teams']]){
     const tile=add(g,'div',null,{padding:'12px',border:'1px solid #536180',background:'#1a2540'});
     add(tile,'strong',name,{color:gold,fontSize:'13px'});add(tile,'p',desc,{margin:'8px 0 0',lineHeight:'1.5',whiteSpace:'pre-line'});
    }
-   section('AVAILABLE CONTROLS','NFL overtime follows the rules setting. Historical college Coach Mode overtime follows the start season automatically. Custom conference moves use the existing offseason scheduler where available. New college dynasties can choose an opening alignment. Conference presets apply next offseason. College historical starts stay ROSTER PREVIEW until every system matches the year.');
+   section('AVAILABLE CONTROLS','NFL overtime follows the rules setting. Historical college Coach Mode overtime and CFP field size follow the start season automatically; the manual playoff-size option is hidden during locked CFP years. Custom conference moves use the existing offseason scheduler where available. New college dynasties can choose an opening alignment. Conference presets apply next offseason. College historical starts stay ROSTER PREVIEW until every system matches the year.');
   }
   function rules(){
    const current=state(),p=section('RULES MODE','Changes apply to future NFL overtime periods, not games already underway. Historical college overtime is automatic by season year.');
