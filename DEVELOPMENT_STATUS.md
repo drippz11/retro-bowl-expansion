@@ -54,3 +54,11 @@ Updated: 2026-12-29
 - `expansion/dynasty-rules.test.mjs` includes a regression test for the pixel treatment; all 8 rules tests pass.
 - Prior DII batch live verification (`ef680c4d`): 3,550 college lineups, 85,200 players, 412 all-time teams, 47 unavailable, 0 duplicate warnings. Visual browser inspection of the new pixel menu was not done in this session; verify desktop and mobile before further UI restyling.
 - Resume next: verified player detail/facescan foundation and the remaining UI modules (Options organization, Franchise Dashboard, Customization Hub, manual portrait editor).
+
+## NFL Franchise Central batch (current PR)
+
+- Inspected native NFL franchise systems: `RBC27FranchiseCore` in the upstream build owns 32 clubs, 24-slot rosters, salary/years contracts, cap ceiling/payroll/room/draft reserve, free-agent market, offseason rounds, draft, development, retirement, depth chart (`lineup`, `toggleStarter`, `bench`) and office staff. `RBC27ProLeague` owns the dynasty NFL league state (`state()`) and embedded native Franchise screens; `RBC27FranchiseCore` must not be duplicated or replaced.
+- New `expansion/nfl-franchise.js`: 8 roles, 8 presets, 13 delegation duties, saved settings/saveFields hook, pixel Franchise Central UI with 8 functional pages and native Options row (`NFL FRANCHISE`). Uses real native state only; contract guarantees/dead cap are null and clearly labeled not tracked.
+- New `expansion/nfl-franchise.test.mjs`: 3 tests pass locally. `patch-broadcast-settings.mjs` adds the `NflFranchise` options row at `LEFT_X, DAY_Y[4] + 32`; applied patch was syntax-checked against the upstream settings file.
+- Visual browser check of the new dashboard was not done; check button placement and mobile layout after deployment.
+- Resume: complete remaining franchise features in assignment priority order, starting with roster list rules (practice squad/IR/PUP/waivers), expanded contract/cap structures (bonuses/guarantees/dead cap/restructures), trade center, free agency, scouting/combine/reports, draft, staff/scheme, development, historical NFL rules, offseason/weekly flow, owner/stadium/create-team/relocation/expansion, commissioner/multi-team, legacy/HOF/records, seeded long-term tests.

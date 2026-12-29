@@ -1,3 +1,12 @@
+## NFL Franchise Central foundation, roles and real cap views
+
+- New `expansion/nfl-franchise.js` adds the first Ultimate NFL Franchise, GM and Owner Mode batch. It reads the live native NFL league through `RBC27ProLeague.state()` and `RBC27FranchiseCore`; it does not replace the engine, saves or native screens.
+- Eight starting roles (Head Coach, Offensive Coordinator, Defensive Coordinator, General Manager, Team Owner, Owner and GM, Historical Coach, Custom Coach), eight management presets (Classic, Madden Classic, Head Coach, Realistic, Historical, Owner, Hardcore, Sandbox), 13 delegation duties and franchise settings save per franchise slot. Role authority and delegation already control who can edit the depth chart; deeper settings are stored foundations for later batches.
+- New pixelated Franchise Central dashboard in active NFL Coach Mode Options (`NFL FRANCHISE`): Home, Schedule, Standings, Roster, Depth Chart, Contracts, Salary Cap and Franchise Setup. It shows actual native records, division standings, remaining schedule, roster, unit ratings, real cap ceiling/payroll/space/draft reserve, current-contract future obligations, contract length/salary/remaining value, and warnings for over-cap or incomplete rosters.
+- Depth chart page uses native starter/bench rules and updates the native lineup used by gameplay and simulation. Contract page states explicitly that guaranteed money and dead cap are not tracked by the native engine yet; no values are invented.
+- Tests: new `expansion/nfl-franchise.test.mjs` covers roles, presets, delegation, save fields, real state views, cap/contract math, depth chart and pixel UI/entry checks. Both workflows run it; the Pages build copies the module and adds it to game HTML.
+- The full 51-part franchise assignment is recorded in `DEVELOPMENT_ROADMAP.md` section 8 with remaining work.
+
 ## Pixelated League Rules menu on the Coach Mode Scorebug standard
 
 - Restyled the full-screen League Rules menu (`expansion/dynasty-rules.js`) to the native Coach Mode Scorebug visual standard: RBUBoot pixel font, square pixel borders, beveled blocky buttons, gold active-tab state, pixel-styled selects and status text, and a Galaxy starfield backdrop.

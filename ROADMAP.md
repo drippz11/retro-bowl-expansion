@@ -20,6 +20,7 @@ This file tracks the master roadmap status. Status values: Not started, Research
 | Football Eras / yearly rules | In progress | Year profiles for 1998–2026 in `coach-eras.js` include overtime, FBS bowl/playoff format, FCS and Division II playoff field metadata. NFL overtime, historical college Coach Mode overtime and 2014+ CFP field adapters are live. BCS bowl selection, recruiting, NIL, portal, calendar and realignment adapters not built. |
 | Branding | Deployed | In-game title, welcome, credits and menu branding use Retro Bowl Expansion. |
 | Commissioner Mode / custom conferences | In progress | Manual conference move queue in Custom Rules; full Commissioner Mode not built. |
+| Ultimate NFL Franchise / GM / Owner | In progress | First batch: `expansion/nfl-franchise.js` adds 8 roles, 8 presets, 13 delegation duties, real cap/contract/depth/schedule/standings views and pixel Franchise Central in active NFL Coach Mode. Full 51-part assignment tracked in `DEVELOPMENT_ROADMAP.md` section 8. |
 | Stats Central | Not started | Requires every-player statistics, sorting, filters and profiles. |
 | League rosters and depth charts | In progress | Historical lineups exist; master team registry and historical coverage dashboard added. Full league roster browser and depth charts not built. |
 | Franchise and Dynasty, draft, career, presentation, social, awards, stadiums, weather, finances | In progress / Not started | Earlier broadcast, commentary, pregame and historical packs are deployed. See CHANGELOG.md. |

@@ -22,6 +22,7 @@ jobs:
       - run: node --test expansion/stats-voices.test.mjs
       - run: node --test expansion/college-presentation.test.mjs
       - run: node --test expansion/dynasty-rules.test.mjs
+      - run: node --test expansion/nfl-franchise.test.mjs
       - run: node --test expansion/historical-postseason.test.mjs
       - run: node --test expansion/appearance.test.mjs
       - run: node --test expansion/all-time-engine.test.mjs
