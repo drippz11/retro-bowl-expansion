@@ -1,3 +1,10 @@
+## Historical Division II official roster archive expansion
+
+- Added 7 official Division II school roster archives to `expansion/import-college-official.py` and the build cache: Colorado Mines, Slippery Rock, Shepherd, Minnesota State, Lenoir-Rhyne, Ouachita Baptist and Harding. Every cached season comes from the school's public Sidearm roster page and is accepted only when the page title matches the requested season.
+- Refreshed `expansion/official-college-rosters.json`: 12 schools, 172 verified school-seasons, 19,274 parsed players. The 7 new archives add 93 school-seasons covering 2012–2025. Six requested pages were rejected or had no parsed players and are recorded in the cache `errors` list; no partial or invented data was added.
+- The existing build importer merges this cache into historical exhibition rosters and the coverage dashboard automatically. `expansion/test-college-official.py` now checks at least 12 schools, at least 170 cached school-seasons and the 7 new school names.
+- Added permanent `DEVELOPMENT_ROADMAP.md` covering every requested feature, dependencies, testing requirements and remaining work; `ROADMAP.md` links to it.
+
 ## Automated all-time roster selection engine and four selectable methods
 
 - New all-time engine (`expansion/all-time-engine.js`): builds 24-player all-time lineups for every playable team that has enough verified historical players. It uses authored packs, imported college rosters and nflverse opening rosters. It covers 378 college teams and all 32 NFL clubs: 410 of 459 playable teams. The other 49 college teams stay unavailable because no verified roster data is loaded for them; the engine never creates fictional substitutes.

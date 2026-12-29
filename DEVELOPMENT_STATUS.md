@@ -5,8 +5,8 @@ Updated: 2026-12-29
 ## Repository state
 
 - Official repo: https://github.com/drippz11/retro-bowl-expansion
-- Verified remote `main` HEAD: `53fd14d75853df7a3b2700107c10b732cb149b87` (PR #24 merged: "Coach Mode opening eras, NFL fantasy draft and historical roster improvements").
-- Production site https://drippz11.github.io/retro-bowl-expansion/ serves build `53FD14D7` with the Coach Mode opening eras, conference presets and NFL fantasy draft.
+- Latest deployed stable release before this batch: merge `fa980a48`, release `0.7.2`, live build `FA980A48` with the automated all-time engine and four methods. This batch is a normal pull request from `historical-d2-rosters` based on `origin/main`; verify the live build before claiming deployment.
+- Permanent roadmap: `DEVELOPMENT_ROADMAP.md`. All previous and new feature requests, dependencies, tests and remaining work are tracked there.
 - Both GitHub workflows have `workflow` permission and pass on `main`: "Build Retro Bowl Expansion" and "Expansion regression tests".
 - Terminal push works: official GitHub CLI 2.108.0 installed in `/tmp/ghbin`, device login as `drippz11` with scopes `repo` and `workflow`, `gh auth setup-git` configured. No credentials are stored in the repo.
 
@@ -40,3 +40,10 @@ Updated: 2026-12-29
 - Historical college Coach Mode overtime now follows the selected start season's NCAA rules (1998–2018, 2019–2020, 2021+), and the CFP field follows the season automatically (4 teams 2014–2023, 12 teams 2024+). BCS 1998–2013 bowl selection, FCS and Division II brackets, schedule, recruiting, NIL, portal, eligibility and calendar adapters are not built. Historical college starts keep the ROSTER PREVIEW label.
 - Historical NCAA 2004–2008 FBS/FCS remain blocked on positions: open bulk sources have mostly unknown positions; official school archives now work for individual schools (D2 added). Division II coverage is 5 schools, not all 160.
 - UI and gameplay verification is data-level and static-page inspection, not full play-through testing.
+
+## Historical DII archive batch (current PR)
+
+- Added 7 verified Sidearm school archives to `expansion/import-college-official.py`: Colorado Mines, Slippery Rock, Shepherd, Minnesota State, Lenoir-Rhyne, Ouachita Baptist, Harding. Seasons 2012–2025 requested; 93 school-seasons accepted, 6 rejected/missing and logged in cache errors.
+- `expansion/official-college-rosters.json`: 12 schools, 172 school-seasons, 19,274 parsed players; all seasons include source URL, player names, positions, class, jersey, height, weight and hometown where published.
+- No native game, save, player or historical fact was invented; missing seasons stay missing. DII remains incomplete: 5 new schools plus 7 archives are not all 160 native DII teams.
+- Next resume point: after this PR merges and live dashboard reflects the extra lineups, build verified player detail and facescan foundation, then native UI pixel-menu work on the Coach Mode Scorebug standard.

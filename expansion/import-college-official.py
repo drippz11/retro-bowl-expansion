@@ -25,6 +25,20 @@ SOURCES = {
         [2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]),
     "Pittsburg State": ("https://pittstategorillas.com/sports/football/roster/%d",
         [2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]),
+    "Colorado Mines": ("https://minesathletics.com/sports/football/roster/%d",
+        [2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]),
+    "Slippery Rock": ("https://rockathletics.com/sports/football/roster/%d",
+        [2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]),
+    "Shepherd": ("https://shepherdrams.com/sports/football/roster/%d",
+        [2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]),
+    "Minnesota State": ("https://msumavericks.com/sports/football/roster/%d",
+        [2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]),
+    "Lenoir-Rhyne": ("https://lrbears.com/sports/football/roster/%d",
+        [2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]),
+    "Ouachita Baptist": ("https://obutigers.com/sports/football/roster/%d",
+        [2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]),
+    "Harding": ("https://hardingsports.com/sports/football/roster/%d",
+        [2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]),
 }
 DIVISION = "D2"
 
@@ -90,7 +104,7 @@ def main():
         p.error("Use --fetch to refresh the official roster cache")
     jobs = [(team, template, year) for team, (template, years) in SOURCES.items() for year in years]
     seasons, errors = [], []
-    with ThreadPoolExecutor(max_workers=8) as ex:
+    with ThreadPoolExecutor(max_workers=6) as ex:
         for data, error in ex.map(fetch_one, jobs):
             if data: seasons.append(data)
             if error: errors.append(error)

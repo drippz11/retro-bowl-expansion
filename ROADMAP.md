@@ -2,6 +2,8 @@
 
 Updated: 2026-12-29
 
+The permanent full roadmap with dependencies, testing requirements and remaining work is [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
+
 This file tracks the master roadmap status. Status values: Not started, Researching, In progress, Implemented, Tested, Deployed, Blocked.
 
 | Area | Status | Notes |
@@ -11,7 +13,7 @@ This file tracks the master roadmap status. Status values: Not started, Research
 | Historical NFL rosters | Deployed | 2002–2025 complete (32 clubs); 1998–2001 blocked by 30/31-club league sizes and weekly roster start year. |
 | Historical NCAA FBS rosters | In progress | 2009–2012 partial; 2013–2025 128–138 schools; 2004–2008 blocked on missing positions. |
 | Historical NCAA FCS rosters | In progress | 70–105 schools 2013–2024; 125 in 2025; 2009–2012 not in bulk source. |
-| Historical NCAA Division II rosters | In progress | 2025 has 113 schools; official school archives add 5 schools for 2006–2024 (PR batch 4). Not all 160 schools covered. Registry lists 190 D2 programs including historical-only. |
+| Historical NCAA Division II rosters | In progress | 2025 has 113 schools; official school archives add 12 schools for 2006–2025, including 7 new DII archives from 2012–2025 added in the historical D2 batch. Not all 160 schools covered. Registry lists 190 D2 programs including historical-only. |
 | Historical Coach Mode rosters | In progress | College opening rosters load for 2009–2025. Historical college Coach Mode overtime and CFP field size (4 teams 2014–2023, 12 teams 2024+) follow the season year. BCS bowl selection and other adapters are still pending. Label stays ROSTER PREVIEW until rosters and other adapters are complete. |
 | Player appearance system | In progress | ID-based persistent registry, distinct faces, overrides, audit (PR #20). Build dashboard reports 101,712 generic fallbacks, 0 verified and 0 approximate portraits, 0 duplicate warnings. Photo references, appearance editor UI and equipment not built. |
 | All-time teams | Implemented | Automated engine builds 24-player lineups for 410 of 459 playable teams (378 college, 32 NFL) using only verified historical players; 1,640 method lineups across best-season, best-career, era-adjusted-greatest and custom. 49 playable college teams lack verified roster data and stay unavailable. Exhibition picker exposes all four methods and custom slot editor. Verified stats/awards are absent, so rationale states rating estimates; no fictional substitutes. |
