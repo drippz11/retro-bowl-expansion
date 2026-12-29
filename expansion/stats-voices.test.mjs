@@ -69,3 +69,46 @@ test('studio chooses a natural voice and does not pick basic robotic system voic
  assert.equal(a.selectVoice('espn',[female,unknown],false,true),null);
  assert.equal(a.selectVoice('espn',[female,unknown,natural],true,false),natural);
 });
+
+test('every network has its own booth preferences and female or robotic voices are never chosen',()=>{
+ const root={setInterval:()=>1,addEventListener(){},speechSynthesis:{getVoices:()=>[]}};
+ runInNewContext(readFileSync(new URL('./stat-commentary.js',import.meta.url),'utf8'),{window:root});
+ const a=root.RBUStatCommentary;
+ const settings=readFileSync(new URL('./broadcast-settings.js',import.meta.url),'utf8');
+ const choices=[...settings.matchAll(/\['([a-z0-9-]+)','/g)].map(m=>m[1]).filter(v=>v!=='native');
+ for(const id of ['cw','abc','espn','fox','cbs','nbc','tnt','usa','flosports','swactv','cfp','nflespn','nflfox','nflnbc','nfltnf','nflnetflix','classic-1990s','classic-2000s','classic-2010s','sec-style','big-ten-style','acc-style']){
+  assert.ok(a.crewProfiles[id],'Missing voice profile for '+id);
+  assert.ok(choices.includes(id),'Selectable network has no booth: '+id);
+ }
+ const female=['Samantha','Microsoft Zira - English (United States)','Google US English','Karen','Moira','Tessa','Microsoft Aria Online (Natural) - English (United States)','Natural English Jenny'].map(name=>({name,lang:'en-US',localService:false}));
+   const male={name:'Natural English Guy',lang:'en-US',localService:false};
+  for(const profile of Object.keys(a.crewProfiles)){
+   assert.equal(a.selectVoice(profile,female,true,false),null,'Female voice used for '+profile);
+   assert.equal(a.selectVoice(profile,female,false,false),null,'Female studio voice used for '+profile);
+   assert.equal(a.selectVoice(profile,[...female,male],true,false),male);
+  }
+});
+
+test('robotic and legacy novelty voices are rejected, and every network has a second analyst',()=>{
+ const root={setInterval:()=>1,addEventListener(){},speechSynthesis:{getVoices:()=>[]}};
+ runInNewContext(readFileSync(new URL('./stat-commentary.js',import.meta.url),'utf8'),{window:root});
+ const a=root.RBUStatCommentary;
+ const robots=['eSpeak English','Microsoft David - English (United States)','Microsoft Mark Desktop','Albert','Zarvox','Ralph','Fred','Compact English'].map(name=>({name,lang:'en-US',localService:true}));
+ for(const v of robots)assert.equal(a.isMaleVoice(v),false,'Robotic voice accepted: '+v.name);
+ assert.equal(a.isMaleVoice({name:'Natural English Guy',lang:'en-US',localService:false}),true);
+ const voices=['Daniel','Alex','Guy','Ryan','David','Mark','Eric','Tom','Aaron','Tony','Jason','James','Lee','Andrew'].map(name=>({name:'Natural English '+name,lang:'en-US',localService:false}));
+ const leads=new Set(),analysts=new Set();
+ for(const profile of Object.keys(a.crewProfiles)){
+  const lead=a.selectVoice(profile,voices,true,false),analyst=a.selectAnalyst(profile,voices,true,false);
+  assert.ok(lead,'No lead voice for '+profile);assert.ok(analyst,'No analyst voice for '+profile);
+  assert.equal(a.isMaleVoice(lead),true);assert.equal(a.isMaleVoice(analyst),true);
+  assert.notEqual(lead.name,analyst.name,'Analyst must be a second voice for '+profile);
+  leads.add(lead.name);analysts.add(analyst.name);
+ }
+ assert.ok(leads.size>=6,'Networks should use different lead commentators');
+ assert.ok(analysts.size>=6,'Networks should use different analysts');
+ assert.equal(a.selectVoice('espn',[...robots,{name:'Natural English Guy',lang:'en-US',localService:false}],true,false).name,'Natural English Guy');
+ // Every network has its own analyst lines; unknown networks use the safe fallback.
+ assert.notEqual(a.analystLine('espn','score',{team:'Georgia'}),a.analystLine('cbs','score',{team:'Georgia'}));
+ assert.ok(a.analystLine('fox','score',{team:'Georgia',player:'Gunner Stockton'}).length>0);
+});

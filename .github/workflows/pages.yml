@@ -37,8 +37,6 @@ jobs:
           node --check site/retro-bowl-ultimate/game/js/commentary.js
           node --check expansion/stat-commentary.js
           cp expansion/stat-commentary.js site/retro-bowl-ultimate/game/js/expansion-stat-commentary.js
-          mkdir -p site/retro-bowl-ultimate/game/assets/broadcast
-          cp expansion/broadcast-audio/*.mp3 site/retro-bowl-ultimate/game/assets/broadcast/
           node expansion/patch-credits.mjs site/retro-bowl-ultimate/game
           node --check site/retro-bowl-ultimate/game/js/p329993fb1ce421f00434744ed2381676a36778cd404391f3b210a54ed88d538b.js
           node --check expansion/broadcast-presentation.js

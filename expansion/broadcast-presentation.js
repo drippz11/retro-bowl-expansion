@@ -19,6 +19,37 @@
  function hide(){restoreBugMotion();if(layer)layer.hidden=true;shownUntil=0;active=null;}
  function add(line,size,color){const d=root.document.createElement('div');d.textContent=line;Object.assign(d.style,{fontSize:size,color,letterSpacing:'.04em',margin:'5px 0',overflowWrap:'anywhere'});layer.appendChild(d);}
  const moves={rise:[{opacity:0,translate:'0 35px'},{opacity:1,translate:'0 0'}],slide:[{opacity:0,translate:'-100px 0'},{opacity:1,translate:'0 0'}],slash:[{opacity:0,clipPath:'polygon(0 0,0 0,0 100%,0 100%)'},{opacity:1,clipPath:'polygon(0 0,100% 0,100% 100%,0 100%)'}],split:[{opacity:0,scale:'.3 1'},{opacity:1,scale:'1 1'}],zoom:[{opacity:0,scale:'.7'},{opacity:1,scale:'1'}],wipe:[{opacity:0,clipPath:'inset(0 0 100% 0)'},{opacity:1,clipPath:'inset(0)'}],slam:[{opacity:0,translate:'0 -45px'},{opacity:1,translate:'0 0'}]};
+ function scoreFlash(id,points,color){
+  if(!points||root.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)return;
+  try{
+   const looks={
+    espn:['linear-gradient(105deg,transparent 28%,'+color+'cc 48%,#ffffff55 50%,transparent 72%)','translateX(-100%)','translateX(100%)'],
+    abc:['radial-gradient(circle at 50% 60%,transparent 30%,'+color+'aa 55%,transparent 75%)','scale(.4)','scale(1.7)'],
+    fox:['repeating-linear-gradient(115deg,transparent 0 28px,'+color+'bb 28px 60px,transparent 60px 88px)','translateY(-100%)','translateY(100%)'],
+    nflfox:['repeating-linear-gradient(115deg,transparent 0 28px,'+color+'bb 28px 60px,transparent 60px 88px)','translateY(-100%)','translateY(100%)'],
+    cbs:['linear-gradient(180deg,transparent 38%,#ffffff40 50%,transparent 62%)','translateX(-100%)','translateX(100%)'],
+    nbc:['linear-gradient(90deg,#f5c51855 0 16%,#f08a2455 16% 33%,#e23b3b55 33% 50%,#7a4bd155 50% 66%,#2a7de155 66% 83%,#2fb36b55 83% 100%)','scaleY(0)','scaleY(1)'],
+    nflnbc:['linear-gradient(90deg,#f5c51855 0 16%,#f08a2455 16% 33%,#e23b3b55 33% 50%,#7a4bd155 50% 66%,#2a7de155 66% 83%,#2fb36b55 83% 100%)','scaleY(0)','scaleY(1)'],
+    'sec-style':['linear-gradient(105deg,transparent 25%,#ffce4599 50%,transparent 75%)','translateX(-100%)','translateX(100%)'],
+    cfp:['radial-gradient(circle at 50% 55%,#efcb7799 0%,transparent 60%)','scale(.5)','scale(1.8)'],
+    tnt:['linear-gradient(105deg,transparent 25%,#e9cb8f88 50%,transparent 75%)','translateX(100%)','translateX(-100%)'],
+    cw:['linear-gradient(105deg,transparent 30%,#ff5a12aa 50%,transparent 70%)','translateX(-100%)','translateX(100%)'],
+    'big-ten-style':['linear-gradient(105deg,transparent 30%,#8de3ff88 50%,transparent 70%)','translateY(100%)','translateY(-100%)'],
+    'acc-style':['linear-gradient(105deg,transparent 30%,#ff8a2a88 50%,transparent 70%)','translateX(-100%)','translateX(100%)'],
+    nfltnf:['linear-gradient(105deg,transparent 25%,#9ee6ff88 50%,transparent 75%)','translateX(100%) skewX(-12deg)','translateX(-100%) skewX(-12deg)'],
+    nflnetflix:['linear-gradient(105deg,transparent 25%,#ff334488 50%,#ffffff44 52%,transparent 75%)','translateX(-100%)','translateX(100%)'],
+    swactv:['linear-gradient(105deg,transparent 28%,#f4d47999 50%,transparent 72%)','translateY(100%)','translateY(-100%)'],
+    flosports:['linear-gradient(105deg,transparent 28%,#37ecb099 50%,transparent 72%)','translateX(-100%)','translateX(100%)'],
+    usa:['linear-gradient(105deg,transparent 28%,#ffffff88 50%,#d6282888 54%,transparent 75%)','translateX(-100%)','translateX(100%)']
+   };
+   const l=looks[id]||['linear-gradient(105deg,transparent 30%,'+color+'bb 50%,transparent 70%)','translateX(-100%)','translateX(100%)'];
+   const f=root.document.createElement('div');f.setAttribute('aria-hidden','true');
+   Object.assign(f.style,{position:'fixed',inset:'0',pointerEvents:'none',zIndex:'2147482997',background:l[0],opacity:'.55'});
+   root.document.body.appendChild(f);
+   const a=f.animate?.([{transform:l[1],opacity:'.7'},{transform:l[2],opacity:'0'}],{duration:id==='abc'||id==='cfp'?'620':'520',easing:'cubic-bezier(.2,.6,.2,1)'});
+   if(a&&a.finished)a.finished.then(()=>f.remove(),()=>f.remove());else if(typeof root.setTimeout==='function')root.setTimeout(()=>f.remove(),720);
+  }catch(_){}
+ }
  function family(id){
   if(id==='nbc'||id==='nflnbc'||id==='cbs'||id==='cfp'||id==='nflnetflix')return 'cinematic';
   if(id.startsWith('classic-'))return 'retro';
@@ -281,7 +312,7 @@
    const enter=moves[motion]||moves.rise;layer.animate?.([{...enter[0],offset:0},{...enter[1],offset:.15},{...enter[1],offset:.88},{...enter[0],offset:1}],{duration,easing:'linear'});
    flag.animate?.([{clipPath:clip},{clipPath:'inset(0)'}],{duration:440,easing:'cubic-bezier(.2,.8,.2,1)'});
    copy.animate?.([{opacity:0,translate:'0 11px'},{opacity:1,translate:'0 0'}],{duration:280,delay:150,fill:'both'});
-   if(points)tag.animate?.([{opacity:.25,scale:'.7'},{opacity:1,scale:'1.08'},{opacity:1,scale:'1'}],{duration:410,delay:220,fill:'both'});
+   if(points){tag.animate?.([{opacity:.25,scale:'.7'},{opacity:1,scale:'1.08'},{opacity:1,scale:'1'}],{duration:410,delay:220,fill:'both'});scoreFlash(id,points,color);}
   }
   shownUntil=Date.now()+duration;active={id:++sequence,profile:id,kind,side,points:points||0,until:shownUntil};
   return true;

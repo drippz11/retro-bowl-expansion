@@ -586,13 +586,24 @@ test('modern network variants have distinct score geometry, live scores and nati
  for(const file of ['broadcast-presentation.js','classic-broadcast.js'])runInNewContext(readFileSync(new URL('./'+file,import.meta.url),'utf8'),{window:root});
  const paint=()=>ticks.forEach(f=>f());paint();
  const bug=body.children.find(n=>n.id==='rbu-classic-scorebug');
- assert.equal(bug.style.gridTemplateRows,'36% 64%');const old=bug.style.background;g.downPossession=1;paint();assert.notEqual(bug.style.background,old);
- for(const style of ['fox','cbs','nbc','nfltnf','tnt','cw','abc','cfp','sec-style','big-ten-style','acc-style','nflespn','nflfox','nflnbc','nflnetflix','usa','flosports','swactv','classic-1990s','classic-2000s','classic-2010s']){
+ assert.equal(bug.style.gridTemplateRows,'32% 54% 14%');const old=bug.style.borderTop;g.downPossession=1;paint();assert.notEqual(bug.style.borderTop,old);
+ for(const style of ['espn','fox','cbs','nbc','nfltnf','tnt','cw','abc','cfp','sec-style','big-ten-style','acc-style','nflespn','nflfox','nflnbc','nflnetflix','usa','flosports','swactv','classic-1990s','classic-2000s','classic-2010s']){
   root.RBUClassicBroadcast.setStyle(style);paint();assert.equal(bug.children[1].textContent,'14');assert.equal(bug.children[3].textContent,'10');assert.equal(native.style.opacity,'0');
   if(style==='fox')assert.equal(bug.style.gridTemplateRows,'68% 32%');
   if(style==='nfltnf')assert.match(bug.style.clipPath,/polygon/);
   if(style==='cw'){assert.equal(bug['data-layout'],'cw-condensed');assert.equal(bug.children[6].textContent,'CW');assert.equal(bug.children[6].style.color,'#ff5a12');}
   if(style==='tnt')assert.equal(bug.style.borderRadius,'30px');
+  if(style==='espn'){assert.equal(bug['data-layout'],'espn-blitz');assert.equal(bug.children[1].style.color,'#0b0c10');assert.match(bug.style.background,/linear-gradient/);}
+  if(style==='abc'){assert.equal(bug['data-layout'],'abc-blitz');assert.equal(bug.children[1].style.color,'#fff');}
+  if(style==='sec-style'){assert.equal(bug['data-layout'],'sec-style-blitz');assert.match(bug.style.border,/ffce45/);}
+  if(style==='cfp')assert.equal(bug['data-layout'],'cfp-blitz');
+  if(style==='cbs'){assert.equal(bug['data-layout'],'cbs-sport');assert.equal(bug.children[6].textContent,'CBS');}
+  if(style==='nbc')assert.equal(bug['data-layout'],'nbc-center-clock');
+  if(style==='big-ten-style')assert.equal(bug['data-layout'],'big-ten');
+  if(style==='acc-style')assert.equal(bug['data-layout'],'acc-style-blitz');
+  if(style==='usa')assert.equal(bug.children[1].style.color,'#10233b');
+  if(style==='flosports')assert.equal(bug.children[6].textContent,'FLO');
+  if(style==='swactv')assert.equal(bug.children[6].textContent,'SWAC');
  }
 });
 

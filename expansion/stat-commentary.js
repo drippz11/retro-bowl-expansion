@@ -4,36 +4,71 @@
 (function(root){
  'use strict';
  const crewProfiles={"cw":[1.14,1.00],"abc":[1.20,1.10],"espn":[1.22,1.12],"fox":[1.18,1.05],"cbs":[1.08,.92],"nbc":[1.01,.83],"tnt":[1.15,.96],"usa":[1.11,1.06],"flosports":[1.16,1.15],"swactv":[1.12,1.19],"cfp":[1.14,.99],"nflespn":[1.19,.91],"nflfox":[1.17,1.02],"nflnbc":[1.04,.87],"nfltnf":[1.10,.97],"nflnetflix":[1.13,1.14],"classic-1990s":[.98,.89],"classic-2000s":[1.03,.84],"classic-2010s":[1.07,.96],"sec-style":[1.21,1.13],"big-ten-style":[1.09,1.04],"acc-style":[1.11,.93]};
- const boothPreference={cbs:['david','daniel','mark','alex','guy'],espn:['ryan','christopher','andrew','brian','jason'],abc:['eric','roger','brian','steffan'],fox:['guy','davis','tony','mark'],cw:['brian','james','jacob'],cfp:['daniel','alex','andrew'],nbc:['george','fred','oliver'],nflnbc:['fred','george','tom'],nflespn:['aaron','ryan','david'],nflfox:['tony','guy','eric'],nfltnf:['jason','lee','christopher'],'sec-style':['steffan','roger','ryan'],'big-ten-style':['tom','mark','lee'],'acc-style':['andrew','brian','daniel'],tnt:['davis','james','eddy']};
+ // One distinct booth identity for every selectable network. Preferred names
+ // steer assignment; rate and pitch in crewProfiles keep each network's tone
+ // even when a device has only a few installed male voices.
+ const boothPreference={cbs:['david','daniel','mark','alex','guy'],espn:['ryan','christopher','andrew','brian','jason'],abc:['eric','roger','brian','steffan'],fox:['guy','davis','tony','mark'],cw:['brian','james','jacob','tom'],cfp:['daniel','alex','andrew','noah'],nbc:['george','oliver','tom','kenneth'],nflnbc:['george','tom','kenneth','oliver'],nflespn:['aaron','ryan','david','kevin'],nflfox:['tony','guy','eric','mark'],nfltnf:['jason','lee','christopher','davis'],nflnetflix:['aaron','george','oliver','tom'],tnt:['davis','james','eddy','kevin'],usa:['davis','michael','james','lee'],flosports:['eric','brian','ryan','jesse'],swactv:['roger','steffan','guy','daniel'],'sec-style':['steffan','roger','ryan','eli'],'big-ten-style':['tom','mark','lee','keith'],'acc-style':['andrew','brian','daniel','wes'],'classic-1990s':['gordon','reed','mark','daniel'],'classic-2000s':['brian','daniel','mark','tom'],'classic-2010s':['james','tony','davis','david']};
+ // Female voice names used by common operating systems and browsers. The
+ // commentator is always male; a female or unknown voice is never selected.
+ const femaleVoice=/\b(female|woman|girl|samantha|zira|aria|jenny|jessa|michelle|monica|paulina|karen|moira|tessa|victoria|susan|allison|ava|nicky|joanna|salli|kimberly|ivy|kendra|zosia|libby|sonia|natasha|clara|linda|heather|catherine|mia|luciana|kanya|tina|emma|amy|rachel|emily|sara|sarah|anna|kate|kathy|princess|agnes|alice|amelie|daniela|flo|grandma|martha|sandy|shelley|nora|zoe|milena|katya|yelda|seda|fiona|tara|serena|veena|aditi|kalpana|mette|marie|lotte|idun|kari|liv|malin|annemarie|stine|hanna|satu|kyoko|o-ren|nanami|ting-ting|mei-jia|shu|mila|katja|yuna|siobhan|galina|lana|melina|elsa|hildegard|ingrid|helena|maya|carmit|dalia|danit|ramona|zuzana|iveta|laura|alva|ellen|angelique|audrey|aurelie)\b/i;
+ const maleVoice=/\b(male|man|alex|fred|daniel|aaron|gordon|lee|oliver|tom|ralph|reed|rocko|eddy|albert|bruce|david|mark|guy|ryan|christopher|eric|roger|brian|andrew|steffan|davis|jason|tony|jacob|george|james|thomas|michael|john|paul|peter|richard|robert|william|charlie|chris|matt|mike|joe|bob|bill|steve|kevin|josh|nathan|adam|ben|sam|arthur|alan|archie|enzo|finn|liam|noah|ethan|lucas|mason|logan|owen|caleb|luke|henry|jack|leo|max|oscar|kenneth|keith|wes|jesse|noam|rishi|diego|jorge|juan|carlos|mateo|andres|santiago|felipe|alexander|maxim|yuri|dmitri|pavel)(?:\b|\d)|\b(microsoft|google|apple).*(\bmale\b|\bdaniel\b|\balex\b|\bguy\b|\bdavis\b|\bandrew\b|\bbrian\b|\beric\b|\bryan\b|\bchristopher\b|\bmark\b|\bgeorge\b|\bfred\b|\btom\b|\bjames\b|\bjason\b|\btom\b|\bgordon\b|\blee\b)/i;
+ // Known synthetic, novelty and legacy desktop voices sound like robots. They are
+ // rejected the same way female voices are, so the native announcer stays in charge.
+ const roboticVoice=/\b(espeak|festival|pico|flite|sam|albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|good news|hysterical|jester|junior|organ|superstar|trinoids|whisper|wobble|zarvox|compact|desktop|speech synthesis|fred|ralph)\b/i;
+ const legacyMicrosoft=/microsoft\s+(david|mark|zira|george|hazel|susan|ravi|heera)(?!.*(online|natural|neural))/i;
+ function isRoboticVoice(v){const n=String(v?.name||'');return roboticVoice.test(n)||legacyMicrosoft.test(n);}
+ function isMaleVoice(v){const n=String(v?.name||'');return !!n&&!femaleVoice.test(n)&&maleVoice.test(n)&&!isRoboticVoice(v);}
+ function naturalScore(v){return /natural|neural|online|premium|enhanced|wavenet|google/i.test(v?.name||'')?3:(!v?.localService?2:0);}
  function activeNetwork(){
   const explicit=root.RBUClassicBroadcast?.getStyle?.();
   if(explicit&&explicit!=='native'&&crewProfiles[explicit])return explicit;
   const game=root.RBCScorebug?.inspect?.()?.game,detected=root.RBUBroadcastPresentation?.profileFor(game)||String(game?.scorebug||'').toLowerCase();
   return crewProfiles[detected]?detected:'espn';
  }
- // Never allow unidentified or female browser voices. If no recognized
- // natural male voice is installed, live calls fall back to native recordings.
- const maleVoice=v=>/^en(?:-|$)/i.test(v?.lang||'')&&!/\b(female|woman|aria|jenny|maya|samantha|zira|susan|karen|victoria|serena|moira|ava|emma|allison|sara|sarah|sonia|natasha)\b/i.test(v.name||'')&&/\b(male|alex|fred|daniel|aaron|gordon|lee|oliver|tom|ralph|reed|rocko|eddy|albert|bruce|david|mark|guy|ryan|christopher|eric|roger|brian|andrew|steffan|davis|jason|tony|jacob|george|james|andre|joshua|thomas|nathan|william)\b/i.test(v.name||'');
- const naturalVoice=v=>/natural|neural|online|premium|enhanced|google|microsoft.*(?:guy|davis)/i.test(v?.name||'')||v?.localService===false;
- function selectVoice(profile,available,live=true,studio=false){
-  const natural=v=>/natural|neural|online|premium|enhanced/i.test(v.name||'')?3:(!v.localService?2:1);
-  const pool=available.filter(v=>maleVoice(v)&&naturalVoice(v)).slice().sort((a,b)=>natural(b)-natural(a)||String(a.name).localeCompare(String(b.name)));
-  if(!pool.length)return null;
-  // Assign a distinct booth to each network until the installed inventory is
-  // exhausted. Shared voices still receive unique rate/pitch and phrasing.
-  const assigned=new Map(),used=new Set();
-  for(const id of Object.keys(crewProfiles)){
+ // Optional studio narration should not fall back to the low-quality
+ // operating-system speech voice. Named play-by-play retains that fallback.
+ const naturalVoice=v=>/natural|neural|online|premium|enhanced|google|microsoft.*(?:aria|guy|jenny|davis)/i.test(v?.name||'')||v?.localService===false;
+ function voicePool(available,studio){
+  const english=available.filter(v=>/^en(?:-|$)/i.test(v.lang||''));
+  const male=english.filter(isMaleVoice);
+  // Only male non-robotic voices are acceptable. Studio narration also needs a
+  // natural voice; robots and women are skipped instead of used as a fallback.
+  const suitable=male.filter(naturalVoice);
+  return suitable.slice().sort((a,b)=>naturalScore(b)-naturalScore(a)||String(a.name).localeCompare(String(b.name)));
+ }
+ // Assign a distinct lead commentator and a distinct color analyst to every
+ // network until the installed male voice inventory runs out. Shared voices
+ // still get unique rate/pitch and phrasing.
+ function assignBooth(pool){
+  const leads=new Map(),analysts=new Map(),used=new Set(),usedA=new Set(),ids=Object.keys(crewProfiles);
+  for(const id of ids){
    const pref=boothPreference[id]||[];
    const preferred=pool.filter(v=>pref.some(n=>new RegExp('\\b'+n+'\\b','i').test(v.name)));
-   const choices=[...preferred.filter(v=>natural(v)>0),...pool.filter(v=>natural(v)>0),...preferred,...pool];
-   const voice=choices.find(v=>!used.has(v))||choices[Object.keys(crewProfiles).indexOf(id)%choices.length];
-   assigned.set(id,voice);used.add(voice);
+   const choices=[...preferred.filter(v=>naturalScore(v)>0),...pool.filter(v=>naturalScore(v)>0),...preferred,...pool];
+   const voice=choices.find(v=>!used.has(v))||choices[ids.indexOf(id)%choices.length];
+   leads.set(id,voice);used.add(voice);
+   const otherPref=preferred.filter(v=>v!==voice&&!usedA.has(v));
+   const analyst=otherPref[0]||pool.find(v=>v!==voice&&!usedA.has(v))||pool.find(v=>v!==voice)||voice;
+   analysts.set(id,analyst);usedA.add(analyst);
   }
-  const lead=assigned.get(profile)||pool[0];
+  return {leads,analysts};
+ }
+ function selectVoice(profile,available,live=true,studio=false){
+  const pool=voicePool(available,studio);
+  if(!pool.length)return null;
+  const lead=assignBooth(pool).leads.get(profile)||pool[0];
   if(live||pool.length<2)return lead;
   return pool[(pool.indexOf(lead)+1)%pool.length];
  }
- let speakingMode='',speakingProfile='';
+ // The color analyst is a second distinct male voice for the same network. When
+ // only one voice is installed the analyst shares it with a lower, slower delivery.
+ function selectAnalyst(profile,available,live=true,studio=false){
+  const pool=voicePool(available,studio);
+  if(!pool.length)return null;
+  const booth=assignBooth(pool);
+  return booth.analysts.get(profile)||booth.leads.get(profile)||pool[0];
+ }
+ let speakingMode='',speakingProfile='',speakingRole='',pendingFollowUp=null;
  const nameUses=new Map(),surnames=new Map();
  function surname(full){const parts=String(full).trim().split(/\s+/);if(parts.length>1&&/^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(parts.at(-1)))parts.pop();return parts.length>1?parts.at(-1):String(full);}
  function mixNames(line,candidates,commit=true){
@@ -52,29 +87,64 @@
  function rotateCall(key,lines){const i=callRotation[key]||0;callRotation[key]=i+1;return lines[i%lines.length];}
  const fresh=()=>({snaps:0,passAttempts:0,completions:0,interceptions:0,explosives:0,thirdAttempts:0,thirdMade:0});
  function reset(c){nameUses.clear();surnames.clear();nativeDriven=false;pendingCatch=null;namedPlayer=null;current=c;totals=[fresh(),fresh()];play=null;lastAt=0;lastText='';lastDown='';quarter=0;}
- function interrupt(force=false){if(!force&&speakingMode==='pregame'&&root.RBUPregame?.active?.())return;if(speaking){try{if(speaking.audio){speaking.audio.pause();}else root.speechSynthesis.cancel();}catch(_){}speaking=null;}speechPriority=0;speakingMode='';speakingProfile='';}
+ function interrupt(force=false){if(!force&&speakingMode==='pregame'&&root.RBUPregame?.active?.())return;if(speaking){try{if(speaking.audio){speaking.audio.pause();}else root.speechSynthesis.cancel();}catch(_){}speaking=null;}speechPriority=0;speakingMode='';speakingProfile='';speakingRole='';pendingFollowUp=null;}
  function team(c,side){
   try{const n=root.ds_map_find_value(c.gmlteam[side],'name');if(typeof n==='string'&&n.trim())return n.trim().slice(0,70);}catch(_){}
   return side===0?'The visiting team':'The home team';
  }
  function intensity(c){const score=c?.gmlteam_score||[0,0],margin=Math.abs(Number(score[0])-Number(score[1])),q=Number(c?.gmlquarter),down=Number(c?.gmldown);return margin>=28?.2:q>=4&&margin<=8?1:down===4&&margin<=14?.85:.5;}
- const recordings=new Map(),pregameUses=new Map();
- // Original, generated sports narration. The key is the verified season line;
- // do not play it for other players or seasons. Dynamic calls use natural
- // browser voices where installed, then native commentary when unavailable.
- const studioScripts={
-  'stockton-2025':"Keep an eye on Gunner Stockton. Last year, nearly twenty-nine hundred passing yards, twenty-four touchdowns, just five picks. And he can hurt you with his legs, too: four hundred sixty-two yards and ten rushing scores.",
-  'hosley-2025':"On the other side, Malachi Hosley. Ninety-eight carries for six hundred ninety-seven yards and seven touchdowns last season. That's over seven yards a pop. That's a guy you have to account for."
- };
- for(const [key,line] of Object.entries(studioScripts))recordings.set('espn\n'+line,'assets/broadcast/'+key+'.mp3');
+ const recordings=new Map();
+ // No bundled synthesized analyst clips are registered: the previous female
+ // AI studio recordings are retired. A network's booth is a natural male
+ // browser voice with that network's pitch and rate, or the native recorded
+ // announcer when no suitable male voice is installed.
 
  function registerRecording(profile,line,path){
   if(!Object.hasOwn(crewProfiles,profile)||typeof line!=='string'||!line.trim()||typeof path!=='string'||!/^assets\/broadcast\/[a-z0-9_/-]+\.(wav|ogg|mp3)$/i.test(path))return false;
   recordings.set(profile+'\n'+line,path);return true;
  }
  function recordingFor(profile,line){return recordings.get(profile+'\n'+line)||null;}
- function speak(line,S,now,overrideProfile=null,pregame=false,live=false,priority=false,callPriority=0){
-  if(!line||(!live&&S.cur)||(!priority&&(line===lastText||S.cur||speaking||(!pregame&&now-lastAt<(live?900:7500))||now-(S.spokeAt||0)<350)))return false;
+ // Each network has its own color analyst. Short, conversational reactions follow
+ // the play-by-play call in a second male voice; no scripted essay is read out.
+ const analystBank={
+  espn:{score:["That is a statement drive.","{p} makes it look easy."],big:["What a grab by {p}.","That flips the field for {t}."],turnover:["That changes the whole game.","The defense bailed them out."],sack:["The rush got home fast.","He had no time at all."],kick:["{p} puts it right through.","Good strike by {p}."]},
+  abc:{score:["Six points, and {t} needed that.","That was championship football."],big:["{p} comes down with a huge one.","That is a big-time throw and catch."],turnover:["What a takeaway for this defense.","That swings the momentum in a hurry."],sack:["The pocket just collapsed.","The rush wins that down."],kick:["{p} drills it.","Right down the middle for {p}."]},
+  'sec-style':{score:["That is SEC football right there.","{t} answers with a statement."],big:["{p} just took the top off the defense.","What a play in space by {p}."],turnover:["That is a huge turnover in this conference.","The defense sets the tone right there."],sack:["The pass rush is winning up front.","They got home in a hurry."],kick:["{p} is true on the kick.","Three points for {t}."]},
+  'big-ten-style':{score:["That is Big Ten football. Power and execution.","{t} finishes the drive."],big:["{p} breaks free for a big one.","That is a physical catch by {p}."],turnover:["The defense comes up with a crucial takeaway.","That turnover changes the field."],sack:["The front four got pressure there.","He had nowhere to go."],kick:["{p} is good from there.","That kick has the leg."]},
+  'acc-style':{score:["That is a clean drive by {t}.","{p} finds the end zone."],big:["{p} makes a play downfield.","That is speed you cannot teach."],turnover:["The defense flies to the football.","A big turnover for the ACC defense."],sack:["The rush wins quickly off the edge.","The pocket is gone."],kick:["{p} connects.","Three points on the board."]},
+  cbs:{score:["That was well executed by {t}.","Textbook football right there."],big:["{p} does a great job tracking that ball.","That is a veteran play by {p}."],turnover:["That is a turnover the defense earned.","A pivotal takeaway right there."],sack:["The defense wins on first contact.","The rush was textbook."],kick:["{p} is automatic from that range.","Clean strike by {p}."]},
+  fox:{score:["Boom! That is explosive offense!","{t} strikes fast!"],big:["What a play by {p}!","He is gone! Big gain for {t}!"],turnover:["Turnover! The defense comes up big!","That is a game-changing takeaway!"],sack:["Sacked! The rush gets home!","The pocket collapses!"],kick:["{p} nails it!","Right through the uprights!"]},
+  nflfox:{score:["That is how you draw it up!","{t} punches it in!"],big:["What a throw and catch!","{p} explodes for a big play!"],turnover:["Huge takeaway for the defense!","That flips the game!"],sack:["The pass rush gets home!","He is brought down!"],kick:["{p} is good!","That one is right down the middle!"]},
+  nbc:{score:["And {t} takes advantage of the field position.","A well-crafted drive by {t}."],big:["{p} finds a window downfield.","That is a poised throw and a strong catch."],turnover:["The defense reads it perfectly.","A timely turnover by this defense."],sack:["The rush gets there on third down.","The pocket gives way."],kick:["{p} knocks it through.","Three points for {t}."]},
+  nflnbc:{score:["Sunday night football, and {t} delivers.","{p} finds the end zone under the lights."],big:["{p} comes up with a prime-time play.","That is a big throw under pressure."],turnover:["The defense takes it away.","A massive turnover on Sunday night."],sack:["The rush gets home in prime time.","He goes down."],kick:["{p} is good under the lights.","Right through for {t}."]},
+  tnt:{score:["{t} brings the boom!","That is a highlight-reel drive!"],big:["{p} with the highlight!","What an electric play!"],turnover:["Turnover! The defense takes over!","That is a momentum swing!"],sack:["Sack! The defense brings the pressure!","He had no chance!"],kick:["{p} with the boot!","Three points!"]},
+  cw:{score:["Nice drive by {t}.","{p} gets in for six."],big:["{p} makes the biggest play of the night.","That is a great catch in traffic."],turnover:["The defense comes away with it.","A turnover at the right time."],sack:["The pass rush gets a stop.","He is taken down behind the line."],kick:["{p} is good.","That kick is true."]},
+  nfltnf:{score:["Thursday night, and {t} answers.","{p} finds paydirt."],big:["{p} turns a short throw into a big play.","That is a prime-time explosive gain."],turnover:["The defense takes it away on Thursday night.","A huge turnover late."],sack:["The rush gets home on third down.","The quarterback has nowhere to go."],kick:["{p} splits the uprights.","Three points on Thursday night."]},
+  nflnetflix:{score:["A holiday gift for {t}.","{p} delivers six points."],big:["{p} unwraps a big play.","That is a festive finish for {t}."],turnover:["The defense leaves a present under the tree.","A big holiday takeaway."],sack:["The rush gets home.","He goes down in the backfield."],kick:["{p} is good.","Three points for {t}."]},
+  nflespn:{score:["Monday night football and {t} lights it up.","{p} scores under the lights."],big:["{p} makes a Monday night play.","That is a big throw under the lights."],turnover:["The defense takes over on Monday night.","That is a huge takeaway."],sack:["The rush gets home on Monday night.","He is brought down."],kick:["{p} is true under the lights.","Three points for {t}."]},
+  nflnfl:{score:["That is a clean finish by {t}.","{p} punches it in."],big:["{p} comes up big.","That is a key completion."],turnover:["The defense comes up with the ball.","A huge turnover."],sack:["The rush gets home.","He goes down."],kick:["{p} is good.","Three points."]},
+  usa:{score:["{t} finishes the drive.","{p} finds the end zone."],big:["{p} breaks free for a big gain.","That is a nice connection."],turnover:["The defense comes up with a takeaway.","That changes the game."],sack:["The rush gets home.","The pocket collapses."],kick:["{p} is good.","Three points."]},
+  flosports:{score:["{t} takes the lead with that drive.","{p} gets six points."],big:["{p} makes a big play downfield.","That is a strong catch by {p}."],turnover:["The defense takes it away.","A crucial turnover."],sack:["The rush gets there.","He is sacked."],kick:["{p} connects.","Three points."]},
+  swactv:{score:["That is a strong drive by {t}.","{p} scores for {t}."],big:["{p} comes up with a big play.","That is a great catch by {p}."],turnover:["The defense comes up with a huge takeaway.","That swings the game."],sack:["The rush gets home.","He is brought down."],kick:["{p} is good.","Three points for {t}."]},
+  cfp:{score:["That is a playoff-caliber drive.","{t} answers on the big stage."],big:["{p} makes a play on the biggest stage.","That is a playoff moment."],turnover:["The defense comes up with a playoff takeaway.","That changes the game."],sack:["The rush gets home in a big spot.","He goes down."],kick:["{p} is good in the postseason.","Three points on the big stage."]},
+  cbsx:{score:["That is a clean drive.","Six points for {t}."],big:["{p} makes a nice play.","That is a big gain."],turnover:["The defense takes it away.","A key turnover."],sack:["The rush gets home.","He goes down."],kick:["{p} is good.","Three points."]},
+  'classic-1990s':{score:["Now that is old-school football.","{t} punches it in."],big:["{p} with a big play.","That is a nice connection."],turnover:["The defense comes away with it.","A turnover."],sack:["The rush gets there.","He is sacked."],kick:["{p} is good.","Three points."]},
+  'classic-2000s':{score:["That is a solid drive by {t}.","{p} scores."],big:["{p} makes a nice grab.","That is a big gain."],turnover:["The defense takes it away.","A huge turnover."],sack:["The rush gets home.","He is sacked."],kick:["{p} is good.","Three points."]},
+  'classic-2010s':{score:["That is a well-run drive.","{p} finds the end zone."],big:["{p} makes a big play.","That is a strong catch."],turnover:["The defense comes up with it.","A big takeaway."],sack:["The rush gets home.","He goes down."],kick:["{p} is good.","Three points."]}
+ };
+ const fallbackAnalyst={score:["Big six points for {t}.","That drive was sharp."],big:["{p} comes up huge.","That is a difference-maker."],turnover:["Huge takeaway by the defense.","That swings the momentum."],sack:["The pass rush wins that down.","The pocket collapsed quickly."],kick:["{p} splits the uprights.","That kick was true."]};
+ function analystLine(profile,category,ctx){
+  const bank=analystBank[profile]||fallbackAnalyst,list=(bank&&bank[category])||fallbackAnalyst[category]||[];
+  if(!list.length)return '';
+  const key='analyst-'+profile+'-'+category,i=callRotation[key]||0;callRotation[key]=i+1;
+  return list[i%list.length].replace(/\{t\}/g,ctx?.team||'They').replace(/\{p\}/g,ctx?.player||'He').replace(/\{n\}/g,String(ctx?.yards||''));
+ }
+ function flushFollow(S){
+  const f=pendingFollowUp;pendingFollowUp=null;
+  if(f&&f.line)speak(f.line,S,root.performance.now(),f.profile,false,true,true,1,'analyst');
+ }
+ function speak(line,S,now,overrideProfile=null,pregame=false,live=false,priority=false,callPriority=0,role='pbp'){
+  if(!line||(!priority&&(line===lastText||S.cur||speaking||(!pregame&&now-lastAt<(live?900:7500))||now-(S.spokeAt||0)<350)))return false;
   const recordingProfile=overrideProfile||activeNetwork();
   const clip=live?recordingFor(recordingProfile,line):null;
   if(clip&&typeof root.Audio==='function'){
@@ -92,20 +162,17 @@
    const profile=recordingProfile;
    const style=crewProfiles[profile]||crewProfiles.espn;u.rate=style[0];u.pitch=style[1];
    if(live){const energy=intensity(current);u.rate*=.92+energy*.23;u.pitch*=.85+energy*.35;u.volume=.65+energy*.35;}
-   // Stat analysis uses a separate, explicitly selected natural male voice.
-   // Never substitute an unidentified or basic system voice for this role.
-   const inventory=root.speechSynthesis.getVoices();
-   const analystVoices=inventory.filter(v=>maleVoice(v)&&naturalVoice(v));
-   const lead=selectVoice(profile,inventory,true,false);
-   const distinct=analystVoices.filter(v=>v.name!==lead?.name);
-   const v=live?lead:selectVoice(profile,distinct,false,true);
+   const voices=root.speechSynthesis.getVoices();
+   const v=role==='analyst'?selectAnalyst(profile,voices,live||pregame,!live):selectVoice(profile,voices,live||pregame,!live);
    if(!v)return false;
-   if(!live){u.rate=1.02+(style[0]-1)*.22;u.pitch=1;
-    if(/natural|neural|online|premium|enhanced/i.test(v.name||''))u.pitch=1;
-   }
+   if(!live){u.rate=.96+(style[0]-1)*.8;u.pitch=Math.max(.72,Math.min(1.24,.98+(style[1]-1)*.85));}
+   else{u.pitch=Math.max(.72,Math.min(1.24,u.pitch));}
+   if(role==='analyst'){u.rate=Math.max(.82,u.rate*.94);u.pitch=Math.max(.7,u.pitch*.88);u.volume=Math.min(.92,u.volume*.96);}
    if(live&&/uprights|kick is on its way|field goal attempt|ball is in the air|kick away|kick is away/i.test(line)){u.rate=Math.max(1.02,u.rate);u.pitch=Math.max(1.04,u.pitch);u.volume=.9;}
-   if(v)u.voice=v;
-   u.onend=u.onerror=()=>{if(speaking===u){speaking=null;speechPriority=0;}};speaking=u;speakingMode=pregame?'pregame':'live';speakingProfile=profile;speechPriority=callPriority;lastText=line;lastAt=now;root.speechSynthesis.speak(u);return true;
+   u.voice=v;
+   const done=()=>{if(speaking===u){speaking=null;speechPriority=0;speakingMode='';speakingProfile='';speakingRole='';if(role!=='analyst')flushFollow(S);}};
+   u.onend=done;u.onerror=()=>{if(speaking===u){speaking=null;speechPriority=0;speakingMode='';speakingProfile='';speakingRole='';}};
+   speaking=u;speakingMode=pregame?'pregame':'live';speakingProfile=profile;speakingRole=role;speechPriority=callPriority;lastText=line;lastAt=now;root.speechSynthesis.speak(u);return true;
   }catch(_){speaking=null;speechPriority=0;return false;}
  }
  function playerName(p){
@@ -175,11 +242,12 @@
   const profile=selectedProfile;
   const style=crewProfiles[profile]||crewProfiles.espn, fast=style[0]>=1.16, energy=intensity(c);
   const gain=Math.round((Number(b.gmlxdead??b.x)-Number(c.gmlx_scrim))*(Number(c.gmldrivedir)||1)/20);
-  let line='';
+  let line='',category='',follow=null;
   const ordinary=down>=1&&down<=4&&!Number(c.gmlkicking);
   const snapshot=scoringSnapshot?.side===side&&root.performance.now()-scoringSnapshot.at<6000?scoringSnapshot:null;
   if(state===14&&snapshot?.kind==='field-goal'&&/\b(good|downmid)\b/.test(k)){
    line=(snapshot.name||'The kicker')+' makes '+(snapshot.yards?'a '+snapshot.yards+'-yard field goal':'the field goal')+'!';
+   category='kick';follow={player:snapshot.name||'The kicker'};
   }else if(state===15&&kickSnapshot?.side===side&&down>=1&&down<=4&&/\b(nogood|missed|justwide)\b/.test(k)){
    line=(kickSnapshot.name||'The kicker')+' misses '+(kickSnapshot.yards?'the '+kickSnapshot.yards+'-yard attempt':'the field goal')+'. No good.';
   }else if(state===6&&snapshot?.kind==='conversion'&&/\bgood\b/.test(k)){
@@ -193,10 +261,11 @@
    line=rotateCall('kick-flight',[kicker?kicker+' sends it toward the uprights!':'The kick is on its way!', 'Here comes the field goal attempt!', 'The ball is in the air!', kicker?kicker+' gets the kick away!':'The kick is away!']);
   }
   else if(!ordinary)return false;
-  else if(/\b(intercepted|pickedoff|pickeddef)\b/.test(k))line=rotateCall('interception',['Intercepted'+(defensiveName?' by '+defensiveName:'')+'! '+(energy>.8?'What a huge turnover!':'The defense takes it away.'),defensiveName?defensiveName+' picks it off!':'Picked off! The defense has it!',defensiveName?'A turnover! '+defensiveName+' comes away with the ball!':'A turnover! The pass is picked off!']);
+  else if(/\b(intercepted|pickedoff|pickeddef)\b/.test(k)){line=rotateCall('interception',['Intercepted'+(defensiveName?' by '+defensiveName:'')+'! '+(energy>.8?'What a huge turnover!':'The defense takes it away.'),defensiveName?defensiveName+' picks it off!':'Picked off! The defense has it!',defensiveName?'A turnover! '+defensiveName+' comes away with the ball!':'A turnover! The pass is picked off!']);category='turnover';follow={player:defensiveName||''};}
   else if(/\b(td[123]|t_a|t_in|t_six|t_house|t_end|t_scores|t_what)\b/.test(k)){
    const scorer=defensiveName||(['catch','run'].includes(snapshot?.kind)?snapshot.name:'')||runner;
    line=defensiveName?rotateCall('defensive-td',[defensiveName+' takes it in for a defensive touchdown!',defensiveName+' scores for the defense!','Touchdown! '+defensiveName+' takes it all the way!']):rotateCall('offensive-td',[(scorer?scorer+', ':'')+'touchdown, '+offense+'!'+(gain>0&&gain<=100?' From '+gain+' yards out.':''),scorer?scorer+' finds the end zone!':'Touchdown for '+offense+'!',scorer?'Six points! '+scorer+' scores!':offense+' puts six on the board!']);
+   category='score';follow={player:scorer||''};
   }
   else if(/\b(heresthrow|letsfly|fires|quick)\b/.test(k))line=(qb||'The quarterback')+(fast?' fires downfield!':' releases the pass.');
   else if(/\b(backtothrow|deep|qbtrouble)\b/.test(k))line=(qb||'The quarterback')+(/qbtrouble/.test(k)?' is under pressure.':fast?' looking downfield.':' drops back to throw.');
@@ -204,13 +273,14 @@
    const receiver=offensiveName||'The receiver';
    const deep=Number.isFinite(gain)&&gain>=20&&gain<=100;
    const lines=deep?[receiver+' hauls it in downfield!', 'Big completion to '+receiver+'!', receiver+' comes down with the deep ball!', 'They connect downfield with '+receiver+'!', receiver+' secures a big gain!', 'The long pass finds '+receiver+'!']:[receiver+' makes the catch.', 'Complete to '+receiver+'.', receiver+' secures the pass.', 'They connect with '+receiver+'.', 'Caught by '+receiver+'!', receiver+' brings it in.'];
-   const category=deep?'deep':'short';
-   const i=catchRotation[category]++%lines.length;
+   const bucket=deep?'deep':'short';
+   const i=catchRotation[bucket]++%lines.length;
    line=lines[i];
+   if(deep){category='big';follow={player:receiver,yards:gain};}
   }
   else if(/\b(incomplete|couldnthang|falls|nobodythere|overthrown)\b/.test(k))line=rotateCall('incomplete',['That one falls incomplete.','The pass is incomplete.','They cannot connect on that throw.','No completion on the play.','That pass goes unfinished.']);
-  else if(/\b(sacked|gotto)\b/.test(k))line=rotateCall('sack',[(qb||'The quarterback')+' is sacked!', 'The defense brings down '+(qb||'the quarterback')+'!',(qb||'The quarterback')+' goes down behind the line!']);
-  else if(/\b(fumble|loose)\b/.test(k))line=rotateCall('fumble',[(runner?runner+' loses the ball!':'The ball is loose!')+' Fumble!', 'Fumble! '+(runner?runner+' cannot hold on!':'The ball is on the ground!'), (runner?runner+' has lost possession!':'Loose football!')]);
+  else if(/\b(sacked|gotto)\b/.test(k)){line=rotateCall('sack',[(qb||'The quarterback')+' is sacked!', 'The defense brings down '+(qb||'the quarterback')+'!',(qb||'The quarterback')+' goes down behind the line!']);category='sack';follow={player:qb||''};}
+  else if(/\b(fumble|loose)\b/.test(k)){line=rotateCall('fumble',[(runner?runner+' loses the ball!':'The ball is loose!')+' Fumble!', 'Fumble! '+(runner?runner+' cannot hold on!':'The ball is on the ground!'), (runner?runner+' has lost possession!':'Loose football!')]);category='turnover';follow={player:runner||''};}
   else if(/\b(handsoff|upmiddle|givesback|keeping)\b/.test(k))line=rotateCall('rush',offensiveName?[offensiveName+' takes it.', 'The handoff goes to '+offensiveName+'.', offensiveName+' carries the ball.']:['They keep it on the ground.', 'A running play.', 'They go with the ground game.']);
   else if(state===4&&/\b(brought|biggain|dragged|wrapped|stopped|stuffed|nowhere|hit|down)\b/.test(k)&&runner)line=runner+(gain<0?' is stopped behind the line.':gain===0?' is stopped for no gain.':' is brought down'+(gain>0&&gain<=100?' after '+gain+' yards':'')+'.');
   else if(state===5&&/\b(gotroom|lane|breaking|lookgo|stillfeet|nobody|alltheway|at20|at10|cutout)\b/.test(k)&&offensiveName)line=offensiveName+(/at20/.test(k)?' reaches the twenty!':/at10/.test(k)?' inside the ten!':' finds room!');
@@ -222,9 +292,13 @@
   if(speaking&&speechPriority===pri&&pri<3&&root.performance.now()-lastAt<350&&!(offensiveName&&line.includes(offensiveName)&&!lastText.includes(offensiveName)))return true;
   const named=[name,offensiveName,defensiveName,qb,runner,snapshot?.name,kickSnapshot?.name];
   const spokenLine=mixNames(line,named,false);
-  stopAudio();interrupt();const handled=speak(spokenLine,S,root.performance.now(),profile,false,true,true,pri);
+  stopAudio();interrupt();const handled=speak(spokenLine,S,root.performance.now(),profile,false,true,true,pri,'pbp');
   if(handled)mixNames(line,named,true);
   if(handled)nativeDriven=true;
+  if(handled&&category){
+   const reply=analystLine(profile,category,{team:offense,player:follow?.player||'',yards:follow?.yards||''});
+   if(reply)pendingFollowUp={line:reply,profile};
+  }
   return handled;
  }
  function observe(c,b,S,audioOn){
@@ -283,7 +357,7 @@
   if(success&&valid&&gain>=20)t.explosives++;
   if(p.down===3){t.thirdAttempts++;if(success&&(state===6||(valid&&gain>=p.need-.1)))t.thirdMade++;}
  }
- root.RBUStatCommentary={registerRecording,recordingFor,observe,interrupt,nativeEvent,nativeCall,playerName,scoringPlay(c,side){return c===eventController&&scoringSnapshot?.side===side&&root.performance.now()-scoringSnapshot.at<6000?{...scoringSnapshot}:null;},capturePlayer(controller,player,name){if(typeof name==='string'&&name.trim()&&player?.gmloffense)namedPlayer={controller,player,name:name.trim().slice(0,80),at:root.performance.now()};},pregame(line,profile,studioKey){const S=root.rbuCommentary||{};if(S.cur)return false;interrupt(true);return speak(line,S,root.performance.now(),profile,true,false,true,2);},setEnabled(v){enabled=!!v;},crewProfiles,activeNetwork,selectVoice,naturalVoice,mixNames,intensity,snapshot(){return totals?totals.map(x=>({...x})):null;}};
+ root.RBUStatCommentary={registerRecording,recordingFor,observe,interrupt,nativeEvent,nativeCall,playerName,scoringPlay(c,side){return c===eventController&&scoringSnapshot?.side===side&&root.performance.now()-scoringSnapshot.at<6000?{...scoringSnapshot}:null;},capturePlayer(controller,player,name){if(typeof name==='string'&&name.trim()&&player?.gmloffense)namedPlayer={controller,player,name:name.trim().slice(0,80),at:root.performance.now()};},pregame(line,profile,studioKey){const S=root.rbuCommentary||{};if(S.cur)return false;interrupt(true);return speak(line,S,root.performance.now(),profile,true,false,true,2,'studio');},setEnabled(v){enabled=!!v;},crewProfiles,boothPreference,analystBank,activeNetwork,selectVoice,selectAnalyst,isMaleVoice,isRoboticVoice,naturalVoice,analystLine,mixNames,intensity,snapshot(){return totals?totals.map(x=>({...x})):null;}};
  // Warm up the browser voice inventory and unlock speech on user interaction.
  root.speechSynthesis?.getVoices();
  function unlockSpeech(){try{const synth=root.speechSynthesis;if(!synth)return;synth.getVoices();if(synth.paused)synth.resume();}catch(_){}}
