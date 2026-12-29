@@ -1,3 +1,13 @@
+## Broadcast event data foundation with real player-safe events
+
+- Added `expansion/broadcast-event-data.js`. It keeps an in-memory live event log from actual gameplay events shown by the broadcast layer and called by commentary. It does not invent players, change the engine or save fake statistics.
+- Presentation and commentary records for the same play merge, so one touchdown is not counted twice. Each new game resets the event feed. Unknown players stay blank instead of guessing.
+- Added event data for passes, catches, rushing attempts, touchdowns, sacks, interceptions, pick-sixes, field goals, extra points, two-point conversions, fumbles, penalties, blocked kicks, safety scores and fumble recoveries.
+- Added live in-game stat totals for passing, rushing, receiving, kicking and defensive interceptions. `RBUBroadcastEvents.statLine` produces lines such as `1 REC | 47 YDS | 1 TD`, `1/1 | 47 YDS | 1 TD` and `1/2 FG`.
+- Wired `broadcast-presentation.js` and `stat-commentary.js` to record these events. Added neutral penalty, blocked-kick and fumble-recovery graphics, extra-point made and missed commentary, and passer/receiver data on scoring snapshots.
+- Exposed `RBUBroadcastEvents` data methods: `log`, `latest`, `liveStats`, `statLine`, `replayCandidates`, `summary` and `reset`. Replay candidates are real event records only; no fabricated replay animation is shown.
+- Full network package completion, pregame and halftime shows, visual field goals and two-point overlays, replay playback and broadcast settings expansion remain tracked in `DEVELOPMENT_ROADMAP.md` section 12.
+
 ## Recruiting Central pixel dashboard and shared prospect data
 
 - Added `expansion/recruiting-central.js`, the first Ultimate College Dynasty and Recruiting batch. It reads the existing shared native `RBC27Recruiting` pool and does not create a second prospect database or change saves.

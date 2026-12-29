@@ -194,7 +194,7 @@
   // The engine's field-goal calculation starts four yards behind scrimmage;
   // add the ten-yard end zone to describe the distance to the uprights.
   const down=Number(c?.gmldown),kicking=!!Number(c?.gmlkicking);
-  if(kicking&&[0,1,2,5].includes(st)&&down>=1&&down<=4&&[0,1].includes(side)){
+  if(kicking&&[0,1,2,5].includes(st)&&((down>=1&&down<=4)||down===6)&&[0,1].includes(side)){
    const scrim=Number(c.gmlscrimmage);
    let kicker='';
    try{
@@ -214,7 +214,7 @@
   if(st===9||st===13){carrierSnapshot=null;if(st===9)lastCarrier='';}
   if(st===6&&eventState!==6&&carrierSnapshot&&((carrierSnapshot.down>=1&&carrierSnapshot.down<=4)||carrierSnapshot.down===6)){
    const yards=Math.round((Number(b.gmlxdead??b.x)-carrierSnapshot.los)*carrierSnapshot.direction/20);
-   scoringSnapshot={...carrierSnapshot,kind:carrierSnapshot.down===6?'conversion':carrierSnapshot.kind,yards:Number.isFinite(yards)&&yards>0&&yards<=100?yards:null,at:root.performance.now()};
+   scoringSnapshot={...carrierSnapshot,kind:carrierSnapshot.down===6?'conversion':carrierSnapshot.kind,passer:carrierSnapshot.kind==='catch'?(passer||''):'',yards:Number.isFinite(yards)&&yards>0&&yards<=100?yards:null,at:root.performance.now()};
   }
   if(st===6&&eventState!==6&&down===6&&!kicking&&[0,1].includes(side)&&(!carrierSnapshot||carrierSnapshot.down!==6)){
    scoringSnapshot={side,name:'',kind:'conversion',yards:null,at:root.performance.now()};
@@ -242,16 +242,21 @@
   const profile=selectedProfile;
   const style=crewProfiles[profile]||crewProfiles.espn, fast=style[0]>=1.16, energy=intensity(c);
   const gain=Math.round((Number(b.gmlxdead??b.x)-Number(c.gmlx_scrim))*(Number(c.gmldrivedir)||1)/20);
-  let line='',category='',follow=null;
+  let line='',category='',follow=null,eventKind='',eventPlayer='',eventYards=null,eventPasser='',eventReceiver='';
   const ordinary=down>=1&&down<=4&&!Number(c.gmlkicking);
   const snapshot=scoringSnapshot?.side===side&&root.performance.now()-scoringSnapshot.at<6000?scoringSnapshot:null;
   if(state===14&&snapshot?.kind==='field-goal'&&/\b(good|downmid)\b/.test(k)){
    line=(snapshot.name||'The kicker')+' makes '+(snapshot.yards?'a '+snapshot.yards+'-yard field goal':'the field goal')+'!';
-   category='kick';follow={player:snapshot.name||'The kicker'};
+   category='kick';follow={player:snapshot.name||'The kicker'};eventKind='field-goal';eventPlayer=snapshot.name||'';eventYards=snapshot.yards;
   }else if(state===15&&kickSnapshot?.side===side&&down>=1&&down<=4&&/\b(nogood|missed|justwide)\b/.test(k)){
    line=(kickSnapshot.name||'The kicker')+' misses '+(kickSnapshot.yards?'the '+kickSnapshot.yards+'-yard attempt':'the field goal')+'. No good.';
+   eventKind='field-goal-missed';eventPlayer=kickSnapshot.name||'';eventYards=kickSnapshot.yards;
+  }else if(kickSnapshot?.side===side&&down===6&&state===14&&/\b(good|downmid)\b/.test(k)){
+   line=(kickSnapshot.name||'The kicker')+' makes the extra point.';category='kick';follow={player:kickSnapshot.name||'The kicker'};eventKind='extra-point';eventPlayer=kickSnapshot.name||'';
+  }else if(kickSnapshot?.side===side&&down===6&&state===15&&/\b(nogood|missed|justwide)\b/.test(k)){
+   line=(kickSnapshot.name||'The kicker')+' misses the extra point. No good.';eventKind='extra-point-missed';eventPlayer=kickSnapshot.name||'';
   }else if(state===6&&snapshot?.kind==='conversion'&&/\bgood\b/.test(k)){
-   line=(snapshot.name?snapshot.name+' gets in! ':'')+'The two-point conversion is good!';
+   line=(snapshot.name?snapshot.name+' gets in! ':'')+'The two-point conversion is good!';eventKind='conversion';eventPlayer=snapshot.name||'';
   }else if(/\blead\b/.test(k)&&!S.cur&&Array.isArray(c.gmlteam_score)&&Number(c.gmlteam_score[side])>Number(c.gmlteam_score[1-side])){
    const close=Number(c.gmlquarter)>=4&&Math.abs(c.gmlteam_score[0]-c.gmlteam_score[1])<=8;
    line=rotateCall(close?'lead-late':'lead',close?[offense+' takes the lead late!', 'A huge moment! '+offense+' moves in front!', 'We have a new leader in the fourth quarter!']:[offense+' moves ahead!', 'And '+offense+' is out in front!', 'The lead now belongs to '+offense+'!', offense+' goes on top!']);
@@ -260,12 +265,16 @@
    const kicker=kickSnapshot?.name;
    line=rotateCall('kick-flight',[kicker?kicker+' sends it toward the uprights!':'The kick is on its way!', 'Here comes the field goal attempt!', 'The ball is in the air!', kicker?kicker+' gets the kick away!':'The kick is away!']);
   }
-  else if(!ordinary)return false;
-  else if(/\b(intercepted|pickedoff|pickeddef)\b/.test(k)){line=rotateCall('interception',['Intercepted'+(defensiveName?' by '+defensiveName:'')+'! '+(energy>.8?'What a huge turnover!':'The defense takes it away.'),defensiveName?defensiveName+' picks it off!':'Picked off! The defense has it!',defensiveName?'A turnover! '+defensiveName+' comes away with the ball!':'A turnover! The pass is picked off!']);category='turnover';follow={player:defensiveName||''};}
+  else if(Number(c.gmlkicking)&&/\b(blocked|block)\b/.test(k)){
+   line=rotateCall('blocked-kick',[(kickSnapshot?.name?kickSnapshot.name+' has the kick blocked!':'The kick is blocked!'),'It is blocked! Special teams makes the play!','The kick is blocked at the line!']);category='turnover';eventKind='blocked-kick';eventPlayer=kickSnapshot?.name||'';
+  }else if(/\b(penalt|flag|holding|passinterference|offside|falsestart|encroach)\b/.test(k)){
+   line=rotateCall('penalty',['A flag is down on the play.','There is a penalty on the play.','The officials throw a flag.']);eventKind='penalty';
+  }else if(!ordinary)return false;
+  else if(/\b(intercepted|pickedoff|pickeddef)\b/.test(k)){line=rotateCall('interception',['Intercepted'+(defensiveName?' by '+defensiveName:'')+'! '+(energy>.8?'What a huge turnover!':'The defense takes it away.'),defensiveName?defensiveName+' picks it off!':'Picked off! The defense has it!',defensiveName?'A turnover! '+defensiveName+' comes away with the ball!':'A turnover! The pass is picked off!']);category='turnover';follow={player:defensiveName||''};eventKind='interception';eventPlayer=defensiveName||'';eventPasser=qb||'';}
   else if(/\b(td[123]|t_a|t_in|t_six|t_house|t_end|t_scores|t_what)\b/.test(k)){
    const scorer=defensiveName||(['catch','run'].includes(snapshot?.kind)?snapshot.name:'')||runner;
    line=defensiveName?rotateCall('defensive-td',[defensiveName+' takes it in for a defensive touchdown!',defensiveName+' scores for the defense!','Touchdown! '+defensiveName+' takes it all the way!']):rotateCall('offensive-td',[(scorer?scorer+', ':'')+'touchdown, '+offense+'!'+(gain>0&&gain<=100?' From '+gain+' yards out.':''),scorer?scorer+' finds the end zone!':'Touchdown for '+offense+'!',scorer?'Six points! '+scorer+' scores!':offense+' puts six on the board!']);
-   category='score';follow={player:scorer||''};
+   category='score';follow={player:scorer||''};eventKind=defensiveName?'pick-six':(['catch','run'].includes(snapshot?.kind)?(snapshot.kind==='catch'?'pass-td':'rush-td'):'td');eventPlayer=scorer||'';eventYards=snapshot?.yards;eventPasser=snapshot?.passer||qb||'';eventReceiver=snapshot?.kind==='catch'?(snapshot.name||''):'';
   }
   else if(/\b(heresthrow|letsfly|fires|quick)\b/.test(k))line=(qb||'The quarterback')+(fast?' fires downfield!':' releases the pass.');
   else if(/\b(backtothrow|deep|qbtrouble)\b/.test(k))line=(qb||'The quarterback')+(/qbtrouble/.test(k)?' is under pressure.':fast?' looking downfield.':' drops back to throw.');
@@ -277,12 +286,13 @@
    const i=catchRotation[bucket]++%lines.length;
    line=lines[i];
    if(deep){category='big';follow={player:receiver,yards:gain};}
+   eventKind='pass-complete';eventPlayer=receiver||'';eventPasser=qb||passer||'';eventReceiver=receiver||'';eventYards=Number.isFinite(gain)?gain:null;
   }
-  else if(/\b(incomplete|couldnthang|falls|nobodythere|overthrown)\b/.test(k))line=rotateCall('incomplete',['That one falls incomplete.','The pass is incomplete.','They cannot connect on that throw.','No completion on the play.','That pass goes unfinished.']);
-  else if(/\b(sacked|gotto)\b/.test(k)){line=rotateCall('sack',[(qb||'The quarterback')+' is sacked!', 'The defense brings down '+(qb||'the quarterback')+'!',(qb||'The quarterback')+' goes down behind the line!']);category='sack';follow={player:qb||''};}
-  else if(/\b(fumble|loose)\b/.test(k)){line=rotateCall('fumble',[(runner?runner+' loses the ball!':'The ball is loose!')+' Fumble!', 'Fumble! '+(runner?runner+' cannot hold on!':'The ball is on the ground!'), (runner?runner+' has lost possession!':'Loose football!')]);category='turnover';follow={player:runner||''};}
+  else if(/\b(incomplete|couldnthang|falls|nobodythere|overthrown)\b/.test(k)){line=rotateCall('incomplete',['That one falls incomplete.','The pass is incomplete.','They cannot connect on that throw.','No completion on the play.','That pass goes unfinished.']);eventKind='pass-incomplete';eventPasser=qb||passer||'';}
+  else if(/\b(sacked|gotto)\b/.test(k)){line=rotateCall('sack',[(qb||'The quarterback')+' is sacked!', 'The defense brings down '+(qb||'the quarterback')+'!',(qb||'The quarterback')+' goes down behind the line!']);category='sack';follow={player:qb||''};eventKind='sack';eventPlayer=qb||'';eventPasser=qb||passer||'';}
+  else if(/\b(fumble|loose)\b/.test(k)){line=rotateCall('fumble',[(runner?runner+' loses the ball!':'The ball is loose!')+' Fumble!', 'Fumble! '+(runner?runner+' cannot hold on!':'The ball is on the ground!'), (runner?runner+' has lost possession!':'Loose football!')]);category='turnover';follow={player:runner||''};eventKind='fumble';eventPlayer=runner||'';}
   else if(/\b(handsoff|upmiddle|givesback|keeping)\b/.test(k))line=rotateCall('rush',offensiveName?[offensiveName+' takes it.', 'The handoff goes to '+offensiveName+'.', offensiveName+' carries the ball.']:['They keep it on the ground.', 'A running play.', 'They go with the ground game.']);
-  else if(state===4&&/\b(brought|biggain|dragged|wrapped|stopped|stuffed|nowhere|hit|down)\b/.test(k)&&runner)line=runner+(gain<0?' is stopped behind the line.':gain===0?' is stopped for no gain.':' is brought down'+(gain>0&&gain<=100?' after '+gain+' yards':'')+'.');
+  else if(state===4&&/\b(brought|biggain|dragged|wrapped|stopped|stuffed|nowhere|hit|down)\b/.test(k)&&runner){line=runner+(gain<0?' is stopped behind the line.':gain===0?' is stopped for no gain.':' is brought down'+(gain>0&&gain<=100?' after '+gain+' yards':'')+'.');eventKind='rush';eventPlayer=runner;eventYards=Number.isFinite(gain)?gain:null;}
   else if(state===5&&/\b(gotroom|lane|breaking|lookgo|stillfeet|nobody|alltheway|at20|at10|cutout)\b/.test(k)&&offensiveName)line=offensiveName+(/at20/.test(k)?' reaches the twenty!':/at10/.test(k)?' inside the ten!':' finds room!');
   if(!line)return !!(speaking&&speechPriority>=2&&speechPriority>=pri);
   if(/\bsacked\b/.test(k)||/\b(gotto)\b/.test(k))root.RBUStadiumAtmosphere?.reaction?.('sack',root.RBUStadiumAtmosphere.atmosphere?.(c));
@@ -292,6 +302,7 @@
   if(speaking&&speechPriority===pri&&pri<3&&root.performance.now()-lastAt<350&&!(offensiveName&&line.includes(offensiveName)&&!lastText.includes(offensiveName)))return true;
   const named=[name,offensiveName,defensiveName,qb,runner,snapshot?.name,kickSnapshot?.name];
   const spokenLine=mixNames(line,named,false);
+  if(eventKind){try{root.RBUBroadcastEvents?.recordCall?.({state,side,kind:eventKind,player:eventPlayer,passer:eventPasser||qb||'',receiver:eventReceiver,rusher:(eventKind==='rush'||eventKind==='rush-td')?eventPlayer:'',defender:(eventKind==='interception'||eventKind==='pick-six')?defensiveName:'',kicker:eventPlayer,yards:eventYards,line:spokenLine,keys:k,quarter:Number(c.gmlquarter)||null,score:Array.isArray(c.gmlteam_score)?c.gmlteam_score.slice(0,2):null,profile,snapshot,kickSnapshot,playKind:eventKind==='pass-td'?'catch':eventKind==='rush-td'?'run':''});}catch(_){}}
   stopAudio();interrupt();const handled=speak(spokenLine,S,root.performance.now(),profile,false,true,true,pri,'pbp');
   if(handled)mixNames(line,named,true);
   if(handled)nativeDriven=true;

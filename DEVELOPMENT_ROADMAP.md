@@ -264,6 +264,48 @@ First batch: `expansion/recruiting-central.js` and `expansion/recruiting-central
 3. Continue in requested order: signing rules and calendars, Signing Day presentation, transfers/retention, redshirts, NIL, staff pipelines, offseason, prestige, college-to-NFL tracking, legacy and seeded multi-season tests.
 4. Keep OpenHands UI work separate. Expose data through `RBURecruitingCentral.snapshot`, `filterProspects`, `regions`, `stateIndex`, `rankings` and `needs`.
 
+---
+
+## 12. Complete Football Broadcast Experience assignment
+
+First batch: `expansion/broadcast-event-data.js` with `broadcast-event-data.test.mjs`, wired into `broadcast-presentation.js` and `stat-commentary.js`. Existing scorebug and network renderers are preserved and expanded, not replaced. No copyrighted audio, logos, cloned voices or fake statistics are added.
+
+| Area | Status | Current state and remaining work |
+| --- | --- | --- |
+| 1. Complete network presentation packages | In progress | Existing packages include ESPN, ABC, FOX, CBS, NBC, TNT, CW, USA, Flo, SWAC TV, NFL variants, classic eras and inspired SEC/Big Ten/ACC styles. Missing stand-alone SEC Network, Big Ten Network, ACC Network, Mountain West, NFHS and full distinct animations remain. |
+| 2. Network-specific scorebugs | Existing + in progress | Multiple renderers and live score colors already exist. Need audit of size/position settings, penalties/red zone/timeouts and clipping. |
+| 3. Touchdown presentation | Existing + in progress | Real scorer, yards and pass/run details are used. Event feed now records pass TD passer and receiver. |
+| 4. Field goals and extra points | In progress | Real kicker, distance and result are in broadcast and commentary. Event feed tracks FG/XP stats and adds made/missed XP lines. Dedicated visual packages for all networks pending. |
+| 5. Two-point conversions | In progress | Conversion events and stats recorded when called. Defensive return conversions pending. |
+| 6. Turnovers and defensive plays | In progress | Interception, sack, fumble, pick-six, safety and fumble-recovery event data. Never guesses a defender. Blocked-kick recognition added. |
+| 7. First downs and penalties | In progress | First downs exist; penalty recognition and neutral graphics added. Third/fourth-down, goal-to-go and accepted/declined/offsetting details need native result data. |
+| 8. Complete pregame presentation | Existing foundation | Pregame module and skip flow exist. Segment expansion and game-type intros pending. |
+| 9. College Gameday-inspired show | Not started | Original studio show using real weekly data pending. |
+| 10. NFL weekly pregame show | Not started | Pending. |
+| 11. Real-time commentary overhaul | In progress | Commentary uses native names, neutral fallbacks, cooldowns and many event types. Event feed now supplies accurate per-play data. Contextual and repetition audit continues. |
+| 12. Network commentary styles | Existing foundation | Booth profiles and voices exist. Text/audio/OFF controls and volume/frequency settings need expansion. |
+| 13. Live player statistics | In progress | In-game stat feed and `statLine` added with real passing, rushing, receiving, kicking and defensive lines. Full per-network placement UI pending; current strip covers NFL FOX layout. |
+| 14. Replay system | In progress | Real replay candidates are recorded, not fabricated animations. Playback and network transitions pending. |
+| 15. Injury presentation | Existing foundation | Injury scan and graphic exist. Event feed can record injury kind; detailed replacement and status display pending. |
+| 16. Halftime show | Not started | Pending. |
+| 17. Postgame presentation | Existing final graphic | Expanded player of game, leaders and special outcomes pending. |
+| 18. Dynamic stadium atmosphere | Existing foundation | Stadium atmosphere module has crowd, audio and reactions; expanded visual assets pending. |
+| 19. Stadium Pulse 2.0 | Existing foundation | Atmosphere responds to downs, score and rivalry. Event-feed integration and team-specific reactions pending. |
+| 20. Team traditions | Not started | Pending original/authorized assets. |
+| 21. Championship presentation | Not started | Pending. |
+| 22. Broadcast customization menu | Existing foundation | Package, presentation, analyst, crowd and crowd volume settings exist. Size, position, replays, show toggles, motion and quality pending. |
+| 23. Automatic network assignment | Existing native detection | Package selection and native scorebug detection exist. Era/rights-based automatic assignment pending. |
+| 24. Testing | In progress | 97 related tests pass, including 3 new event-data tests. Browser, mobile and Chromebook visual checks pending. |
+| 25. Development requirements | In progress | Event data was prioritized before visual polish. Docs, roadmap and workflows updated. Menu music remains postponed. |
+
+### Resume point
+
+1. Verify the live event feed and new penalty/blocked-kick/fumble straps in a real college and NFL game. Check stat lines and that new-game reset works.
+2. Expand the existing player stat strip to supported network placements without blocking controls; use `RBUBroadcastEvents.statLine` and `liveStats`.
+3. Complete missing network event treatments one at a time and test each package. Do not add unfinished packages in bulk.
+4. Continue in requested order: pregame, weekly shows, commentary settings, replay playback, halftime/postgame, atmosphere and championship presentation.
+
+
 
 
 ---

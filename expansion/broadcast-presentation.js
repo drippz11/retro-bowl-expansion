@@ -77,7 +77,7 @@
   const compatible=play&&play.side===side&&(play.native===true|| (kind==='td'?['run','catch'].includes(play.kind):play.kind===kind));
   const p=compatible?play:null;
   const yards=Number.isInteger(p?.yards)&&p.yards>0?p.yards:null;
-  const events={'halftime':['HALFTIME',g.awayScore+' – '+g.homeScore],'final':['FINAL',g.awayScore+' – '+g.homeScore],'out-of-bounds':['OUT OF BOUNDS','CLOCK STOPPED'],'first-down':['FIRST DOWN','CHAINS MOVE'],'turnover':['TURNOVER','CHANGE OF POSSESSION'],'conversion-missed':['2-POINT CONVERSION','NO GOOD'],'incomplete':['INCOMPLETE PASS','PASS NOT COMPLETED'],'interception':['INTERCEPTION','DEFENSE TAKES POSSESSION'],'sack':['SACK','QUARTERBACK BROUGHT DOWN'],'safety':['SAFETY','TWO POINTS'],'fumble':['FUMBLE','LOOSE FOOTBALL'],'field-goal-missed':['FIELD GOAL','NO GOOD'],'extra-point':['EXTRA POINT','KICK IS GOOD'],'extra-point-missed':['EXTRA POINT','NO GOOD']};
+  const events={'halftime':['HALFTIME',g.awayScore+' – '+g.homeScore],'final':['FINAL',g.awayScore+' – '+g.homeScore],'out-of-bounds':['OUT OF BOUNDS','CLOCK STOPPED'],'first-down':['FIRST DOWN','CHAINS MOVE'],'turnover':['TURNOVER','CHANGE OF POSSESSION'],'conversion-missed':['2-POINT CONVERSION','NO GOOD'],'incomplete':['INCOMPLETE PASS','PASS NOT COMPLETED'],'interception':['INTERCEPTION','DEFENSE TAKES POSSESSION'],'sack':['SACK','QUARTERBACK BROUGHT DOWN'],'safety':['SAFETY','TWO POINTS'],'fumble':['FUMBLE','LOOSE FOOTBALL'],'field-goal-missed':['FIELD GOAL','NO GOOD'],'extra-point':['EXTRA POINT','KICK IS GOOD'],'extra-point-missed':['EXTRA POINT','NO GOOD'],'blocked-kick':['KICK BLOCKED','SPECIAL TEAMS PLAY'],'penalty':['PENALTY','FLAG ON THE PLAY'],'fumble-recovery':['FUMBLE RECOVERY','DEFENSE RECOVERS']};
   if(events[kind])return {title:events[kind][0],detail:kind==='field-goal-missed'&&yards?yards+'-YARD ATTEMPT • NO GOOD':events[kind][1],name:p?.name||team(t),team:team(t),code:text(t?.code||t?.name||'').toUpperCase(),color:/^#[0-9a-f]{6}$/i.test(t.color||'')?t.color:null,score:g.awayScore+' – '+g.homeScore};
   const title=kind==='injury'?'INJURY UPDATE':kind==='td'?'TOUCHDOWN':kind==='field-goal'?'FIELD GOAL':'2-POINT CONVERSION';
   const detail=kind==='injury'?'INJURED PLAYER':kind==='field-goal'?(yards?yards+'-YARD FIELD GOAL':'FIELD GOAL IS GOOD'):kind==='conversion'?'CONVERSION IS GOOD':yards?yards+'-YARD '+(p.kind==='catch'?'CATCH':'RUN'):'TOUCHDOWN';
@@ -492,6 +492,8 @@
   const line=(String(title)+' '+String(detail)).toUpperCase().replace(/[^A-Z0-9]+/g,' ');
   if(/^(HALFTIME|HALF TIME)\b/.test(line.trim()))return 'halftime';
   if(/^(FINAL SCORE|FINAL|END OF GAME|GAME OVER)\b/.test(line.trim()))return 'final';
+  if(/\b(BLOCKED|BLOCK)\b/.test(line)&&/\b(KICK|PUNT|FIELD GOAL|EXTRA POINT|PAT)\b/.test(line))return 'blocked-kick';
+  if(/\b(PENALTY|FLAG|HOLDING|PASS INTERFERENCE|OFFSIDE|FALSE START|ENCROACHMENT)\b/.test(line))return 'penalty';
   if(down===6&&[7,8,9,10,11,13].includes(state))return 'conversion-missed';
   if(/\b(OUT OF BOUNDS|OUT OF BOUND)\b/.test(line)||state===8)return 'out-of-bounds';
   if(/\b(FIRST DOWN|1ST DOWN)\b/.test(line))return 'first-down';
@@ -499,7 +501,7 @@
   if(/\b(INTERCEPTED|INTERCEPTION)\b/.test(line)||state===9)return 'interception';
   if(/\b(SACK|SACKED)\b/.test(line)||state===11)return 'sack';
   if(/\b(SAFETY)\b/.test(line)||state===12)return 'safety';
-  if(/\b(FUMBLE|FUMBLED)\b/.test(line))return 'fumble';
+  if(/\b(FUMBLE|FUMBLED)\b/.test(line))return /\b(RECOVER|RECOVERED|RECOVERY)\b/.test(line)?'fumble-recovery':'fumble';
   if(/\b(TURNOVER|TURNOVER ON DOWNS)\b/.test(line)||state===10)return 'turnover';
   const missed=/\b(NO GOOD|MISSED|FAILED|UNSUCCESSFUL)\b/.test(line);
   if(/\b(2 POINT|TWO POINT|CONVERSION)\b/.test(line)||(state===6&&down===6))return missed?'conversion-missed':'conversion';
@@ -509,7 +511,7 @@
   return null;
  }
  function resetMatch(c,scores){
-  hide();match=c;previous=scores;lastBallState=null;seenIntro=true;pendingScore=null;injuryConditions=new Map();nextInjuryPoll=0;nativeResults.clear();nativeState=null;
+  hide();match=c;try{root.RBUBroadcastEvents?.reset?.();}catch(_){}previous=scores;lastBallState=null;seenIntro=true;pendingScore=null;injuryConditions=new Map();nextInjuryPoll=0;nativeResults.clear();nativeState=null;
  }
  function nativeAnnouncement(state,title,detail,c){
   try{
@@ -527,7 +529,8 @@
    const ball=root.RBDefense?.ball?.();
    let holder=null;
    try{holder=Number(ball?.gmlholder)>0?root.GetWithArray?.(ball.gmlholder)?.[0]:null;}catch(_){}
-   if(kind==='td'&&holder&&(holder.gmloffense===false||holder.gmloffense===0))side=1-possession;
+   const defensiveTd=kind==='td'&&!!holder&&(holder.gmloffense===false||holder.gmloffense===0);
+   if(defensiveTd)side=1-possession;
    const scoring=['td','field-goal','conversion'].includes(kind);
    const play=scoring?root.RBUStatCommentary?.scoringPlay?.(c,side):null;
    const validPlay=play&&(kind==='td'?['run','catch'].includes(play.kind):play.kind===kind);
@@ -542,6 +545,7 @@
    const data={...(validPlay?play:{}),side,kind:validPlay?play.kind:kind,native:true,name:player||(validPlay?play.name:'')||kicker,yards:validPlay&&play.yards?play.yards:kickYards};
    if(nativeDetail&&!/^[! .-]*$/.test(nativeDetail))data.nativeDetail=nativeDetail;
    show(kind,g,profiles[activeProfile(g)]||profiles.espn,side,data);
+   try{root.RBUBroadcastEvents?.recordPresentation?.({kind,side,data,state:Number(state),defensive:defensiveTd,player:data.name||kicker||'',yards:data.yards,quarter:Number(c.gmlquarter)||null,score,profile:activeProfile(g),team:(side===0?g.away:g.home)?.code||data.team||''});}catch(_){}
    nativeState={state:Number(state),kind,side,at:Date.now()};
    if(scoring)nativeResults.set(side+':'+kind,true);
    return true;
