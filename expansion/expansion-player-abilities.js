@@ -37,6 +37,32 @@
   for(const value of seen.values())bonus+=value;
   return Math.min(2.5,bonus);
  }
+ // Match-scoped Gamebreaker state. Native adapters must supply stable player
+ // and play IDs; display names and broadcast guesses are not accepted.
+ const GAMEBREAKERS=Object.freeze({
+  unstoppable:{gain:['reception'],yards:15,target:3,loss:['failed-target'],lossLimit:2},
+  'freight-train':{gain:['rush'],yards:10,target:3,loss:['tackle-for-loss'],lossLimit:1},
+  shutdown:{gain:['coverage-stop'],yards:null,target:2,loss:['coverage-big-play'],lossLimit:1}
+ });
+ let match=null;
+ function beginMatch(id){if(typeof id!=='string'||!id.trim())return false;match={id,players:new Map(),seen:new Set()};return true;}
+ function equipGamebreaker(playerId,ability){
+  if(!match||playerId==null||!String(playerId).trim()||!Object.hasOwn(GAMEBREAKERS,ability))return false;
+  match.players.set(String(playerId),{ability,progress:0,failures:0,active:false});return true;
+ }
+ function gamebreakerState(playerId){const s=match?.players.get(String(playerId));return s?{...s,target:GAMEBREAKERS[s.ability].target}:null;}
+ function recordGamebreakerEvent(e){
+  if(!match||!e||e.matchId!==match.id||e.playerId==null||typeof e.playId!=='string'||!e.playId.trim())return null;
+  const s=match.players.get(String(e.playerId));if(!s)return null;
+  const rule=GAMEBREAKERS[s.ability],gain=rule.gain.includes(e.kind)&&(rule.yards===null||(typeof e.yards==='number'&&Number.isFinite(e.yards)&&e.yards>=rule.yards)),loss=rule.loss.includes(e.kind);
+  if(!gain&&!loss)return gamebreakerState(e.playerId);
+  const key=JSON.stringify([e.playId,String(e.playerId),e.kind]);if(match.seen.has(key)||match.seen.size>=10000)return gamebreakerState(e.playerId);
+  match.seen.add(key);
+  if(gain){s.failures=0;if(!s.active){s.progress=Math.min(rule.target,s.progress+1);s.active=s.progress===rule.target;}}
+  if(loss&&s.active&&++s.failures>=rule.lossLimit){s.active=false;s.progress=0;s.failures=0;}
+  return gamebreakerState(e.playerId);
+ }
+ function endMatch(){match=null;}
  let installed=false;
  function install(){
   if(installed)return true;
@@ -52,6 +78,6 @@
   });}catch(_){installed=false;}
   return installed;
  }
- root.RBUPlayerAbilities={abilities:()=>ABILITIES.slice(),tiers:()=>Object.keys(TIERS),validate,add,remove,list,clear,show,close,toggle,refresh,receiverBonus,install,status:()=>installed?'receiver-read-connected':'waiting-for-engine'};
+ root.RBUPlayerAbilities={abilities:()=>ABILITIES.slice(),tiers:()=>Object.keys(TIERS),validate,add,remove,list,clear,show,close,toggle,refresh,receiverBonus,beginMatch,equipGamebreaker,gamebreakerState,recordGamebreakerEvent,endMatch,gamebreakers:()=>Object.keys(GAMEBREAKERS),install,status:()=>installed?'receiver-read-connected':'waiting-for-engine'};
  if(!install()&&typeof root.setInterval==='function'){let tries=0;const timer=root.setInterval(()=>{if(install()||++tries>=80)root.clearInterval(timer);},250);}
 })(window);
