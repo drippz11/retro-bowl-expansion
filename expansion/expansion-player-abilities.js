@@ -45,9 +45,10 @@
   shutdown:{gain:['coverage-stop'],yards:null,target:2,loss:['coverage-big-play'],lossLimit:1}
  });
  let match=null;
- function beginMatch(id){if(typeof id!=='string'||!id.trim())return false;match={id,players:new Map(),seen:new Set()};return true;}
+ function beginMatch(id){if(typeof id!=='string'||!id.trim())return false;if(match?.id===id)return true;match={id,players:new Map(),seen:new Set()};return true;}
  function equipGamebreaker(playerId,ability){
   if(!match||playerId==null||!String(playerId).trim()||!Object.hasOwn(GAMEBREAKERS,ability))return false;
+  if(match.players.has(String(playerId)))return match.players.get(String(playerId)).ability===ability;
   match.players.set(String(playerId),{ability,progress:0,failures:0,active:false});return true;
  }
  function gamebreakerState(playerId){const s=match?.players.get(String(playerId));return s?{...s,target:GAMEBREAKERS[s.ability].target}:null;}
@@ -63,6 +64,8 @@
   return gamebreakerState(e.playerId);
  }
  function endMatch(){match=null;}
+ function activeReceiverBonus(playerId,matchId){if(!match||match.id!==matchId)return 0;const s=gamebreakerState(playerId);return s?.active&&s.ability==='unstoppable'?1.5:0;}
+ function gamebreakerSnapshot(){return match?{matchId:match.id,players:[...match.players.keys()].map(playerId=>({playerId,...gamebreakerState(playerId)}))}:null;}
  let installed=false;
  function install(){
   if(installed)return true;
@@ -78,6 +81,6 @@
   });}catch(_){installed=false;}
   return installed;
  }
- root.RBUPlayerAbilities={abilities:()=>ABILITIES.slice(),tiers:()=>Object.keys(TIERS),validate,add,remove,list,clear,show,close,toggle,refresh,receiverBonus,beginMatch,equipGamebreaker,gamebreakerState,recordGamebreakerEvent,endMatch,gamebreakers:()=>Object.keys(GAMEBREAKERS),install,status:()=>installed?'receiver-read-connected':'waiting-for-engine'};
+ root.RBUPlayerAbilities={abilities:()=>ABILITIES.slice(),tiers:()=>Object.keys(TIERS),validate,add,remove,list,clear,show,close,toggle,refresh,receiverBonus,beginMatch,equipGamebreaker,gamebreakerState,recordGamebreakerEvent,endMatch,activeReceiverBonus,gamebreakerSnapshot,gamebreakers:()=>Object.keys(GAMEBREAKERS),install,status:()=>installed?'receiver-read-connected':'waiting-for-engine'};
  if(!install()&&typeof root.setInterval==='function'){let tries=0;const timer=root.setInterval(()=>{if(install()||++tries>=80)root.clearInterval(timer);},250);}
 })(window);
