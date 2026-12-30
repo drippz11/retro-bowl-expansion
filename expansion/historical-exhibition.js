@@ -26,7 +26,7 @@
   // the persistent appearance registry keyed by stable player ID; older packs
   // without the registry keep deterministic, collision-free team defaults.
   const missing=[];
-  const sourcedSkin=i=>pack.players[i].origin==='historical'?root.RBUAppearance?.historicalSkin?.(players[i].name,pack.players[i].pos,pack.year):undefined;
+  const sourcedSkin=i=>pack.players[i].origin==='historical'?root.RBUAppearance?.historicalSkin?.(players[i].name,pack.players[i].pos,pack.players[i].selectedSeason??pack.players[i].season??pack.year):undefined;
   pack.players.forEach((p,i)=>{
    if(p.portrait==null||sourcedSkin(i)!=null)missing.push(i);
    else{

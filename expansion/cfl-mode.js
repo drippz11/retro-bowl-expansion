@@ -3,13 +3,15 @@
  * field: 110 yards, three downs, 12 a side and single points.
  * Saved in this browser under 'rbc27-cfl'. Rosters are made up. */
 (function () {
+ function league(canadian) {
+  const label = canadian ? 'CFL' : 'UFL';
   'use strict';
-  var KEY = 'rbc27-cfl', BASE = 930000, WEEKS = 18, WEST = 5;
+  var KEY = canadian ? 'rbc27-cfl' : 'rbe-ufl', BASE = canadian ? 930000 : 920000, WEEKS = canadian ? 18 : 14, WEST = canadian ? 5 : 4;
   function club(name, mascot, code, primary, secondary, helmet, pants) {
     return { name: name, mascot: mascot, code: code, primary: primary, secondary: secondary, helmet: helmet, pants: pants };
   }
   // West first (0-4), then East (5-8).
-  var CLUBS = [
+  var CLUBS = canadian ? [
     club('BC', 'Lions', 'CBCL', 'f15a22', '101418', 'f15a22', 'ffffff'),
     club('Calgary', 'Stampeders', 'CCGY', 'c8102e', 'ffffff', 'c8102e', 'ffffff'),
     club('Edmonton', 'Elks', 'CEDM', '1f5b3a', 'f2b61f', '1f5b3a', 'f2b61f'),
@@ -19,6 +21,15 @@
     club('Toronto', 'Argonauts', 'CTOR', '14284b', '6cace4', '14284b', 'ffffff'),
     club('Ottawa', 'Redblacks', 'COTT', 'a6192e', '101418', '101418', '101418'),
     club('Montreal', 'Alouettes', 'CMTL', '7a1f35', '1d3c6e', '7a1f35', 'ffffff')
+  ] : [
+    club('Dallas','Renegades','UDAL','469bc2','171921','171921','ffffff'),
+    club('Houston','Gamblers','UHOU','c8102e','101418','101418','ffffff'),
+    club('St. Louis','Battlehawks','USTL','163e82','a6b0b8','163e82','a6b0b8'),
+    club('Birmingham','Stallions','UBHM','aa182c','c7a252','c7a252','ffffff'),
+    club('Columbus','Aviators','UCOL','14284b','ef6330','14284b','ffffff'),
+    club('DC','Defenders','UDC','c8102e','ffffff','ffffff','ffffff'),
+    club('Louisville','Kings','ULOU','473677','c7a252','473677','ffffff'),
+    club('Orlando','Storm','UORL','183753','56bbdc','183753','ffffff')
   ];
   var FIRST = 'Aaron Andre Brady Bryce Caleb Cam Darius Devin Eli Evan Grant Isaiah Jaden Jalen Jordan Josh Kyle Logan Malik Marcus Mason Micah Noah Quentin Reggie Trent Trey Tyler Xavier Zach'.split(' ');
   var LAST = 'Adams Banks Bell Brooks Carter Coleman Cruz Dawson Ellis Fields Foster Gaines Greer Hayes Holland Jennings Lambert Mayfield Mercer Monroe Nash Okafor Parrish Porter Reyes Rhodes Sampson Sutton Tate Vance Walker Whitfield Woods York'.split(' ');
@@ -87,12 +98,12 @@
   // ---- league ----
   // Two full round robins of nine clubs: 18 weeks, 16 games and two byes each.
   function schedule() {
-    var ring = [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(function () { return Math.random() - 0.5; }), first = [];
-    ring.push(-1);
-    for (var r = 0; r < 9; r++) {
+    var ring = CLUBS.map((_, i) => i).sort(function () { return Math.random() - 0.5; }), first = [];
+    if (ring.length % 2) ring.push(-1);
+    for (var r = 0; r < ring.length - 1; r++) {
       var games = [];
-      for (var i = 0; i < 5; i++) {
-        var a = ring[i], b = ring[9 - i], flip = (r + i) % 2;
+      for (var i = 0; i < ring.length / 2; i++) {
+        var a = ring[i], b = ring[ring.length - 1 - i], flip = (r + i) % 2;
         if (a >= 0 && b >= 0) games.push({ home: flip ? b : a, away: flip ? a : b, h: null, a: null });
       }
       first.push(games);
@@ -112,7 +123,7 @@
     var s = C.create(user, 'Coach', Date.now() >>> 0);
     var used = {};
     s.teams = s.teams.map(function (roster, id) {
-      if (id > 8) return [];
+      if (id >= CLUBS.length) return [];
       return roster.map(function (p) {
         var first, last;
         do { first = FIRST[rnd(FIRST.length)]; last = LAST[rnd(LAST.length)]; } while (used[first + last] && Object.keys(used).length < 900);
@@ -197,7 +208,7 @@
     });
     // The home screen sits over the game; put it away for the match.
     if (window.RBC27Home) window.RBC27Home.close();
-    var options = { ufl: true, cfl: true };
+    var options = { ufl: true, cfl: canadian };
     if (state.me && me) {
       options.career = { id: state.me.id, fields: me.fields };
       window.RBC27LeaguePos = me.pos;   // you control only your position
@@ -275,7 +286,7 @@
   function lum(hex) { var n = parseInt(hex, 16); return (0.299 * (n >> 16) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255; }
   // Secondary colour, unless white text or the white markers would vanish on it.
   function accent() { var c = CLUBS[state.user].secondary; return lum(c) > 0.85 ? '#969aa2' : '#' + c; }
-  function weekName(n) { return n === WEEKS + 1 ? 'SEMIFINAL' : n === WEEKS + 2 ? 'DIV. FINAL' : n >= WEEKS + 3 ? 'GREY CUP' : 'WEEK ' + n; }
+  function weekName(n) { return n === WEEKS + 1 ? 'SEMIFINAL' : n === WEEKS + 2 ? 'DIV. FINAL' : n >= WEEKS + 3 ? (canadian ? 'GREY CUP' : 'UFL FINAL') : 'WEEK ' + n; }
   // Previous, current and next week on the grey schedule band.
   function timeline() {
     var UI = window.RBC27UI, band = accent();
@@ -306,9 +317,9 @@
   }
   function hub() {
     var UI = window.RBC27UI, game = myGame(), over = state.phase === 'over', gold = '#ffda64';
-    var h = title('CFL') + pill(8, 52, record(state.user)) + pill(420, 52, 'Y' + state.year) + timeline();
+    var h = title(label) + pill(8, 52, record(state.user)) + pill(420, 52, 'Y' + state.year) + timeline();
     if (over) h += text(20, 99, 440, 'CHAMPIONS · ' + full(state.champs[state.champs.length - 1].team), 8, mid + ';color:' + gold);
-    else if (state.week > WEEKS) h += text(20, 96, 440, game ? (state.week > WEEKS + 2 ? 'THE GREY CUP' : 'PLAYOFFS') : 'NOT PLAYING THIS WEEK', 8, mid + ';color:' + gold);
+    else if (state.week > WEEKS) h += text(20, 96, 440, game ? (state.week > WEEKS + 2 ? (canadian ? 'THE GREY CUP' : 'UFL FINAL') : 'PLAYOFFS') : 'NOT PLAYING THIS WEEK', 8, mid + ';color:' + gold);
     // Standings by division. Tap the box for the other one.
     var d = page === null ? division(state.user) : page;
     var rank = standing(division(state.user)).findIndex(function (r) { return r.id === state.user; });
@@ -361,7 +372,7 @@
     return h;
   }
   function picker() {
-    var UI = window.RBC27UI, h = title('CFL') + text(40, 36, 400, 'PICK YOUR TEAM', 9, mid);
+    var UI = window.RBC27UI, h = title(label) + text(40, 36, 400, 'PICK YOUR TEAM', 9, mid);
     CLUBS.forEach(function (c, i) {
       var x = 8 + (i % 5) * 94, y = 54 + Math.floor(i / 5) * 84;
       h += UI.button(logo(i, 18, 6, 52, 34).replace('<img ', '<img class="cfl-mark" ') +
@@ -444,7 +455,7 @@
     if (screen) draw();
   }
 
-  setInterval(function () {
+  if (canadian) setInterval(function () {
     var UI = window.RBC27UI, opt = document.querySelector('[data-act="options"].rbc-ui-btn');
     if (!UI || !opt || opt.parentNode.querySelector('#rbc-cfl-btn')) return;
     opt.insertAdjacentHTML('afterend', UI.button('CFL', { attrs: { id: 'rbc-cfl-btn', style: UI.at(283, 248, 35, 14) } }));
@@ -457,7 +468,7 @@
   document.head.appendChild(css);
 
   // The field loader paints each CFL home field with the club's colours.
-  window.RBC27CFL = {
+  return {
     open: open,
     career: open,
     team: function (uid) {
@@ -466,6 +477,9 @@
     },
     state: function () { return state; }
   };
+ }
+ window.RBC27CFL = league(true);
+ window.RBC27UFL = league(false);
 })();
 
 /* CFL before the snap: receiver motion (the waggle) and the 20-second play clock. */
