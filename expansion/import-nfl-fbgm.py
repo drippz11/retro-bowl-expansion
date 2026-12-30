@@ -2,12 +2,14 @@
 
 Selectively extracts per-season rosters (24 Retro Bowl slots per club) with
 ratings derived from the fbgm career ratings, plus team looks (colors/logos)
-for seasons 2002-2026. Outputs per-season files and a combined JS index.
+for seasons 2002-2026. Also generates a season-by-season player archive from
+1967 onward, separately from the 24-slot playable lineups.
 
 Standard library only. The fbgm checkout is expected at FbgmRoot (default
 /tmp/nfl-history-fbgm); override with --fbgm.
 """
-import argparse, json, pathlib, sys
+import argparse, json, pathlib
+from urllib.parse import urlsplit
 
 RETRO_CLUBS = "BUF MIA NE NYJ DEN KC LAC LV BAL CIN CLE PIT HOU IND JAX TEN DAL NYG PHI WAS ARI LA SF SEA CHI DET GB MIN ATL CAR NO TB".split()
 # fbgm uses current abbreviations; map to Retro Bowl club index.
@@ -197,6 +199,79 @@ def build_team_looks(team_files):
     return out
 
 
+def nfl_headshot(url):
+    if not isinstance(url, str):
+        return None
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        return None
+    if parsed.scheme == "https" and parsed.netloc in {
+        "static.www.nfl.com", "a.espncdn.com", "cdn.nflverse.com",
+        "media.nfl.com", "www.pro-football-reference.com",
+    }:
+        return url
+    return None
+
+
+def write_roster_archive(team_files, output, first, last, team_ids, players):
+    archive = {year: [] for year in range(first, last + 1)}
+    appearances = {}
+    photos = {}
+    for team in team_files.values():
+        for record in team["players"]:
+            photo = nfl_headshot(record.get("img"))
+            if photo:
+                photos[record["id"]] = photo
+    for pid, name, pos, history, *_ in players:
+        if pid is None or not clean(name):
+            continue
+        for year, tid, overall, *_ in history:
+            if year not in archive or tid not in team_ids:
+                continue
+            group = appearances.setdefault((team_ids[tid], year), {})
+            group[pid] = [pid, name, pos, overall, photos.get(pid)]
+    for abbrev, team in sorted(team_files.items()):
+        seasons = {record["y"]: record for record in team["seasons"]}
+        players_by_year = {year: {} for year in archive if year in seasons}
+        for record in team["players"]:
+            pid, name = record.get("id"), clean(record.get("n"))
+            if pid is None or not name:
+                continue
+            photo = nfl_headshot(record.get("img"))
+            for season, overall, pos, *_ in record.get("s", []):
+                if season not in players_by_year:
+                    continue
+                players_by_year[season].setdefault(pid, [pid, name, pos or record.get("pos"), overall, photo])
+        for year, player_map in players_by_year.items():
+            merged = {**appearances.get((abbrev, year), {}), **player_map}
+            if not merged:
+                continue
+            roster = sorted(merged.values(), key=lambda p: (p[1].casefold(), str(p[0])))
+            look = next((look for look in team["looks"]
+                         if look["from"] <= year <= look.get("to", last)), {})
+            archive[year].append({
+                "id": abbrev,
+                "name": seasons[year].get("n") or f'{look.get("region", team["region"])} {look.get("name", team["name"])}',
+                "players": roster,
+            })
+    index = {}
+    for year, teams in archive.items():
+        if not teams:
+            continue
+        teams.sort(key=lambda team: team["name"])
+        index[year] = len(teams)
+        (output / f"nfl-roster-archive-{year}.json").write_text(
+            json.dumps({"season": year, "teams": teams}, ensure_ascii=True, separators=(",", ":")),
+            encoding="utf-8",
+        )
+    if not index or min(index) != first:
+        raise SystemExit(f"No NFL team archive available for {first}")
+    (output / "nfl-roster-archive-index.json").write_text(
+        json.dumps(index, separators=(",", ":")), encoding="utf-8",
+    )
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--fbgm", default="/tmp/nfl-history-fbgm")
@@ -210,6 +285,7 @@ def main():
     data, team_index_to_abbrev, team_files = load_fbgm(root)
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
+    write_roster_archive(team_files, out, 1967, args.start, team_index_to_abbrev, data["players"])
     # team looks
     looks = build_team_looks(team_files)
     (out / "nfl-fbgm-team-looks.json").write_text(
