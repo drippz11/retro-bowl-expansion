@@ -64,10 +64,14 @@
   return gamebreakerState(e.playerId);
  }
  function endMatch(){match=null;}
- function equipAssignedGamebreaker(playerId){
-  if(!match||playerId==null)return false;
+ function assignedGamebreaker(playerId){
+  if(playerId==null)return null;
   const assigned=list().filter(a=>a.playerId!=null&&String(a.playerId)===String(playerId)&&a.tier==='platinum'&&Number(a.rating)>=90);
   const ability=assigned.some(a=>a.ability==='route-running'||a.ability==='contested-catching')?'unstoppable':assigned.some(a=>a.ability==='power-running'||a.ability==='breakaway-speed')?'freight-train':null;
+  return ability;
+ }
+ function equipAssignedGamebreaker(playerId){
+  const ability=assignedGamebreaker(playerId);
   return ability?equipGamebreaker(playerId,ability):false;
  }
  function activeReceiverBonus(playerId,matchId){if(!match||match.id!==matchId)return 0;const s=gamebreakerState(playerId);return s?.active&&s.ability==='unstoppable'?1.5:0;}
@@ -75,7 +79,8 @@
  function profileAbilities(playerId){
   if(playerId==null)return {abilities:[],gamebreaker:null};
   const abilities=list().filter(a=>a.playerId!=null&&String(a.playerId)===String(playerId));
-  const state=gamebreakerState(playerId);
+  const assigned=assignedGamebreaker(playerId);
+  const state=gamebreakerState(playerId)||(assigned?{ability:assigned,progress:0,failures:0,active:false,target:GAMEBREAKERS[assigned].target}:null);
   return {abilities,gamebreaker:state?{...state,rule:clone(GAMEBREAKERS[state.ability])}:null};
  }
  function drawPlayerMarker(ctx,playerId,x,y,scale=1){
