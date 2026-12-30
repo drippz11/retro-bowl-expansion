@@ -284,7 +284,9 @@
   };
 
   // GML direction in degrees (0 = right, 90 = up), or null when no key is held.
+  let stick = null;
   function inputDirection() {
+    if (stick && Math.hypot(stick.x, stick.y) > 0.05) return Math.atan2(-stick.y, stick.x) * 180 / Math.PI;
     const dx = (held.right ? 1 : 0) - (held.left ? 1 : 0);
     const dy = (held.down ? 1 : 0) - (held.up ? 1 : 0);
     return dx || dy ? Math.atan2(-dy, dx) * 180 / Math.PI : null;
@@ -447,10 +449,12 @@
     const runner = safely(() => isRunner(self, ball), false);
     // Holding forward keeps the scramble boost. The game sets the force again every tick.
     if (runner && self[N.jforce] > 0 && holdingForward(self)) self[N.jforce] = Math.max(self[N.jforce], CONFIG.scrambleBoost);
+    stick = runner ? null : safely(() => window.RBUJoystick?.offerQB(self), null);
     const dir = runner ? null : inputDirection();
     const r = dir === null
       ? passThrough(self, ball, original, args, thisArg)
       : keyControl(self, ball, dir, original, args, thisArg);
+    stick = null;
     safely(() => learnRunSprite(self, ball));
     return r;
   }
@@ -544,8 +548,8 @@
     N = found.N;
     window.addEventListener('keydown', setKey(true), true);
     window.addEventListener('keyup', setKey(false), true);
-    window.addEventListener('pointerdown', () => pointer.press(), true);
-    for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => pointer.release(), true);
+    window.addEventListener('pointerdown', e => { if (!e.target?.closest?.('#rbc27-stick')) pointer.press(); }, true);
+    for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, e => { if (!e.target?.closest?.('#rbc27-stick')) pointer.release(); }, true);
     window.addEventListener('blur', () => { for (const k in held) held[k] = false; });
 
     status.hooks.physics = patchFunction('physics', found.physics, onPlayerPhysics);
