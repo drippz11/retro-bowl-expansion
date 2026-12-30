@@ -60,6 +60,7 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
   ['PRACTICE MODE','Practice with the existing exhibition engine. Exhibition games do not change franchise records, stats or schedules.','PRACTICE',null],
   ['TROPHY ROOM','View scenario completions and record championships.','TROPHIES',null],
   ['HISTORIC MOMENTS','Take over at the deciding snap or browse custom scenarios.','PLAY MOMENTS','moments'],
+  ['NFL HISTORY ARCHIVE','Browse real historical schedules, results and draft picks from 2002–2026.','NFL DATA','nflEraArchive'],
   ['NFL ROSTER ARCHIVE','Browse historical teams, players and available headshots by season.','1967 AND LATER','nflArchive'],
   ['CFL','Choose a Canadian club and play for the Grey Cup. Generated rosters.','9 TEAMS','CFL'],
   ['UFL','Play a custom 14-week spring season. Generated rosters.','8 TEAMS','UFL'],
@@ -70,7 +71,7 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
  function guide(){
   const s=screen('EXPLORE THE GAME','RETRO BOWL EXPANSION');if(!s)return false;
   add(s,'p','Choose a mode. The coach dashboard has dedicated shortcuts to league rules, recruiting or NFL franchise tools, and the optional campus or city.');
-  const g=add(s,'div',null,'fh-grid');for(const [name,desc,tag,row] of features){const c=card(g,name,desc,tag);btn(c,row==='moments'?'BROWSE MOMENTS':name==='PRACTICE MODE'?'OPEN PRACTICE':name==='TROPHY ROOM'?'OPEN TROPHY ROOM':'OPEN '+name,()=>{if(row==='CFL'||row==='UFL'){const league=root['RBC27'+row];if(!league?.open||!root.RBC27FranchiseCore||!root.RBC27UI){add(c,'p','League controls are still loading. Try again shortly.');return;}close();league.open();}else if(row==='moments'){close();history();}else if(row==='nflArchive'){close();nflArchive();}else if(row==='penalties'){if(!root.RBUPenaltySystem?.show){add(c,'p','Penalty settings are still loading.');return;}close();root.RBUPenaltySystem.show();}else if(name==='PRACTICE MODE'){close();root.RBEPracticeMode?.open?.();}else if(name==='TROPHY ROOM'){close();root.RBUTrophyRoom?.open?.();}else native(row);},true);}
+  const g=add(s,'div',null,'fh-grid');for(const [name,desc,tag,row] of features){const c=card(g,name,desc,tag);btn(c,row==='moments'?'BROWSE MOMENTS':name==='PRACTICE MODE'?'OPEN PRACTICE':name==='TROPHY ROOM'?'OPEN TROPHY ROOM':'OPEN '+name,()=>{if(row==='CFL'||row==='UFL'){const league=root['RBC27'+row];if(!league?.open||!root.RBC27FranchiseCore||!root.RBC27UI){add(c,'p','League controls are still loading. Try again shortly.');return;}close();league.open();}else if(row==='moments'){close();history();}else if(row==='nflArchive'){close();nflArchive();}else if(row==='nflEraArchive'){if(!root.RBUNFLEraData?.open){add(c,'p','Historical data is still loading.');return;}close();root.RBUNFLEraData.open();}else if(row==='penalties'){if(!root.RBUPenaltySystem?.show){add(c,'p','Penalty settings are still loading.');return;}close();root.RBUPenaltySystem.show();}else if(name==='PRACTICE MODE'){close();root.RBEPracticeMode?.open?.();}else if(name==='TROPHY ROOM'){close();root.RBUTrophyRoom?.open?.();}else native(row);},true);}
   return true;
  }
  function cancelPreview(){root.RBUExhibitionYearUI?.cancelMoment?.();preview=null;previewBar?.remove();previewBar=null;}

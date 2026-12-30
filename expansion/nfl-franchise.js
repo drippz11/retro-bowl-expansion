@@ -264,6 +264,8 @@ dialog.rbu-franchise-pixel *{box-sizing:border-box;font-family:RBUBoot,monospace
   }
   function renderSchedule(){
    main.appendChild(h('h2','SCHEDULE & RESULTS'));
+   const eraArchive=root.RBUNFLEraData;
+   if(eraArchive?.open){const historicalYear=eraArchive.yearOf(s);const compare=h('button','HISTORICAL SCHEDULE & DRAFT ARCHIVE');compare.type='button';compare.onclick=()=>eraArchive.open({year:historicalYear||2026,team:clubCode(s,club)});main.appendChild(compare);}
    const list=schedule(s,club),sc=h('div',null,'fr-scroll');main.appendChild(sc);const t=h('table');sc.appendChild(t);
    const head=h('tr');const thead=h('thead');thead.appendChild(head);t.appendChild(thead);for(const x of ['WEEK','OPPONENT','LOCATION','SCORE','RESULT'])head.appendChild(h('th',x));
    const tb=h('tbody');t.appendChild(tb);

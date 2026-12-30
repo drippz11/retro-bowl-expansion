@@ -3,6 +3,9 @@ import {join} from 'node:path';
 const base=process.argv[2];if(!base)throw Error('Game directory required');
 function patch(name,edits){const f=join(base,'js',name+'.js');let s=readFileSync(f,'utf8');for(const [a,b] of edits){if(s.split(a).length!==2)throw Error('Historical NFL/rules anchor changed: '+a.slice(0,100));s=s.replace(a,b);}writeFileSync(f,s);}
 patch('pb7bd4e3a3472db13b75d214aa17f53f420e711eb70e6bb3d8d9df99cff424289',[
+ ["  function calendar(s,places) {",`  function calendar(s,places) {
+    const historicalFixtures=root.RBUNFLEraData?.calendar(s);
+    if(historicalFixtures)return historicalFixtures;`],
  ["    opening=teams;",`    for(const roster of teams){
       const next=[0,0,0],starts=[0,64,72],sizes=[64,8,24];
       for(const p of roster){const tone=p.skin;p.portrait=starts[tone]+next[tone]++%sizes[tone];}

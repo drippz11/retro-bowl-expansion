@@ -1,3 +1,10 @@
+## V0.8.1 — NFL historical data pack and dead-ball officiating
+
+- Added an attributed nflverse factual data snapshot: 6,771 schedule records and 6,401 actual draft picks from 2002–2026. Explore Features → NFL History Archive offers season/team filters and past scores; Franchise Central links to the archive. Historical results remain separate from save results.
+- Native historical starts in 2021–2025 use real 18-week schedules; this also works as those saves advance to 2026. The canceled 2022 Buffalo–Cincinnati game remains absent. 2002–2020 schedules and all draft classes are archive-only until the older 17-week and native draft pipelines are adapted.
+- Includes the merged dead-ball penalty phase (false starts and encroachment, yellow flags and enforcement); live-ball penalties still pending.
+- Kept the pinned game engine and original assets unchanged. Vitrilx bundles were reviewed by public Git metadata, not imported without permission.
+
 ## Unreleased — live dead-ball penalties, phase 1
 
 - Wired false starts and defensive encroachment to the existing native `gameplay.beforeSnap` modifier: the snap has its adjusted line of scrimmage, down and distance before formation setup. Only live human-offense, offline ordinary plays are eligible; practice, Historic Moments, forced relineups and known CFL games remain unaffected.
