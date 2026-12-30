@@ -49,6 +49,8 @@ jobs:
           node --test expansion/college-presentation.test.mjs
           node --check expansion/pregame.js
           node expansion/patch-broadcast-settings.mjs site/retro-bowl-ultimate/game
+          node expansion/patch-difficulty-default.mjs site/retro-bowl-ultimate/game
+          node --check site/retro-bowl-ultimate/game/js/p4cb33e51cdc912fe29c0f99323ded7ba93eb1d1754cabf1c5a79df75d0e432dd.js
           node --check site/retro-bowl-ultimate/game/js/pdc8d152e984f876c2244089c26c62ee91ab90c091928a7b68ec3bf76bda0e9ae.js
           node --check expansion/broadcast-settings.js
           cp expansion/broadcast-settings.js site/retro-bowl-ultimate/game/js/expansion-broadcast-settings.js
@@ -88,6 +90,11 @@ jobs:
           python3 expansion/test-historical-exhibition.py
           python3 expansion/test-college-official.py
           python3 expansion/import-nfl-history.py --output site/retro-bowl-ultimate/game/js --start 2025 --end 2002
+          rm -rf /tmp/nfl-history-fbgm
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/JenZiMiBruh/nfl-history-fbgm.git /tmp/nfl-history-fbgm
+          git -C /tmp/nfl-history-fbgm sparse-checkout set site/data
+          python3 expansion/import-nfl-fbgm.py --fbgm /tmp/nfl-history-fbgm --output site/retro-bowl-ultimate/game/js --start 2026 --end 2002
+          node --check site/retro-bowl-ultimate/game/js/expansion-nfl-fbgm-roster-index.js
           python3 expansion/import-conference-history.py --output site/retro-bowl-ultimate/game/js/historical-conferences.json
           python3 expansion/test-master-teams.py
           python3 expansion/import-master-teams.py --game site/retro-bowl-ultimate/game --conferences site/retro-bowl-ultimate/game/js/historical-conferences.json --nfl site/retro-bowl-ultimate/game/js/expansion-nfl-roster-index.js --output site/retro-bowl-ultimate/game/js/master-teams.json
@@ -130,6 +137,8 @@ jobs:
           cp expansion/trophy-room.js site/retro-bowl-ultimate/game/js/expansion-trophy-room.js
           node --check expansion/stadium-preview.js
           cp expansion/stadium-preview.js site/retro-bowl-ultimate/game/js/expansion-stadium-preview.js
+          node --check logos.js
+          cp logos.js site/retro-bowl-ultimate/game/js/expansion-logos.js
           cp expansion/recruiting-central.js site/retro-bowl-ultimate/game/js/expansion-recruiting-central.js
           node --check expansion/career-settings.js
           node --test expansion/career-settings.test.mjs
@@ -162,6 +171,8 @@ jobs:
           cp expansion/historical-coverage.html site/historical-coverage.html
           node --check expansion/exhibition-year-ui.js
           cp expansion/exhibition-year-ui.js site/retro-bowl-ultimate/game/js/expansion-exhibition-year-ui.js
+          node --check expansion/nfl-archive-rosters.js
+          cp expansion/nfl-archive-rosters.js site/retro-bowl-ultimate/game/js/expansion-nfl-archive-rosters.js
           node --check site/retro-bowl-ultimate/game/js/menu.js
           node --check site/retro-bowl-ultimate/game/host.js
           node expansion/patch-player-stat-strip.mjs site/retro-bowl-ultimate/game
@@ -184,9 +195,14 @@ jobs:
           html = p.read_text(encoding="utf-8")
           if html.count("</body>") != 1:
               raise SystemExit("Unexpected game HTML: refusing to patch")
-          html = html.replace("</body>", '<script src="js/expansion-classic-broadcast.js"></script><script src="js/expansion-appearance.js"></script><script src="js/expansion-historical-rosters.js"></script><script src="js/expansion-imported-roster-index.js"></script><script src="js/expansion-imported-rosters.js"></script><script src="js/expansion-historical-exhibition.js"></script><script src="js/expansion-archive-1998.js"></script><script src="js/expansion-archive-1998-runtime.js"></script><script src="js/expansion-exhibition-year-ui.js"></script><script src="js/expansion-broadcast-presentation.js"></script><script src="js/expansion-stat-commentary.js"></script><script src="js/expansion-broadcast-event-data.js"></script><script src="js/expansion-ncaa-stats.js"></script><script src="js/expansion-pregame.js"></script><script src="js/expansion-coach-eras.js"></script><script src="js/expansion-historical-postseason.js"></script><script src="js/expansion-historical-moments.js"></script><script src="js/expansion-coach-roster-preview.js"></script><script src="js/expansion-nfl-roster-index.js"></script><script src="js/expansion-nfl-history.js"></script><script src="js/expansion-all-time-engine.js"></script><script src="js/expansion-dynasty-rules.js"></script><script src="js/expansion-nfl-franchise.js"></script><script src="js/expansion-world-view.js"></script><script src="js/expansion-coaching-carousel.js"></script><script src="js/expansion-player-development.js"></script><script src="js/expansion-transfer-portal.js"></script><script src="js/expansion-nfl-draft-war-room.js"></script><script src="js/expansion-finances-facilities.js"></script><script src="js/expansion-team-identities.js"></script><script src="js/expansion-offseason-calendar.js"></script><script src="js/expansion-long-term-simulation.js"></script><script src="js/expansion-practice-mode.js"></script><script src="js/expansion-practice-settings.js"></script><script src="js/expansion-trophy-room.js"></script><script src="js/expansion-stadium-preview.js"></script><script src="js/expansion-recruiting-central.js"></script><script src="js/expansion-career-settings.js"></script><script src="js/expansion-broadcast-settings.js"></script><script src="js/expansion-asset-packs.js"></script><script src="js/expansion-playbook-system.js"></script><script src="js/expansion-stadium-atmosphere.js"></script><script src="js/expansion-galaxy-options.js"></script><script src="js/expansion-coach-dashboard.js"></script><script src="js/expansion-feature-hub.js"></script><script src="js/expansion-player-stat-strip.js"></script><script src="js/expansion-cfl-mode.js"></script><script src="js/expansion-ryan-playbook.js"></script><script src="js/expansion-qb-scramble.js"></script><script src="js/expansion-pocket-blocking.js"></script><script src="js/expansion-joystick.js"></script>\n</body>', 1)
+          html = html.replace("</body>", '<script src="js/expansion-classic-broadcast.js"></script><script src="js/expansion-appearance.js"></script><script src="js/expansion-historical-rosters.js"></script><script src="js/expansion-imported-roster-index.js"></script><script src="js/expansion-imported-rosters.js"></script><script src="js/expansion-historical-exhibition.js"></script><script src="js/expansion-archive-1998.js"></script><script src="js/expansion-archive-1998-runtime.js"></script><script src="js/expansion-exhibition-year-ui.js"></script><script src="js/expansion-nfl-archive-rosters.js"></script><script src="js/expansion-broadcast-presentation.js"></script><script src="js/expansion-stat-commentary.js"></script><script src="js/expansion-broadcast-event-data.js"></script><script src="js/expansion-ncaa-stats.js"></script><script src="js/expansion-pregame.js"></script><script src="js/expansion-coach-eras.js"></script><script src="js/expansion-historical-postseason.js"></script><script src="js/expansion-historical-moments.js"></script><script src="js/expansion-coach-roster-preview.js"></script><script src="js/expansion-nfl-roster-index.js"></script><script src="js/expansion-nfl-history.js"></script><script src="js/expansion-all-time-engine.js"></script><script src="js/expansion-dynasty-rules.js"></script><script src="js/expansion-nfl-franchise.js"></script><script src="js/expansion-world-view.js"></script><script src="js/expansion-coaching-carousel.js"></script><script src="js/expansion-player-development.js"></script><script src="js/expansion-transfer-portal.js"></script><script src="js/expansion-nfl-draft-war-room.js"></script><script src="js/expansion-finances-facilities.js"></script><script src="js/expansion-team-identities.js"></script><script src="js/expansion-offseason-calendar.js"></script><script src="js/expansion-long-term-simulation.js"></script><script src="js/expansion-practice-mode.js"></script><script src="js/expansion-practice-settings.js"></script><script src="js/expansion-trophy-room.js"></script><script src="js/expansion-stadium-preview.js"></script><script src="js/expansion-logos.js"></script><script src="js/expansion-recruiting-central.js"></script><script src="js/expansion-career-settings.js"></script><script src="js/expansion-asset-packs.js"></script><script src="js/expansion-playbook-system.js"></script><script src="js/expansion-stadium-atmosphere.js"></script><script src="js/expansion-broadcast-settings.js"></script><script src="js/expansion-galaxy-options.js"></script><script src="js/expansion-coach-dashboard.js"></script><script src="js/expansion-feature-hub.js"></script><script src="js/expansion-player-stat-strip.js"></script><script src="js/expansion-cfl-mode.js"></script><script src="js/expansion-kickfix.js"></script><script src="js/expansion-realign.js"></script><script src="js/expansion-stadium.js"></script><script src="js/expansion-ryan-playbook.js"></script><script src="js/expansion-qb-scramble.js"></script><script src="js/expansion-pocket-blocking.js"></script><script src="js/expansion-joystick.js"></script>\n</body>', 1)
+
           p.write_text(html, encoding="utf-8")
           PY
+          for module in kickfix realign stadium; do
+            node --check "expansion/$module.js"
+            cp "expansion/$module.js" "site/retro-bowl-ultimate/game/js/expansion-$module.js"
+          done
           node --check expansion/cfl-mode.js
           cp expansion/cfl-mode.js site/retro-bowl-ultimate/game/js/expansion-cfl-mode.js
           node --check expansion/ryan-playbook.js
@@ -208,6 +224,33 @@ jobs:
               assert p.is_file() and p.stat().st_size > 0, f"Missing packaged asset: {p}"
           assert "RETRO BOWL EXPANSION" in (game/"index.html").read_text().upper(), "Game branding missing"
           assert "RETRO BOWL EXPANSION" in (game/"js/menu.js").read_text().upper(), "Menu branding missing"
+          PY
+          # Check every injected expansion entry point, not just selected assets.
+          python3 - <<'PY'
+          from pathlib import Path
+          from html.parser import HTMLParser
+          from collections import Counter
+          from urllib.parse import urlsplit
+          import subprocess
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.sources = []
+              def handle_starttag(self, tag, attrs):
+                  src = urlsplit(dict(attrs).get("src", "")).path
+                  if tag == "script" and src.startswith("js/expansion-"):
+                      self.sources.append(src)
+          game = Path("site/retro-bowl-ultimate/game")
+          parser = Scripts()
+          parser.feed((game / "index.html").read_text(encoding="utf-8"))
+          assert parser.sources, "No expansion scripts loaded"
+          duplicates = [p for p, count in Counter(parser.sources).items() if count > 1]
+          assert not duplicates, f"Duplicate expansion scripts: {duplicates}"
+          for src in parser.sources:
+              path = game / src
+              assert path.is_file() and path.stat().st_size, f"Missing expansion script: {src}"
+              subprocess.run(["node", "--check", str(path)], check=True)
+          print(f"Verified {len(parser.sources)} unique packaged expansion scripts")
           PY
           touch site/.nojekyll
       - uses: actions/configure-pages@v5
