@@ -98,6 +98,6 @@
   packs.sort((a,b)=>b.year-a.year);
   cache.set(uid,packs);return packs;
  }
- root.RBUImportedRosters={available,ensureFbgmIndex,onFbgmLoaded};
+ root.RBUImportedRosters={available,ensureFbgmIndex,onFbgmLoaded,clearCache:()=>cache.clear()};
  if(typeof document!=='undefined')root.RBUNFLArchiveRosters?.ensureIndex?.();
 })(window);

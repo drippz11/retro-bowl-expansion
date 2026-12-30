@@ -75,7 +75,7 @@
   const rowBtn=node('div',null,{display:'flex',gap:'8px',flexWrap:'wrap'});
   rowBtn.appendChild(button(customEdit?'HIDE CUSTOMIZER':'CUSTOMIZE LINEUP',()=>{customEdit=!customEdit;refresh();picker.querySelector('[data-custom-toggle]')?.focus();}));
   const toggle=rowBtn.querySelector('button');toggle.setAttribute('data-custom-toggle','1');
-  if(customEdit){const reset=button('RESET TO AUTO',()=>{A.customReset(team);refresh();picker.querySelector('[data-custom-toggle]')?.focus();});reset.setAttribute('data-custom-reset','1');rowBtn.appendChild(reset);}
+  if(customEdit){const reset=button('RESET TO AUTO',()=>{A.customReset(team);customEdit=!customEdit;refresh();picker.querySelector('[data-custom-toggle]')?.focus();});reset.setAttribute('data-custom-reset','1');rowBtn.appendChild(reset);}
   host.appendChild(rowBtn);
   if(!customEdit){host.appendChild(node('div','Pick real verified players by slot. Unfilled slots auto-fill with real verified players.',{fontSize:'11px',color:'#b9c7df'}));return host;}
   const grid=node('div',null,{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(230px,1fr))',gap:'8px',maxHeight:'300px',overflowY:'auto',paddingRight:'4px'});
@@ -119,7 +119,7 @@
    if(showMissing){const unavailable=node('div',null,{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(63px,1fr))',gap:'5px'});missing.forEach(y=>unavailable.appendChild(node('span',String(y),{fontSize:'11px',textAlign:'center',padding:'7px',color:'#bbc6dd',background:'#101827'})));left.appendChild(unavailable);left.appendChild(node('div','Roster data not yet available.',{fontSize:'11px',color:'#c6d3ea'}));}}
   if(preview==='all-time'&&root.RBUAllTime){
    const mSel=methodSelect(side);
-   if(mSel){const lab=node('label','ALL-TIME METHOD',{fontSize:'11px',color:'#e7ca80',display:'flex',flexDirection:'column',gap:'4px'});lab.appendChild(mSel);left.appendChild(lab);const method=root.RBUAllTime.methods.find(m=>m.id===previewMethod);if(method)left.appendChild(node('div',method.description,{fontSize:'11px',color:'#c6d3ea',lineHeight:'1.4'}));}
+   if(mSel){const lab=node('label','ALL-TIME METHOD',{fontSize:'11px',color:'#e7ca80',display:'flex',flexDirection:'column',gap:'4px'});lab.appendChild(mSel);const method=root.RBUAllTime.methods.find(m=>m.id===previewMethod);if(method)left.appendChild(node('div',method.description,{fontSize:'11px',color:'#c6d3ea',lineHeight:'1.4'}));}
   }
   layout.appendChild(left);
   const right=node('section',null,{flex:'2 1 350px',minWidth:'0',display:'flex',flexDirection:'column',gap:'10px',padding:'14px',background:'#10162cde',border:'1px solid #6c83ba',borderRadius:'9px'});
@@ -268,7 +268,7 @@
    job.years=years.slice();
    root.RBUExhibitionMatchup?.refreshRatings?.();
    job.phase=complete?'ready':'missing';
-   job.message=complete?sc.year+' lineups loaded • Press Play Game':sc.year+' lineups incomplete • Choose current rosters or dismiss';
+   job.message=complete?sc.year+' lineups loaded • Press Play Game':sc.year+' lineups incomplete • Choose current or fictional rosters';
    refresh();
   }catch(e){years.fill(CURRENT);sync();loadSelected();fail(job,e);}
  }
@@ -332,7 +332,7 @@
  root.RBUImportedRosters?.ensureFbgmIndex?.();
  root.RBUImportedRosters?.onFbgmLoaded?.(()=>{try{refresh();}catch(_){}});
  root.RBUNFLArchiveRosters?.ensureIndex?.();
- root.RBUNFLArchiveRosters?.onLoaded?.(()=>{try{refresh();}catch(_){}});
+ root.RBUNFLArchiveRosters?.onLoaded?.(()=>{try{root.RBUImportedRosters?.clearCache?.();refresh();}catch(_){}});
  root.RBUExhibitionYearUI={queueMoment,cancelMoment,beginMoment,
  momentStatus:()=>request&&({phase:request.phase,message:request.message}),
  acceptCurrent(){if(request?.phase==='missing'){request.phase='ready';request.message='Current rosters • Press Play Game';}},
