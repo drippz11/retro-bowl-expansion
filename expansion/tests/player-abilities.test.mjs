@@ -21,3 +21,14 @@ test('identity, invalid rating and stacking guards',()=>{
  assert.equal(api.receiverBonus({id:42},[{...a,rating:NaN}]),0);
  assert.equal(api.receiverBonus({name:'Test'},[a]),0);
 });
+
+test('tier scaling and validation',()=>{
+ const {api}=setup();
+ const a={id:'tier',name:'Test',playerId:42,ability:'route-running',rating:99,tier:'bronze'};
+ assert.equal(api.receiverBonus({id:42},[a]),1.25*0.35);
+ assert.equal(api.receiverBonus({id:42},[a,{...a,tier:'platinum'}]),1.25);
+ assert.equal(api.receiverBonus({id:42},[{...a,tier:'platinum'},a]),1.25);
+ assert.equal(api.add({...a,rating:100}).ok,false);
+ assert.equal(api.add({...a,tier:'unknown'}).ok,false);
+ assert.equal(api.add(a).ok,true);
+});
