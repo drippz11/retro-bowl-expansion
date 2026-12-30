@@ -32,3 +32,20 @@ test('tier scaling and validation',()=>{
  assert.equal(api.add({...a,tier:'unknown'}).ok,false);
  assert.equal(api.add(a).ok,true);
 });
+
+test('Gamebreaker activation and match isolation',()=>{
+ const {api}=setup();assert.equal(api.beginMatch('game1'),true);
+ assert.equal(api.equipGamebreaker(42,'unstoppable'),true);
+ const e={matchId:'game1',playerId:42,playId:'1',kind:'reception',yards:15};
+ assert.equal(api.recordGamebreakerEvent(e).progress,1);
+ assert.equal(api.recordGamebreakerEvent(e).progress,1);
+ assert.equal(api.recordGamebreakerEvent({...e,playId:'2',yards:14}).progress,1);
+ assert.equal(api.recordGamebreakerEvent({...e,playId:'2'}).progress,2);
+ assert.equal(api.recordGamebreakerEvent({...e,playId:'3'}).active,true);
+ assert.equal(api.recordGamebreakerEvent({...e,playId:'4',kind:'failed-target'}).active,true);
+ assert.equal(api.recordGamebreakerEvent({...e,playId:'5',kind:'failed-target'}).active,false);
+ api.endMatch();assert.equal(api.gamebreakerState(42),null);
+ api.beginMatch('game2');api.equipGamebreaker(42,'unstoppable');
+ assert.equal(api.recordGamebreakerEvent(e),null);
+ assert.equal(api.gamebreakerState(42).progress,0);
+});
