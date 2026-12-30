@@ -49,3 +49,15 @@ test('Gamebreaker activation and match isolation',()=>{
  assert.equal(api.recordGamebreakerEvent(e),null);
  assert.equal(api.gamebreakerState(42).progress,0);
 });
+
+test('active bonus and repeated match initialization',()=>{
+ const {api}=setup();api.beginMatch('g');api.equipGamebreaker(42,'unstoppable');
+ for(let i=0;i<3;i++)api.recordGamebreakerEvent({matchId:'g',playerId:42,playId:String(i),kind:'reception',yards:20});
+ assert.equal(api.activeReceiverBonus(42,'g'),1.5);
+ assert.equal(api.activeReceiverBonus(42,'other'),0);
+ assert.equal(api.activeReceiverBonus(43,'g'),0);
+ api.beginMatch('g');api.equipGamebreaker(42,'unstoppable');
+ assert.equal(api.gamebreakerSnapshot().players[0].active,true);
+ assert.equal(api.equipGamebreaker(42,'shutdown'),false);
+ api.endMatch();assert.equal(api.activeReceiverBonus(42,'g'),0);
+});
