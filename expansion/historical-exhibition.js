@@ -5,8 +5,6 @@
  const slots=['QB','RB','WR','WR','WR','TE','OL','OL','OL','OL','OL','DL','DL','DL','DL','OLB','OLB','MLB','DB','DB','S','S','K','P'];
  const selected=[null,null];let serial=0;
  const stats=['speed','strength','skill','stamina'];
- // Each native row has eight faces. The renderer aliases rows 5 and 6
- // of the first group to one sprite, so only include that sprite once.
  const portraitRows=[[0,0],[0,1],[0,2],[0,3],[0,4],[0,5],[0,7],[0,8],[1,0],[2,0],[2,1],[2,2]];
  const portraitCount=portraitRows.length*8;
  function applyPortraits(pack,players){
@@ -22,9 +20,6 @@
    const id=root.RBC27FaceScans?.rosterId?.(pack.teamUid,players[i].name);
    if(id && pack.players[i].origin==='historical')players[i].rb_facescan_id=id;
   }
-  // Keep authored slots stable as new seasons are added. Imported packs use
-  // the persistent appearance registry keyed by stable player ID; older packs
-  // without the registry keep deterministic, collision-free team defaults.
   const missing=[];
   const sourcedSkin=i=>pack.players[i].origin==='historical'?root.RBUAppearance?.historicalSkin?.(players[i].name,pack.players[i].pos,pack.players[i].selectedSeason??pack.players[i].season??pack.year):undefined;
   pack.players.forEach((p,i)=>{
@@ -106,8 +101,6 @@
    return x;
   }catch(_){return null;}
  }
- // Confirm the native loader actually materialized the selected 24-player
- // roster; a nonempty list alone can be a stale/current-year fallback.
  function verifyLoaded(side,list){
   const expected=selected[side];
   try{
