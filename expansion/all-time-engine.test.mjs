@@ -83,3 +83,13 @@ test('NFL all-time engine builds from all 32 nflverse club openings without chan
  const st2=A.status({sport:'nfl',club:'BUF',name:'Buffalo Bills'});
  assert.equal(st2.name,'Buffalo Bills');
 });
+
+test('full source pool adds genuine eligible specialists from incomplete season lineups',()=>{
+ const root=makeRoot(),A=root.RBUAllTime,uid=777;
+ root.RBUHistoricalPacks=[pack(uid,'Source College',2025,basePlayers('source',7).filter(p=>p.pos!=='P'))];
+ assert.equal(A.available(uid),null);
+ const source='https://example.test/official-roster';
+ assert.equal(A.ingestTeamPool(uid,{version:1,teamUid:uid+1,players:[['verified-p','Real','Punter',21,['P'],2024,source]]}),0);
+ assert.equal(A.ingestTeamPool(uid,{version:1,teamUid:uid,players:[['fictional:1','Fake','Punter',21,['P'],2024,source],['verified-p','Real','Punter',21,['P'],2024,source]]}),1);
+ const lineup=A.build(uid);assert.equal(lineup.players[23].id,'verified-p');assert.equal(lineup.players[23].source,source);assert.equal(lineup.players.length,24);
+});

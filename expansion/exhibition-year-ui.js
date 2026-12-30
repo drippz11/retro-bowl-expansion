@@ -47,7 +47,9 @@
   if(returnFocus)selects[side]?.focus?.();
   error='';customEdit=false;
  }
- function open(i){side=i;preview=years[i];previewMethod=methods[i];showMissing=false;customEdit=false;error='';bar.inert=true;picker.style.display='flex';picker.scrollTop=0;refresh();picker.querySelector('[aria-pressed=true]')?.focus();}
+ function open(i){side=i;preview=years[i];previewMethod=methods[i];showMissing=false;customEdit=false;error='';bar.inert=true;picker.style.display='flex';picker.scrollTop=0;refresh();picker.querySelector('[aria-pressed=true]')?.focus();
+  const requestedUid=uid(i);root.RBUAllTime?.loadTeamPool?.(requestedUid)?.then(count=>{if(count&&side===i&&uid(i)===requestedUid&&picker?.style.display!=='none')refresh();});
+ }
  function apply(){
   const old=years[side],oldMethod=methods[side];years[side]=preview;methods[side]=previewMethod;
   const result=loadSelected();

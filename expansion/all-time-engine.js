@@ -18,7 +18,8 @@
  const METHODS=Object.freeze(Object.fromEntries(METHOD_LIST.map(m=>[m.id,m])));
  const CUSTOM_KEY='rb_expansion_alltime_custom_v1';
  const NFL_CLUBS='BUF MIA NE NYJ DEN KC LAC LV BAL CIN CLE PIT HOU IND JAX TEN DAL NYG PHI WAS ARI LA SF SEA CHI DET GB MIN ATL CAR NO TB'.split(' ');
- const memory={};const poolCache=new Map();const buildCache=new Map();
+ const memory={};const poolCache=new Map();const buildCache=new Map(),sourcePools=new Map(),pendingPools=new Map();
+ const sourceRatings={QB:[6,5,7,7],RB:[7,6,7,7],WR:[7,5,7,7],TE:[6,7,6,7],OL:[4,8,6,7],DL:[5,8,6,7],OLB:[6,7,6,7],MLB:[6,7,6,7],DB:[7,5,7,7],S:[7,6,7,7],K:[4,6,6,6],P:[4,6,6,6]};
  function storage(){try{const s=root.localStorage;if(s){const k='__rbe_alltime_probe';s.setItem(k,'1');s.removeItem(k);return s;}}catch(_){}return null;}
  function loadCustom(){const s=storage();if(!s)return memory.custom&&typeof memory.custom==='object'?memory.custom:(memory.custom={});try{const v=JSON.parse(s.getItem(CUSTOM_KEY)||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch(_){return {};}}
  function saveCustom(data){const s=storage();if(s){try{s.setItem(CUSTOM_KEY,JSON.stringify(data));return true;}catch(_){}}memory.custom=data;return false;}
@@ -65,6 +66,31 @@
   if(sport==='college'&&root.RBUCoachEras?.profile){try{const id=root.RBUCoachEras.profile(year)?.postseasonFormat?.id;if(id)return id;}catch(_){}}
   return (Math.floor((year-1998)/5)*5)+'-'+((Math.floor((year-1998)/5)*5)+4);
  }
+ function nativePoolUid(ref){if(!ref)return null;if(ref.sport==='college')return ref.uid;const clubs=root.RBUNFLHistory?.clubs?.()||NFL_CLUBS,idx=clubs.indexOf(ref.club);return idx<0?null:900000+idx;}
+ function ingestTeamPool(uid,data){
+  if(!Number.isSafeInteger(uid)||uid<0||data?.version!==1||data.teamUid!==uid||!Array.isArray(data.players)||data.players.length>100000)return 0;
+  const entries=[];
+  for(const row of data.players){
+   if(!Array.isArray(row)||row.length!==7)continue;
+   const [id,first,last,age,roles,season,source]=row;
+   if(!Number.isInteger(season)||season<1998||season>2026||!Array.isArray(roles))continue;
+   if([id,first,last].some(v=>typeof v!=='string'||/^(?:unknown|none|null|na|nan|player|placeholder)$/i.test(v.trim())))continue;
+   for(const pos of new Set(roles)){
+    const bars=sourceRatings[pos];if(!bars)continue;
+    const e=entryFromPlayer({id,first,last,age,pos,source,origin:'historical',ratings:{speed:bars[0],strength:bars[1],skill:bars[2],stamina:bars[3]}},season,'position-estimate');
+    if(e)entries.push(e);
+   }
+  }
+  if(entries.length){sourcePools.set(uid,entries);poolCache.clear();buildCache.clear();}
+  return entries.length;
+ }
+ function loadTeamPool(team){
+  const uid=nativePoolUid(parseTeam(team));if(uid==null||typeof root.fetch!=='function')return Promise.resolve(0);
+  if(sourcePools.has(uid))return Promise.resolve(sourcePools.get(uid).length);
+  if(pendingPools.has(uid))return pendingPools.get(uid);
+  const task=Promise.resolve().then(()=>root.fetch('js/all-time-pools/'+uid+'.json')).then(r=>r.ok?r.json():null).then(data=>ingestTeamPool(uid,data)).catch(()=>0).finally(()=>pendingPools.delete(uid));
+  pendingPools.set(uid,task);return task;
+ }
  function getPool(team,options){
   const ref=parseTeam(team);if(!ref)return {ref:null,entries:[],seasons:[],teamName:'',packs:[]};
   if(poolCache.has(ref.key))return poolCache.get(ref.key);
@@ -102,6 +128,14 @@
      }
     }
    }
+  }
+  for(const e of sourcePools.get(nativePoolUid(ref))||[]){
+   // Supplemental records preserve actual team membership and position. Existing
+   // authored entries retain their ratings when the same player/season is known.
+   const k=e.season+'|'+e.id+'|'+e.pos;
+   const existing=bySeason.get(e.season+'|'+e.id);
+   if(existing?.pos===e.pos)continue;
+   if(!bySeason.has(k))bySeason.set(k,e);
   }
   const entries=[...bySeason.values()];
   const pool={ref,teamName,entries,seasons:[...new Set(entries.map(e=>e.season))].sort((a,b)=>a-b),packs};
@@ -242,7 +276,7 @@
   return {ok:rejected.length===0,rejected,picks:clean};
  }
  function customReset(team){const ref=parseTeam(team);if(!ref)return false;const all=loadCustom();if(!(ref.key in all))return false;delete all[ref.key];saveCustom(all);buildCache.clear();return true;}
- const api={slots:Object.freeze(SLOTS.slice()),methods:METHOD_LIST,parseTeam,pool:getPool,status,build,available,candidates,customGet,customSet,customReset,customKey:CUSTOM_KEY};
+ const api={slots:Object.freeze(SLOTS.slice()),methods:METHOD_LIST,parseTeam,pool:getPool,status,build,available,candidates,loadTeamPool,ingestTeamPool,customGet,customSet,customReset,customKey:CUSTOM_KEY};
  root.RBUAllTime=api;
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:null);

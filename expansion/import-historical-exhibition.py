@@ -149,17 +149,38 @@ def lineup(pool):
     for i in sorted(range(len(SLOTS)),key=lambda i:(len(candidates[i]),i)):
         if not assign(i,set()):return None
     return [[chosen[i][0],chosen[i][1],chosen[i][2],chosen[i][4]] for i in range(len(SLOTS))]
+def add_alltime_pool(target,uid,year,source,pool):
+    # Keep all source-backed players, not just the 24 chosen for season play.
+    # One candidate can qualify at several closely related native positions.
+    if not isinstance(source,str) or not source.startswith("https://"):return
+    bucket=target[uid]
+    for row in pool.values():
+        if len(row)<5:continue
+        pid,first,last,position,age_value=row[:5]
+        roles=[slot for slot in dict.fromkeys(SLOTS) if position in ALIASES[slot]]
+        if not roles or not pid or not first or not last or not isinstance(age_value,int) or not 17<=age_value<=50:continue
+        if any(str(x).strip().lower() in ("","na","nan","unknown","none","null") for x in (pid,first,last)):continue
+        key=(year,pid,position)
+        bucket.setdefault(key,[pid,first,last,age_value,roles,year,source])
+
+def write_alltime_pools(output,pools):
+    folder=output/"all-time-pools";folder.mkdir(parents=True,exist_ok=True)
+    for uid,bucket in pools.items():
+        rows=list(bucket.values())
+        if rows:(folder/(str(uid)+".json")).write_text(json.dumps({"version":1,"teamUid":uid,"players":rows},ensure_ascii=True,separators=(",",":")),encoding="utf-8")
+    print("All-time source candidate pools:",len(pools),"teams;",sum(len(b) for b in pools.values()),"player-season-position records")
+
 def main():
     p=argparse.ArgumentParser();p.add_argument("--game",required=True,type=Path);p.add_argument("--output",required=True,type=Path);p.add_argument("--start",type=int,default=2025);p.add_argument("--end",type=int,default=2004);a=p.parse_args()
     if not 2004<=a.end<=a.start<=2025:p.error("Supported source years: 2004–2025")
-    teams=native_teams(a.game);divisions=native_divisions(a.game);index=defaultdict(list);counts=Counter();errors=[]
+    teams=native_teams(a.game);divisions=native_divisions(a.game);index=defaultdict(list);counts=Counter();errors=[];alltime=defaultdict(dict)
     years=list(range(a.end,a.start+1))
     def load(y):return y,extract(fetch(CFBD+str(y)+".csv"),y,"cfbd")
     with ThreadPoolExecutor(max_workers=4) as executor:
         for year,rosters in executor.map(load,years):
             for key,pool in rosters.items():
                 if key not in teams:continue
-                uid,name=teams[key];players=lineup(pool)
+                uid,name=teams[key];add_alltime_pool(alltime,uid,year,CFBD+str(year)+".csv",pool);players=lineup(pool)
                 if players:index[uid].append([year,name,"cfbd",players]);counts[year]+=1
     # Supplement years for which the NCAA published its roster archives.
     # Keep the pinned CFBD source usable even if a supplemental asset is absent.
@@ -173,6 +194,7 @@ def main():
             for key,pool in rosters.items():
                 if key not in teams:continue
                 uid,name=teams[key]
+                add_alltime_pool(alltime,uid,year,NCAA_HISTORY+"ncaa_mfb_rosters/ncaa_mfb_rosters_"+str(year)+".csv.gz",pool)
                 if any(r[0]==year for r in index[uid]):continue
                 players=lineup(pool)
                 if players:index[uid].append([year,name,"ncaa-history",players]);counts[year]+=1
@@ -189,6 +211,7 @@ def main():
             entry["note"]="No matching native school";continue
         uid,name=teams[key]
         pool,raw,missing=official_pool(season)
+        add_alltime_pool(alltime,uid,year,source,pool)
         entry["players"]=raw;entry["validPositions"]=len(pool);entry["missingPositions"]=missing
         if any(r[0]==year for r in index[uid]):
             entry["complete"]=True;entry["note"]="Season already covered by CFBD/NCAA source";continue
@@ -205,6 +228,7 @@ def main():
         for key,pool in extract(fetch(NCAA+"all.csv"),2025,"ncaa").items():
             if key not in teams:continue
             uid,name=teams[key]
+            add_alltime_pool(alltime,uid,2025,NCAA+"all.csv",pool)
             if any(r[0]==2025 for r in index[uid]):continue
             players=lineup(pool)
             if players:index[uid].append([2025,name,"ncaa",players]);counts[2025]+=1
@@ -224,5 +248,6 @@ def main():
     if errors:print("Supplement download issues:",json.dumps(errors))
     a.output.parent.mkdir(parents=True,exist_ok=True)
     a.output.write_text("window.RBUImportedRosterIndex="+json.dumps(index,ensure_ascii=True,separators=(",",":"))+";\n",encoding="utf-8")
+    write_alltime_pools(a.output.parent,alltime)
     print("Historical exhibition import:",sum(counts.values()),"lineups across",len(index),"native teams;",dict(sorted(counts.items())))
 if __name__=="__main__":main()
