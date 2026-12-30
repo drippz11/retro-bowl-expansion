@@ -15,7 +15,7 @@ concurrency:
   group: pages
   cancel-in-progress: false
 env:
-  EXPANSION_RELEASE: '0.8.7'
+  EXPANSION_RELEASE: '0.8.8'
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -82,6 +82,9 @@ jobs:
           node expansion/patch-fair-catch.mjs site/retro-bowl-ultimate/game
           node --check expansion/patch-fair-catch.mjs
           node --check site/retro-bowl-ultimate/game/js/p5db43cb599862baefc23c14f5ba7bc8545bb50c9791e17f59071330acc49a23e.js
+          node expansion/patch-special-teams-penalties.mjs site/retro-bowl-ultimate/game
+          node --check expansion/patch-special-teams-penalties.mjs
+          node --check site/retro-bowl-ultimate/game/js/p506fdb843a6599f0ac55b881f155bf25102065ab0ea61919fb99367b165fc48f.js
           node --test expansion/historical-postseason.test.mjs
           node expansion/patch-historical-postseason.mjs site/retro-bowl-ultimate/game
           node --check site/retro-bowl-ultimate/game/js/pc29b5af3c46522429bb0aaab42edb406895c54961b76309f06328619ef74803c.js

@@ -1,5 +1,6 @@
-/* Penalty System. Centralized penalty and officiating engine.
-   Settings and catalog; live dead-ball enforcement below. */
+/* Penalty System. Centralized penalty catalog, settings UI and live
+   officiating engine. The live engine owns every flag, decision, enforcement,
+   score/stat protection step and native reformation. */
 (function(root){
  'use strict';
  if(root.RBUPenaltySystem)return;
@@ -14,19 +15,38 @@
  const DEFENSIVE=['defensive-holding','defensive-pass-interference','illegal-contact','roughing-the-passer','roughing-the-kicker','running-into-kicker','face-mask','horse-collar','unnecessary-roughness','targeting'];
  const SPECIAL_TEAMS=['kickoff-out-of-bounds','fair-catch-interference','illegal-block','holding-st','illegal-touching-st','kickoff-formation'];
  const OTHER=['unsportsmanlike-conduct','delay-of-game-other','sideline-interference','disqualification'];
- const ALL_PENALTIES=[].concat(PRE_SNAP,OFFENSIVE,DEFENSIVE,SPECIAL_TEAMS,OTHER);
+ // Illegal hands to the face is a defensive foul in the live engine. Keep it
+ // in one category only so the catalog never lists a rule twice.
+ const OFF=OFFENSIVE.filter(id=>id!=='illegal-hands-to-face');
+ const DEF=DEFENSIVE.concat(['illegal-hands-to-face']);
+ const ALL_PENALTIES=[].concat(PRE_SNAP,OFF,DEF,SPECIAL_TEAMS,OTHER);
 
  const LEAGUES=['nfl','ncaa','highschool','cfl','ufl'];
  const ENFORCEMENT=['previous-spot','end-of-run','spot-foul','half-distance','automatic-first-down','loss-of-down','replay-down'];
+ const LEAGUE_LABELS={nfl:'NFL',ncaa:'NCAA college',highschool:'High school (NFHS)',ufl:'UFL',cfl:'CFL (field adapter pending)'};
 
- function validate(p){if(!p||typeof p!=='object'||Array.isArray(p))return null;const out={};if(p.enabled!=null)out.enabled=!!p.enabled;if(p.playClock!=null)out.playClock=!!p.playClock;if(p.grounding!=null)out.grounding=!!p.grounding;if(p.refereeCloseup!=null)out.refereeCloseup=!!p.refereeCloseup;if([25,40].includes(p.clockSeconds))out.clockSeconds=p.clockSeconds;if(p.frequency!=null&&Number.isFinite(Number(p.frequency)))out.frequency=Math.max(0,Math.min(100,Number(p.frequency)));if(p.league!=null&&LEAGUES.includes(p.league))out.league=p.league;if(p.preset!=null)out.preset=String(p.preset);if(p.sliders!=null&&typeof p.sliders==='object'&&!Array.isArray(p.sliders)){const sl={};for(const k of ALL_PENALTIES){if(p.sliders[k]!=null&&Number.isFinite(Number(p.sliders[k])))sl[k]=Math.max(0,Math.min(100,Number(p.sliders[k])));}out.sliders=sl;}return Object.keys(out).length?out:null;}
-
- function get(){return Object.assign({enabled:true,frequency:50,league:'nfl',preset:'balanced',sliders:{},playClock:true,clockSeconds:40,grounding:true,refereeCloseup:true},validate(load())||{});}
+ function validate(p){
+  if(!p||typeof p!=='object'||Array.isArray(p))return null;const out={};
+  if(p.enabled!=null)out.enabled=!!p.enabled;if(p.playClock!=null)out.playClock=!!p.playClock;
+  if(p.grounding!=null)out.grounding=!!p.grounding;if(p.refereeCloseup!=null)out.refereeCloseup=!!p.refereeCloseup;
+  if([25,40].includes(p.clockSeconds))out.clockSeconds=p.clockSeconds;
+  if(p.frequency!=null&&Number.isFinite(Number(p.frequency)))out.frequency=Math.max(0,Math.min(100,Number(p.frequency)));
+  if(p.league!=null&&LEAGUES.includes(p.league))out.league=p.league;
+  if(p.eraYear==='auto'||p.eraYear===null)out.eraYear=null;
+  else if(p.eraYear!=null&&Number.isFinite(Number(p.eraYear))){const y=Math.round(Number(p.eraYear));if(y>=2002&&y<=2026)out.eraYear=y;}
+  if(p.preset!=null)out.preset=String(p.preset);
+  if(p.sliders!=null&&typeof p.sliders==='object'&&!Array.isArray(p.sliders)){const sl={};for(const k of ALL_PENALTIES){if(p.sliders[k]!=null&&Number.isFinite(Number(p.sliders[k])))sl[k]=Math.max(0,Math.min(100,Number(p.sliders[k])));}out.sliders=sl;}
+  return Object.keys(out).length?out:null;
+ }
+ function get(){return Object.assign({enabled:true,frequency:50,league:'nfl',eraYear:null,preset:'balanced',sliders:{},playClock:true,clockSeconds:40,grounding:true,refereeCloseup:true},validate(load())||{});}
  function set(p){const v=validate(p);if(!v)return {ok:false,error:'invalid-penalties'};const merged={...get(),...v};if(v.sliders)merged.sliders={...get().sliders,...v.sliders};if(!save(merged))return {ok:false,error:'storage-unavailable'};return {ok:true,penalties:clone(merged)};}
  function clear(){const s=storage();if(s)s.removeItem(KEY);return {ok:true};}
 
- function penaltyInfo(id){const info={id,category:ALL_PENALTIES.includes(id)?(PRE_SNAP.includes(id)?'pre-snap':OFFENSIVE.includes(id)?'offensive':DEFENSIVE.includes(id)?'defensive':SPECIAL_TEAMS.includes(id)?'special-teams':'other'):null};return info;}
- function listByCategory(cat){if(cat==='pre-snap')return PRE_SNAP.slice();if(cat==='offensive')return OFFENSIVE.slice();if(cat==='defensive')return DEFENSIVE.slice();if(cat==='special-teams')return SPECIAL_TEAMS.slice();if(cat==='other')return OTHER.slice();return ALL_PENALTIES.slice();}
+ function penaltyInfo(id){
+  const info={id,category:ALL_PENALTIES.includes(id)?(PRE_SNAP.includes(id)?'pre-snap':OFF.includes(id)?'offensive':DEF.includes(id)?'defensive':SPECIAL_TEAMS.includes(id)?'special-teams':'other'):null};
+  return info;
+ }
+ function listByCategory(cat){if(cat==='pre-snap')return PRE_SNAP.slice();if(cat==='offensive')return OFF.slice();if(cat==='defensive')return DEF.slice();if(cat==='special-teams')return SPECIAL_TEAMS.slice();if(cat==='other')return OTHER.slice();return ALL_PENALTIES.slice();}
 
  const CSS='dialog.rbps-overlay{position:fixed;inset:0;width:min(92vw,480px);height:auto;max-height:88vh;margin:auto;border:3px solid #f5d078;padding:0;overflow:auto;background:linear-gradient(150deg,#26334c,#132033);font:14px system-ui,sans-serif;color:#fff;box-shadow:6px 6px #090f1d}dialog.rbps-overlay::backdrop{background:rgba(0,0,0,.78)}.rbps-panel{padding:22px}.rbps-title{color:#f5d078;font:20px RBUBoot,monospace;margin:0 0 18px}.rbps-row{padding:12px 0;border-bottom:1px solid #53657a;font-size:14px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}.rbps-row input{accent-color:#f5d078}.rbps-row select{background:#14263d;color:white;padding:8px;border:1px solid #b4c4d7}.rbps-btn{background:#f5d078;color:#102033;border:2px solid #fff0c5;padding:12px 16px;margin-top:14px;cursor:pointer;font:12px RBUBoot,monospace;min-height:42px}.rbps-note{color:#c6d2e4;font-size:13px;line-height:1.5}';
  let dialog=null, controls=null;
@@ -41,6 +61,13 @@
   const enabled=check('Penalties enabled','enabled');
   const frequencyRow=add(panel,'label','Penalty frequency (dead and live ball)','rbps-row'),frequency=add(frequencyRow,'input');frequency.type='range';frequency.min=0;frequency.max=100;frequency.step=5;
   const value=add(frequencyRow,'span','');frequency.oninput=()=>value.textContent=frequency.value;frequency.onchange=()=>change('frequency',Number(frequency.value));
+  const leagueRow=add(panel,'label','League rule set','rbps-row'),league=add(leagueRow,'select');
+  for(const id of LEAGUES){const opt=add(league,'option',LEAGUE_LABELS[id]||id.toUpperCase());opt.value=id;}
+  league.onchange=()=>{const r=set({league:league.value});msg.textContent=r.ok?'Saved':'Could not save settings.';refresh();};
+  const eraRow=add(panel,'label','Rules era (2002-2026)','rbps-row'),era=add(eraRow,'select');
+  const auto=add(era,'option','Auto (current game year)');auto.value='auto';
+  for(let y=2026;y>=2002;y--){const opt=add(era,'option',String(y));opt.value=String(y);}
+  era.onchange=()=>{const r=set({eraYear:era.value==='auto'?null:Number(era.value)});msg.textContent=r.ok?'Saved':'Could not save settings.';refresh();};
   const playClock=check('Play clock enabled','playClock');
   const clockRow=add(panel,'label','Play clock length','rbps-row'),clock=add(clockRow,'select');for(const n of [40,25]){const opt=add(clock,'option',n+' seconds');opt.value=String(n);}clock.onchange=()=>change('clockSeconds',Number(clock.value));
   const refereeCloseup=check('Referee close-up','refereeCloseup');
@@ -49,8 +76,8 @@
   const boothRow=add(panel,'label','Booth review window','rbps-row'),boothMinutes=add(boothRow,'select');for(const n of [1,2,3,4]){const opt=add(boothMinutes,'option',n+(n===1?' minute':' minutes'));opt.value=String(n);}boothMinutes.onchange=()=>{const r=root.RBUReplayReview?.set?.({boothFinalMinutes:Number(boothMinutes.value)});msg.textContent=r?.ok?'Saved':'Review settings unavailable.';};
   const challengeRow=add(panel,'label','Coach challenges per game','rbps-row'),challenges=add(challengeRow,'select');for(const n of [0,1,2,3]){const opt=add(challenges,'option',n===0?'Off':String(n));opt.value=String(n);}challenges.onchange=()=>{const r=root.RBUReplayReview?.set?.({challengesPerGame:Number(challenges.value)});msg.textContent=r?.ok?'Saved':'Review settings unavailable.';};
   const fairRow=add(panel,'label','Fair catch on punt returns','rbps-row'),fairCatch=add(fairRow,'input');fairCatch.type='checkbox';fairCatch.onchange=()=>{const r=root.RBUFairCatch?.set?.({fairCatch:fairCatch.checked});msg.textContent=r?.ok?'Saved':'Fair catch settings unavailable.';};
-  add(panel,'p','Live offline offense: false starts and encroachment before the snap; offensive holding, pass interference, illegal formation, illegal block in the back, defensive holding, defensive pass interference and roughing the passer during the play. A yellow flag is thrown during live plays, then you accept or decline the penalty at the whistle. Intentional grounding is enforced automatically with loss of down. Reviewable flags can be challenged, and booth reviews run automatically in the final minutes of a half and on scoring plays or turnovers. Delay of game is deterministic and ignores random frequency.','rbps-note');
-  const msg=add(panel,'p','','rbps-note');msg.setAttribute('role','status');controls={enabled,frequency,value,playClock,clock,refereeCloseup,grounding,reviews,boothMinutes,challenges,fairCatch,msg};
+  add(panel,'p','Live offline offense rules: false start, offside, neutral zone infraction, encroachment, delay of game, illegal formation, motion, shift and too many players before the snap. Live-ball flags cover offensive and defensive holding, pass interference, illegal block in the back, illegal contact, illegal hands to the face, roughing the passer and kicker, running into the kicker, face mask, horse-collar, targeting, unnecessary roughness, illegal use of hands, ineligible receiver downfield, illegal touching, illegal forward pass, unsportsmanlike conduct, intentional grounding and special-teams rules. You accept or decline at the whistle; offsetting fouls replay the down automatically, and intentional grounding, illegal forward pass and illegal touching use loss of down. Accepted penalties restore pre-snap score and player statistics. League and era enforcement follows NFL, NCAA and high school rules from 2002-2026; UFL uses its current profile. CFL stays disabled until its field adapter is verified. Reviewable flags can be challenged, and booth reviews run automatically in the final minutes of a half and on scoring plays or turnovers. Delay of game is deterministic and ignores random frequency.','rbps-note');
+  const msg=add(panel,'p','','rbps-note');msg.setAttribute('role','status');controls={enabled,frequency,value,league,era,playClock,clock,refereeCloseup,grounding,reviews,boothMinutes,challenges,fairCatch,msg};
   function change(k,v){const result=set({[k]:v});msg.textContent=result.ok?'Saved':'Could not save settings.';refresh();}
   const back=add(panel,'button','CLOSE','rbps-btn');back.type='button';back.onclick=close;
   o.addEventListener('cancel',e=>{e.preventDefault();close();});
@@ -58,27 +85,43 @@
   for(const event of ['keydown','keyup','keypress','pointerdown','pointerup','mousedown','mouseup'])o.addEventListener(event,e=>e.stopPropagation());
   d.body.appendChild(o);return o;
  }
- function refresh(){if(!controls)return false;const s=get();controls.enabled.checked=s.enabled;controls.frequency.value=s.frequency;controls.value.textContent=s.frequency;controls.playClock.checked=s.playClock;controls.clock.value=String(s.clockSeconds);controls.refereeCloseup.checked=s.refereeCloseup;if(controls.grounding)controls.grounding.checked=s.grounding!==false;const rr=root.RBUReplayReview?.get?.();if(rr&&controls.reviews){controls.reviews.checked=rr.boothReviews!==false;if(controls.boothMinutes)controls.boothMinutes.value=String(rr.boothFinalMinutes??2);controls.challenges.value=String(rr.challengesPerGame??2);}const fc=root.RBUFairCatch?.get?.();if(fc&&controls.fairCatch)controls.fairCatch.checked=fc.fairCatch!==false;return true;}
+ function refresh(){if(!controls)return false;const s=get();controls.enabled.checked=s.enabled;controls.frequency.value=s.frequency;controls.value.textContent=s.frequency;controls.league.value=s.league;controls.era.value=s.eraYear==null?'auto':String(s.eraYear);controls.playClock.checked=s.playClock;controls.clock.value=String(s.clockSeconds);controls.refereeCloseup.checked=s.refereeCloseup;if(controls.grounding)controls.grounding.checked=s.grounding!==false;const rr=root.RBUReplayReview?.get?.();if(rr&&controls.reviews){controls.reviews.checked=rr.boothReviews!==false;if(controls.boothMinutes)controls.boothMinutes.value=String(rr.boothFinalMinutes??2);controls.challenges.value=String(rr.challengesPerGame??2);}const fc=root.RBUFairCatch?.get?.();if(fc&&controls.fairCatch)controls.fairCatch.checked=fc.fairCatch!==false;return true;}
  function show(){const o=buildUI();if(!o)return false;refresh();if(o.open)return true;try{o.showModal();return true;}catch(_){close();return false;}}
  function close(){const o=dialog;dialog=controls=null;if(!o)return;try{if(o.open)o.close();}catch(_){}o.remove();}
  function toggle(){if(dialog?.open)close();else return show();}
 
- root.RBUPenaltySystem={penalties:()=>ALL_PENALTIES.slice(),preSnap:()=>PRE_SNAP.slice(),offensive:()=>OFFENSIVE.slice(),defensive:()=>DEFENSIVE.slice(),specialTeams:()=>SPECIAL_TEAMS.slice(),other:()=>OTHER.slice(),leagues:()=>LEAGUES.slice(),enforcement:()=>ENFORCEMENT.slice(),penaltyInfo,listByCategory,validate,get,set,clear,show,close,toggle,refresh};
+ root.RBUPenaltySystem={penalties:()=>ALL_PENALTIES.slice(),preSnap:()=>PRE_SNAP.slice(),offensive:()=>OFF.slice(),defensive:()=>DEF.slice(),specialTeams:()=>SPECIAL_TEAMS.slice(),other:()=>OTHER.slice(),leagues:()=>LEAGUES.slice(),enforcement:()=>ENFORCEMENT.slice(),penaltyInfo,listByCategory,validate,get,set,clear,show,close,toggle,refresh};
 })(window);
-/* Expansion live officiating phase 1: simulated dead-ball fouls only.
-   The native beforeSnap modifier owns formation setup. Change its inputs,
-   never undo a completed play or award/remove points after the fact. */
+/* Expansion live officiating engine.
+   The native beforeSnap modifier owns formation setup. Pre-snap fouls change
+   the upcoming snap's inputs. Live-ball fouls are thrown while the play runs,
+   then accepted or declined at the whistle before the next native formation.
+   The engine is the single owner of penalty rolls and reformation. */
 (function(root){
  'use strict';
  if(root.RBULivePenalties)return;
  const OWNER='expansion/dead-ball-penalties';
+ const LEAGUES=['nfl','ncaa','highschool','cfl','ufl'];
+ const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+ const rating=(v,fallback=50)=>v!=null&&Number.isFinite(Number(v))?clamp(Number(v),0,100):fallback;
+ function validDraw(v){return Number.isFinite(v)&&v>=0&&v<1;}
+ const YEAR_MIN=2002,YEAR_MAX=2026;
+
+ // Pre-snap dead-ball rules. Order is significant for deterministic draws:
+ // false start is first, encroachment second.
  const RULES={
   'false-start':{label:'False start',side:'offense',yards:5,risk:'false-start'},
   'encroachment':{label:'Encroachment',side:'defense',yards:5,risk:'offside'},
-  'delay-of-game':{label:'Delay of game',side:'offense',yards:5,manual:true}
+  'delay-of-game':{label:'Delay of game',side:'offense',yards:5,manual:true},
+  'offside':{label:'Offside',side:'defense',yards:5,risk:'offside'},
+  'neutral-zone-infractions':{label:'Neutral zone infraction',side:'defense',yards:5,risk:'offside'},
+  'illegal-formation':{label:'Illegal formation',side:'offense',yards:5,risk:'false-start'},
+  'illegal-motion':{label:'Illegal motion',side:'offense',yards:5,risk:'illegal-motion'},
+  'illegal-shift':{label:'Illegal shift',side:'offense',yards:5,risk:'illegal-shift'},
+  'too-many-players':{label:'Too many players on the field',side:'defense',yards:5,risk:'too-many-players',autoFirst:true}
  };
- // Live-ball fouls. These are detected after the snap, shown with a yellow
- // flag while the play continues, then accepted or declined at the whistle.
+ // Live-ball rules. The first seven entries and their order are preserved so
+ // saved states, review tables and existing draws keep their meaning.
  const LIVE_RULES={
   'offensive-holding':{label:'Offensive holding',side:'offense',yards:10,risk:'offensive-holding'},
   'offensive-pass-interference':{label:'Offensive pass interference',side:'offense',yards:10,risk:'offensive-pass-interference'},
@@ -86,30 +129,152 @@
   'illegal-formation':{label:'Illegal formation',side:'offense',yards:5,risk:'false-start'},
   'defensive-holding':{label:'Defensive holding',side:'defense',yards:5,risk:'defensive-holding',autoFirst:true},
   'defensive-pass-interference':{label:'Defensive pass interference',side:'defense',yards:15,risk:'defensive-pass-interference',autoFirst:true,spotFoul:true},
-  'roughing-the-passer':{label:'Roughing the passer',side:'defense',yards:15,risk:'roughing-the-passer',autoFirst:true}
+  'roughing-the-passer':{label:'Roughing the passer',side:'defense',yards:15,risk:'roughing-the-passer',autoFirst:true},
+  'illegal-contact':{label:'Illegal contact',side:'defense',yards:5,risk:'illegal-contact',autoFirst:true},
+  'illegal-hands-to-face':{label:'Illegal hands to the face',side:'defense',yards:5,risk:'illegal-hands-to-face',autoFirst:true},
+  'roughing-the-kicker':{label:'Roughing the kicker',side:'defense',yards:15,risk:'roughing-the-kicker',autoFirst:true,specialTeams:true},
+  'running-into-kicker':{label:'Running into the kicker',side:'defense',yards:5,risk:'running-into-kicker',autoFirst:true,specialTeams:true},
+  'fair-catch-interference':{label:'Fair catch interference',side:'defense',yards:15,risk:'fair-catch-interference',autoFirst:true,specialTeams:true},
+  'kickoff-out-of-bounds':{label:'Kickoff out of bounds',side:'offense',yards:5,risk:'kickoff-out-of-bounds',specialTeams:true},
+  'illegal-block':{label:'Illegal block',side:'offense',yards:10,risk:'illegal-block',specialTeams:true},
+  'holding-st':{label:'Holding on special teams',side:'offense',yards:10,risk:'holding-st',specialTeams:true},
+  'illegal-touching-st':{label:'Illegal touching on special teams',side:'offense',yards:5,risk:'illegal-touching-st',specialTeams:true},
+  'kickoff-formation':{label:'Kickoff formation',side:'offense',yards:5,risk:'kickoff-formation',specialTeams:true},
+  'face-mask':{label:'Face mask',side:'defense',yards:15,risk:'face-mask',autoFirst:true,endOfRun:true},
+  'horse-collar':{label:'Horse-collar tackle',side:'defense',yards:15,risk:'horse-collar',autoFirst:true,endOfRun:true},
+  'targeting':{label:'Targeting',side:'defense',yards:15,risk:'targeting',autoFirst:true,endOfRun:true},
+  'unnecessary-roughness':{label:'Unnecessary roughness',side:'defense',yards:15,risk:'unnecessary-roughness',autoFirst:true,endOfRun:true,bothSides:true},
+  'unsportsmanlike-conduct':{label:'Unsportsmanlike conduct',side:'defense',yards:15,risk:'unsportsmanlike-conduct',autoFirst:true,bothSides:true},
+  'illegal-forward-pass':{label:'Illegal forward pass',side:'offense',yards:5,risk:'illegal-forward-pass',lossOfDown:true},
+  'illegal-use-of-hands':{label:'Illegal use of hands',side:'offense',yards:10,risk:'illegal-use-of-hands'},
+  'ineligible-receiver-downfield':{label:'Ineligible receiver downfield',side:'offense',yards:5,risk:'ineligible-receiver-downfield'},
+  'illegal-touching':{label:'Illegal touching',side:'offense',yards:5,risk:'illegal-touching',lossOfDown:true}
  };
- const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
- const rating=(v,fallback=50)=>v!=null&&Number.isFinite(Number(v))?clamp(Number(v),0,100):fallback;
- function enforce(id,situation){
-  const rule=RULES[id];
-  if(!rule||!situation)return null;
+ const GROUNDING_RULES={
+  'intentional-grounding':{label:'Intentional grounding',side:'offense',yards:10,risk:'intentional-grounding',lossOfDown:true}
+ };
+
+ // League rule profiles. Defaults describe the modern NFL. League/base values
+ // apply first, then the matching era entry from ERA_RULES.
+ const LEAGUE_BASE={
+  nfl:{},
+  ncaa:{
+   'illegal-contact':{disabled:true},
+   'defensive-holding':{yards:10,autoFirst:false},
+   'defensive-pass-interference':{yards:15,spotFoul:true,spotFoulCap:15,autoFirst:true},
+   'offensive-pass-interference':{yards:15},
+   'targeting':{yards:15,autoFirst:true,ejection:true},
+   'horse-collar':{yards:15,autoFirst:true},
+   'illegal-hands-to-face':{yards:5,autoFirst:true},
+   'intentional-grounding':{yards:10,lossOfDown:true},
+   'illegal-touching':{yards:5,lossOfDown:true},
+   'illegal-forward-pass':{yards:5,lossOfDown:true},
+   'fair-catch-interference':{yards:15,autoFirst:true},
+   'running-into-kicker':{yards:5,autoFirst:true},
+   'roughing-the-kicker':{yards:15,autoFirst:true},
+   'face-mask':{yards:15,autoFirst:true},
+   'unnecessary-roughness':{yards:15,autoFirst:true},
+   'unsportsmanlike-conduct':{yards:15,autoFirst:true},
+   'roughing-the-passer':{yards:15,autoFirst:true}
+  },
+  highschool:{
+   'offside':{disabled:true},
+   'neutral-zone-infractions':{disabled:true},
+   'illegal-contact':{disabled:true},
+   'defensive-holding':{yards:10,autoFirst:false},
+   'defensive-pass-interference':{yards:15,spotFoul:false,autoFirst:false},
+   'offensive-pass-interference':{yards:15},
+   'illegal-hands-to-face':{yards:10,autoFirst:false},
+   'illegal-use-of-hands':{yards:10},
+   'face-mask':{yards:15,autoFirst:false},
+   'horse-collar':{yards:15,autoFirst:false},
+   'targeting':{yards:15,autoFirst:false,ejection:false},
+   'unnecessary-roughness':{yards:15,autoFirst:false},
+   'unsportsmanlike-conduct':{yards:15,autoFirst:false},
+   'roughing-the-passer':{yards:15,autoFirst:true},
+   'roughing-the-kicker':{yards:15,autoFirst:true},
+   'running-into-kicker':{yards:5,autoFirst:false},
+   'fair-catch-interference':{yards:15,autoFirst:false},
+   'intentional-grounding':{yards:5,lossOfDown:true},
+   'illegal-touching':{yards:5,lossOfDown:true},
+   'illegal-forward-pass':{yards:5,lossOfDown:true},
+   'too-many-players':{yards:5,autoFirst:false}
+  },
+  ufl:{
+   'illegal-contact':{yards:5,autoFirst:true},
+   'defensive-holding':{yards:5,autoFirst:true},
+   'defensive-pass-interference':{yards:15,spotFoul:true,autoFirst:true},
+   'offensive-pass-interference':{yards:10},
+   'intentional-grounding':{yards:10,lossOfDown:true},
+   'targeting':{yards:15,autoFirst:true,ejection:true},
+   'horse-collar':{yards:15,autoFirst:true}
+  },
+  cfl:{}
+ };
+ const ERA_RULES={
+  nfl:{
+   'horse-collar':[{from:2005,enabled:true},{from:2002,enabled:false}],
+   'targeting':[{from:2013,enabled:true,ejection:false},{from:2002,enabled:false}]
+  },
+  ncaa:{
+   'defensive-holding':[{from:2022,autoFirst:true},{from:2002,autoFirst:false}],
+   'offensive-pass-interference':[{from:2026,yards:10},{from:2002,yards:15}],
+   'horse-collar':[{from:2008,enabled:true},{from:2002,enabled:false}],
+   'targeting':[{from:2013,enabled:true,ejection:true},{from:2008,enabled:true,ejection:false},{from:2002,enabled:false}]
+  },
+  highschool:{
+   'horse-collar':[{from:2009,enabled:true},{from:2002,enabled:false}],
+   'targeting':[{from:2014,enabled:true},{from:2002,enabled:false}]
+  },
+  ufl:{
+   'horse-collar':[{from:2005,enabled:true},{from:2002,enabled:false}],
+   'targeting':[{from:2013,enabled:true,ejection:true},{from:2002,enabled:false}]
+  }
+ };
+
+ function leagueOf(cfg){const l=cfg&&cfg.league;return LEAGUES.includes(l)?l:'nfl';}
+ function configuredYear(cfg){if(cfg&&cfg.eraYear!=null){const n=Number(cfg.eraYear);if(Number.isFinite(n))return clamp(Math.round(n),YEAR_MIN,YEAR_MAX);}return null;}
+ function currentYear(league){
+  try{const y=Number(root.RBUDynastyRules?.year?.(league==='ncaa'||league==='highschool'?'college':'nfl'));if(Number.isFinite(y)&&y>0)return clamp(Math.round(y),YEAR_MIN,YEAR_MAX);}catch(_){}
+  try{const s=root.RBC27ProLeague?.state?.();const y=Number(s?.year);if(Number.isFinite(y)&&y>0)return clamp(Math.round(y),YEAR_MIN,YEAR_MAX);}catch(_){}
+  try{const m=root.RBC27?.master?.();const y=Number(m?.gmlyear);if(Number.isFinite(y)&&y>0)return clamp(Math.round(y),YEAR_MIN,YEAR_MAX);}catch(_){}
+  return YEAR_MAX;
+ }
+ function eraYear(cfg,league){const y=configuredYear(cfg);return y!=null?y:currentYear(leagueOf(cfg));}
+ function effectiveRule(id,table,cfg,year){
+  const base=table&&table[id];if(!base)return null;
+  const lg=leagueOf(cfg);if(lg==='cfl')return null;
+  const rule={...base};
+  const lb=LEAGUE_BASE[lg]&&LEAGUE_BASE[lg][id];
+  if(lb){if(lb.disabled)return null;Object.assign(rule,lb);}
+  const versions=ERA_RULES[lg]&&ERA_RULES[lg][id];
+  if(versions){let picked=null;for(const v of versions){if(year>=v.from){picked=v;break;}}if(!picked||picked.enabled===false)return null;Object.assign(rule,picked);}
+  delete rule.disabled;delete rule.enabled;
+  return rule;
+ }
+ function baseRule(id){return RULES[id]||LIVE_RULES[id]||GROUNDING_RULES[id]||null;}
+ function validSituation(s){return !!s&&[s.spot,s.down,s.distance,s.possession].every(Number.isFinite)&&s.spot>-50&&s.spot<50&&[1,2,3,4].includes(s.down)&&[0,1].includes(s.possession)&&s.distance>0&&s.distance<=50-s.spot+0.01;}
+
+ // ---- Dead-ball enforcement --------------------------------------------
+ function enforce(id,situation,opts={}){
+  if(!validSituation(situation))return null;
+  const cfg=opts&&opts.config?opts.config:(opts&&opts.league?opts:(root.RBUPenaltySystem?.get?.()||{league:'nfl'}));
+  const year=eraYear(cfg,leagueOf(cfg));
+  const rule=effectiveRule(id,RULES,cfg,year);if(!rule)return null;
   const {spot,down,distance,possession}=situation;
-  if(![spot,down,distance,possession].every(Number.isFinite)||spot<=-50||spot>=50||
-    ![1,2,3,4].includes(down)||![0,1].includes(possession)||distance<=0||distance>50-spot+0.01)return null;
   const offensive=rule.side==='offense';
   const room=offensive?spot+50:50-spot;
-  // Half the distance when the assessed yardage exceeds half the distance to
-  // the penalized team's goal. Preserve fractional yard lines near the goal.
   const yards=Math.min(rule.yards,room/2);
   const nextSpot=spot+(offensive?-yards:yards);
-  const firstDown=!offensive&&yards>=distance;
-  return {id,label:rule.label,side:offensive?possession:1-possession,offensive,
-   yards,halfDistance:yards<rule.yards,firstDown,spot:nextSpot,
-   down:firstDown?1:down,distance:firstDown?Math.min(10,50-nextSpot):
-    distance+(offensive?yards:-yards),possession};
+  const firstDown=!offensive&&(!!rule.autoFirst||yards>=distance-1e-9);
+  const nextDistance=firstDown?Math.min(10,Math.max(1,50-nextSpot)):(offensive?distance+yards:Math.max(1,distance-yards));
+  return {id,label:rule.label,side:offensive?possession:1-possession,offensive,yards,requestedYards:rule.yards,
+   halfDistance:yards<rule.yards-1e-9,firstDown,automaticFirstDown:firstDown&&!offensive&&!!rule.autoFirst,
+   spot:nextSpot,down:firstDown?1:down,distance:nextDistance,possession,
+   live:false,replayDown:offensive,lossOfDown:false,turnoverOnDowns:false,ejection:!!rule.ejection};
  }
  function chance(id,config,context={}){
-  const rule=RULES[id]||LIVE_RULES[id];if(!rule||rule.manual||!config?.enabled)return 0;
+  const base=baseRule(id);if(!base||base.manual||!config?.enabled)return 0;
   const intelligence=context.intelligence||{};
   if(intelligence.enabled===false)return 0;
   let risk=Number(context.risk);
@@ -120,62 +285,127 @@
  }
  function select(situation,config,context,random=Math.random){
   if(!config?.enabled)return null;
-  // One draw per formation, and at most one dead-ball flag.
-  const draw=random();if(!Number.isFinite(draw)||draw<0||draw>=1)return null;
-  let cursor=0;
+  const draw=random();if(!validDraw(draw))return null;
+  const year=eraYear(config,leagueOf(config));let cursor=0;
   for(const id of Object.keys(RULES)){
-   if(RULES[id].manual)continue;
-   const event=enforce(id,situation);if(!event)continue;
+   const rule=effectiveRule(id,RULES,config,year);if(!rule||rule.manual)continue;
+   const event=enforce(id,situation,{config});if(!event)continue;
    cursor+=chance(id,config,context?.[id]||{});
    if(draw<cursor)return event;
   }
   return null;
  }
- // Apply a live-ball foul to the pre-snap situation. Offensive fouls repeat
- // the down from the previous spot. Defensive fouls with automatic first
- // down advance the ball and reset the chains; pass interference can use the
- // spot of the foul supplied by the play result.
- function enforceLive(id,previous,opts={}){
-  const rule=LIVE_RULES[id];
-  if(!rule||!previous)return null;
+
+ // ---- Live-ball enforcement --------------------------------------------
+ function applyLiveRule(id,rule,previous,opts={}){
+  if(!validSituation(previous))return null;
   const {spot,down,distance,possession}=previous;
-  if(![spot,down,distance,possession].every(Number.isFinite)||spot<=-50||spot>=50||
-    ![1,2,3,4].includes(down)||![0,1].includes(possession)||distance<=0||distance>50-spot+0.01)return null;
-  const offensive=rule.side==='offense';
-  let yards,nextSpot,firstDown=false;
+  const side=opts.side==='offense'||opts.side==='defense'?opts.side:rule.side;
+  const offensive=side==='offense';
   if(offensive){
-   // Half-distance when backing up would cross the offense's own goal line.
-   yards=Math.min(rule.yards,Math.max(0,(spot+50)/2));
-   nextSpot=clamp(spot-yards,-49,49);
+   const requested=rule.yards;
+   const room=Math.max(0,(spot+50)/2);
+   const yards=Math.min(requested,room);
+   const nextSpot=clamp(spot-yards,-49,49);
+   const halfDistance=yards<requested-1e-9;
+   const lossOfDown=!!rule.lossOfDown;
+   if(lossOfDown&&down===4){
+    const oppSpot=-nextSpot,goal=Math.max(1,50-oppSpot),newDistance=Math.min(10,goal);
+    return {id,label:rule.label,side:possession,offensive:true,yards,requestedYards:requested,halfDistance,
+     firstDown:false,automaticFirstDown:false,spot:oppSpot,down:1,distance:newDistance,possession:1-possession,
+     live:true,replayDown:false,lossOfDown:true,turnoverOnDowns:true,ejection:!!rule.ejection,
+     accept:{spot:oppSpot,down:1,distance:newDistance,possession:1-possession}};
+   }
    const newDistance=Math.min(99,distance+yards);
-   return {id,label:rule.label,side:possession,offensive:true,yards,halfDistance:yards<rule.yards,
-    firstDown:false,spot:nextSpot,down,distance:newDistance,possession,live:true,replayDown:true,
-    automaticFirstDown:false,accept:{spot:nextSpot,down,distance:newDistance,possession}};
+   const newDown=lossOfDown?down+1:down;
+   return {id,label:rule.label,side:possession,offensive:true,yards,requestedYards:requested,halfDistance,
+    firstDown:false,automaticFirstDown:false,spot:nextSpot,down:newDown,distance:newDistance,possession,
+    live:true,replayDown:!lossOfDown,lossOfDown,turnoverOnDowns:false,ejection:!!rule.ejection,
+    accept:{spot:nextSpot,down:newDown,distance:newDistance,possession}};
   }
-  // Defensive foul: spot of the foul for pass interference, otherwise the
-  // previous spot. Never advance beyond the 1-yard line.
-  const room=Math.max(0,50-spot);
-  const requested=rule.spotFoul&&Number.isFinite(Number(opts.foulSpot))?
-   clamp(Number(opts.foulSpot),spot,49):Math.min(49,spot+rule.yards);
-  nextSpot=clamp(requested,spot,49);
-  yards=Math.abs(nextSpot-spot);
-  firstDown=!!rule.autoFirst||yards>=distance;
+  // Defensive fouls: spot fouls use the foul spot (with an optional league
+  // cap), end-of-run fouls use the end spot when it is beyond the snap, and
+  // all other defensive penalties use the previous spot. Half-distance is
+  // enforced only for yardage penalties, never for a spot foul.
+  let nextSpot=spot,yards=0,halfDistance=false;
+  if(rule.spotFoul){
+   let target=spot+rule.yards;
+   if(Number.isFinite(Number(opts.foulSpot))){target=clamp(Number(opts.foulSpot),spot,49);if(Number.isFinite(Number(rule.spotFoulCap)))target=Math.min(target,spot+Number(rule.spotFoulCap));}
+   nextSpot=clamp(target,spot,49);yards=nextSpot-spot;
+  }else{
+   let base=spot;
+   if(rule.endOfRun&&Number.isFinite(Number(opts.endSpot)))base=Math.max(spot,clamp(Number(opts.endSpot),-49,49));
+   const available=Math.max(0,(50-base)/2);
+   const assessed=Math.min(rule.yards,available);
+   nextSpot=clamp(base+assessed,spot,49);yards=nextSpot-spot;halfDistance=assessed<rule.yards-1e-9;
+  }
+  const firstDown=!!rule.autoFirst||yards>=distance-1e-9;
   const newDistance=firstDown?Math.min(10,Math.max(1,50-nextSpot)):Math.max(1,distance-yards);
-  return {id,label:rule.label,side:1-possession,offensive:false,yards,halfDistance:rule.spotFoul?false:yards<rule.yards,
-   firstDown,spot:nextSpot,down:firstDown?1:down,distance:newDistance,possession,live:true,replayDown:false,
-   automaticFirstDown:!!rule.autoFirst,accept:{spot:nextSpot,down:firstDown?1:down,distance:newDistance,possession}};
+  return {id,label:rule.label,side:1-possession,offensive:false,yards,requestedYards:rule.yards,halfDistance,
+   firstDown,automaticFirstDown:!!rule.autoFirst,spot:nextSpot,down:firstDown?1:down,distance:newDistance,possession,
+   live:true,replayDown:false,lossOfDown:false,turnoverOnDowns:false,ejection:!!rule.ejection,
+   spotFoul:!!rule.spotFoul,endOfRun:!!rule.endOfRun,
+   accept:{spot:nextSpot,down:firstDown?1:down,distance:newDistance,possession}};
+ }
+ function enforceLive(id,previous,opts={}){
+  if(!previous)return null;
+  let cfg=opts&&opts.config;if(!cfg||typeof cfg!=='object')cfg=root.RBUPenaltySystem?.get?.()||{league:'nfl'};
+  const year=opts&&Number.isFinite(Number(opts.year))?clamp(Math.round(Number(opts.year)),YEAR_MIN,YEAR_MAX):eraYear(cfg,leagueOf(cfg));
+  const table=id==='intentional-grounding'?GROUNDING_RULES:LIVE_RULES;
+  const rule=effectiveRule(id,table,cfg,year);if(!rule)return null;
+  return applyLiveRule(id,rule,previous,{...opts,config:cfg,year});
+ }
+ function groundingEvent(previous,opts={}){return enforceLive('intentional-grounding',previous,opts);}
+ function selectLiveDraw(previous,config,context,draw,opts={}){
+  if(!config?.enabled||!validDraw(draw))return null;
+  const year=eraYear(config,leagueOf(config));let cursor=0;
+  for(const id of Object.keys(LIVE_RULES)){
+   const rule=effectiveRule(id,LIVE_RULES,config,year);if(!rule)continue;
+   if(rule.specialTeams&&!opts.specialTeams)continue;
+   const event=enforceLive(id,previous,{...opts,config});if(!event)continue;
+   cursor+=chance(id,config,context?.[id]||{});
+   if(draw<cursor)return event;
+  }
+  return null;
  }
  function selectLive(previous,config,context,random=Math.random){
   if(!config?.enabled)return null;
-  const draw=random();if(!Number.isFinite(draw)||draw<0||draw>=1)return null;
-  let cursor=0;
+  const draw=random();return selectLiveDraw(previous,config,context,draw,{});
+ }
+ function selectLiveSideDraw(previous,config,context,draw,side,opts={}){
+  if(!config?.enabled||!validDraw(draw))return null;
+  const year=eraYear(config,leagueOf(config));let cursor=0;
   for(const id of Object.keys(LIVE_RULES)){
-   const event=enforceLive(id,previous);if(!event)continue;
+   const rule=effectiveRule(id,LIVE_RULES,config,year);if(!rule)continue;
+   if(rule.specialTeams&&!opts.specialTeams)continue;
+   if(!rule.bothSides&&rule.side!==side)continue;
+   const event=enforceLive(id,previous,{...opts,config,side});if(!event)continue;
    cursor+=chance(id,config,context?.[id]||{});
    if(draw<cursor)return event;
   }
   return null;
  }
+ function offsettingEvent(offense,defense,previous){
+  return {id:'offsetting',label:'Offsetting penalties',offsetting:true,offense,defense,side:null,offensive:null,
+   live:true,yards:0,spot:previous.spot,down:previous.down,distance:previous.distance,possession:previous.possession,
+   firstDown:false,automaticFirstDown:false,replayDown:true,lossOfDown:false,ejection:false,
+   offsettingPenalties:[offense,defense],
+   accept:{spot:previous.spot,down:previous.down,distance:previous.distance,possession:previous.possession}};
+ }
+ // Two distinct draws let both teams commit a foul on the same snap. A stubbed
+ // random function that returns one repeated value keeps the historical
+ // single-table selection used by deterministic tests and saved replay logic.
+ function rollLive(previous,config,context,random=Math.random,opts={}){
+  if(!config?.enabled)return null;
+  const first=random();if(!validDraw(first))return null;
+  let second;try{second=random();}catch(_){second=first;}
+  if(!validDraw(second)||second===first)return selectLiveDraw(previous,config,context,first,opts);
+  const offense=selectLiveSideDraw(previous,config,context,first,'offense',opts);
+  const defense=selectLiveSideDraw(previous,config,context,second,'defense',opts);
+  if(offense&&defense)return offsettingEvent(offense,defense,previous);
+  return offense||defense;
+ }
+
  const lastFormation=new WeakMap();
  const history=new WeakMap();
  let installed=false;
@@ -194,16 +424,11 @@
   }
   return [1,2].includes(Number(c.gmlstate))&&!c.rbLivePunt&&!c.rbCpuTwoPointLive&&[1,2,3,4].includes(Number(c.gmldown))&&
     [0,1].includes(Number(c.gmlpossession))&&[0,1].includes(Number(c.gmlhuman_team))&&
-    // In phase 1, only ordinary live human-offense formations. CPU simulated
-    // possession needs its own atomic enforcement point.
+    // CPU simulated possession needs its own atomic enforcement point.
     Number(c.gmlpossession)===Number(c.gmlhuman_team);
  }
- function situation(c){return {spot:Number(c.gmlscrimmage),down:Number(c.gmldown),
-  distance:Number(c.gmlyards),possession:Number(c.gmlpossession)};}
- function key(c){
-  return [c.gmlquarter,c.gmlminutes,c.gmlseconds,c.gmlpossession,c.gmldown,
-    c.gmlscrimmage,c.gmlyards,c.gmlteam_score?.[0],c.gmlteam_score?.[1]].join('|');
- }
+ function situation(c){return {spot:Number(c.gmlscrimmage),down:Number(c.gmldown),distance:Number(c.gmlyards),possession:Number(c.gmlpossession)};}
+ function key(c){return [c.gmlquarter,c.gmlminutes,c.gmlseconds,c.gmlpossession,c.gmldown,c.gmlscrimmage,c.gmlyards,c.gmlteam_score?.[0],c.gmlteam_score?.[1]].join('|');}
  function contexts(table=RULES){
   const intelligence=root.RBUIntelligentPenalties?.get?.()||{};
   const globalFrequency=root.RBUGameplaySliders?.get?.()?.penalties;
@@ -216,18 +441,16 @@
   return out;
  }
  function yardText(n){return Number.isInteger(n)?String(n):String(Math.round(n*10)/10);}
- // Only arm the clock after an actual native formation; changing the
- // play call or forcing a relineup must not replenish the available time.
+ function ordinal(down){return ({1:'first',2:'second',3:'third',4:'fourth'}[down]||down);}
+
+ // ---- Play clock -------------------------------------------------------
  const clockState=new WeakMap();
  let currentClock=null,clockNode=null,clockTimer=null;
  function now(){return root.performance?.now?.()??Date.now();}
  function noteFormation(ctx){
   const c=ctx?.cont;if(!c||!supported({...ctx,force:false}))return;
-  const prev=clockState.get(c);
-  if(prev?.reforming)return;
-  const signature=key(c);
-  const config=root.RBUPenaltySystem?.get?.();
-  const regular=config?.clockSeconds===25?25:40;
+  const prev=clockState.get(c);if(prev?.reforming)return;
+  const signature=key(c),config=root.RBUPenaltySystem?.get?.(),regular=config?.clockSeconds===25?25:40;
   const changed=prev&&(prev.possession!==c.gmlpossession||prev.quarter!==c.gmlquarter||prev.timeouts!==c.gmltimeouts||prev.timeouts2!==c.gmltimeouts_p2);
   if(prev&&!changed&&(ctx.force||prev.signature===signature&&prev.ball&&Number(prev.ball.gmlstate)===0)){prev.other=ctx.other??prev.other;return;}
   clockState.set(c,{signature,other:ctx.other,remaining:(changed?25:regular)*1000,last:null,ball:null,reforming:false,possession:c.gmlpossession,quarter:c.gmlquarter,timeouts:c.gmltimeouts,timeouts2:c.gmltimeouts_p2});
@@ -240,23 +463,17 @@
  function clockDisplay(seconds){
   const d=root.document;if(!d?.body)return;
   if(seconds===null){if(clockNode)clockNode.hidden=true;return;}
-  if(!clockNode){
-   clockNode=d.createElement('div');clockNode.id='rbe-play-clock';clockNode.setAttribute('aria-label','Play clock');
-   clockNode.style.cssText='position:fixed;top:clamp(52px,13vh,96px);right:max(12px,env(safe-area-inset-right));z-index:2147482800;background:#121c2b;border:2px solid #d0dce9;padding:6px 10px;color:white;text-align:center;font:12px RBUBoot,monospace;pointer-events:none;box-shadow:3px 3px #080c14;line-height:1.4;font-variant-numeric:tabular-nums';
-   d.body.appendChild(clockNode);
-  }
+  if(!clockNode){clockNode=d.createElement('div');clockNode.id='rbe-play-clock';clockNode.setAttribute('aria-label','Play clock');
+   clockNode.style.cssText='position:fixed;top:clamp(52px,13vh,96px);right:max(12px,env(safe-area-inset-right));z-index:2147482800;background:#121c2b;border:2px solid #d0dce9;padding:6px 10px;color:white;text-align:center;font:12px RBUBoot,monospace;pointer-events:none;box-shadow:3px 3px #080c14;line-height:1.4;font-variant-numeric:tabular-nums';d.body.appendChild(clockNode);}
   clockNode.hidden=false;clockNode.textContent='PLAY CLOCK  '+String(seconds).padStart(2,'0');clockNode.style.color=seconds<=5?'#ff6258':seconds<=10?'#ffcf65':'#fff';
  }
  function delay(c,state){
   const cfg=root.RBUPenaltySystem?.get?.();
-  // Do not mutate field state without a working native reformation function.
   if(!cfg?.enabled||!cfg.playClock||!supported({cont:c})||typeof root.gml_Script_s_set_up_play!=='function'||!getBall()||Number(getBall().gmlstate)!==0)return false;
-  const old=situation(c),event=enforce('delay-of-game',old);if(!event)return false;
+  const old=situation(c),event=enforce('delay-of-game',old,{config:cfg});if(!event)return false;
   state.reforming=true;
   try{
    c.gmlscrimmage=event.spot;c.gmldown=event.down;c.gmlyards=event.distance;
-   // Force a fresh native formation at the adjusted spot; no action result,
-   // no consumed down, no added score, no replay of completed plays.
    root.gml_Script_s_set_up_play(c,state.other??c,true);
   }catch(e){
    c.gmlscrimmage=old.spot;c.gmldown=old.down;c.gmlyards=old.distance;
@@ -270,7 +487,7 @@
   try{
    const c=root.RBC27?.controller?.(),cfg=root.RBUPenaltySystem?.get?.(),b=getBall();
    try{liveTick(c,Math.random,at);}catch(_){}
-   if(currentClock&&currentClock!==c){let old=clockState.get(currentClock);if(old)old.last=null;}
+   if(currentClock&&currentClock!==c){const old=clockState.get(currentClock);if(old)old.last=null;}
    currentClock=c||null;
    const state=c&&clockState.get(c);
    if(!state||!cfg?.playClock||!cfg.enabled||cfg.league==='cfl'||!supported({cont:c})||Number(c.gmlstate)!==2||Number(c.gmlkicking)!==0||!b||Number(b.gmlstate)!==0){
@@ -285,14 +502,31 @@
    const seconds=Math.ceil(state.remaining/1000);clockDisplay(seconds);return seconds;
   }catch(e){clockDisplay(null);return null;}
  }
+
+ // ---- Announcements and native overlays --------------------------------
  function announce(event){
+  if(!event)return '';
+  if(event.offsetting){
+   const o=event.offense||event.offsettingPenalties?.[0]||{},d=event.defense||event.offsettingPenalties?.[1]||{};
+   let text='Offsetting penalties: '+(o.label||'Offense foul')+' on the offense and '+(d.label||'Defense foul')+' on the defense. Replay '+ordinal(event.down)+' down.';
+   if(event.nullifiedScore)text+=' Touchdown nullified.';
+   return text;
+  }
+  if(event.resultText)return event.resultText;
   if(event.overturned)return event.label+' overturned on review. No penalty.';
   if(event.declined)return event.label+' declined. The play stands.';
-  if(event.lossOfDown)return event.label+', offense. '+yardText(event.yards)+'-yard penalty'+
-    (event.halfDistance?', half the distance to the goal':'')+'. Loss of down.'+(event.turnoverOnDowns?' Turnover on downs.':'');
-  const outcome=event.offensive?'Replay '+(Number.isFinite(Number(event.down))?({1:'first',2:'second',3:'third',4:'fourth'}[event.down]||event.down):'')+' down.':(event.firstDown?'First down.':'Same down.');
-  return event.label+', '+(event.offensive?'offense':'defense')+'. '+yardText(event.yards)+'-yard penalty'+
-    (event.halfDistance?', half the distance to the goal':'')+'. '+(event.firstDown?'First down.':outcome);
+  if(event.lossOfDown)return event.label+', offense. '+yardText(event.yards)+'-yard penalty'+(event.halfDistance?', half the distance to the goal':'')+'. Loss of down.'+(event.turnoverOnDowns?' Turnover on downs.':'')+(event.ejection?' Ejection.':'')+(event.nullifiedScore?' Touchdown nullified.':'');
+  const outcome=event.offensive?'Replay '+ordinal(event.down)+' down.':(event.firstDown?'First down.':'Same down.');
+  let text=event.label+', '+(event.offensive?'offense':'defense')+'. '+yardText(event.yards)+'-yard penalty'+
+    (event.halfDistance?', half the distance to the goal':'')+'. '+outcome;
+  if(event.ejection)text+=' Ejection.';
+  if(event.nullifiedScore)text+=' Touchdown nullified.';
+  return text;
+ }
+ function flagSummary(event){
+  if(event.offsetting)return (event.offense?.label||'Offense foul')+' + '+(event.defense?.label||'Defense foul')+' · offsetting';
+  if(event.specialTeams)return event.label+' · Special teams';
+  return event.label+' · '+(event.offensive?'Offense':'Defense')+' · '+yardText(event.yards)+' yards';
  }
  let notice=null,timer=null;
  function display(event){
@@ -336,7 +570,8 @@
   }
   d.body.appendChild(notice);timer=root.setTimeout?.(()=>{notice?.remove();notice=null;},2400);
  }
- // ---- Live-ball flags, accept/decline and enforcement -------------------
+
+ // ---- Live flags, decisions and reviews --------------------------------
  const liveState=new WeakMap();
  let liveFlag=null,liveFlagTimer=null,promptEl=null,promptTimer=null;
  function refPresentation(){try{return root.RBURefereePresentation?.get?.()||{};}catch(_){return {};}}
@@ -354,19 +589,11 @@
  function throwFlag(event){
   const d=root.document,p=refPresentation();
   if(!d?.body||p.enabled===false||p.showFlags===false)return false;
-  liveFlagCSS(d);
-  liveFlag?.remove();root.clearTimeout?.(liveFlagTimer);
+  liveFlagCSS(d);liveFlag?.remove();root.clearTimeout?.(liveFlagTimer);
   const el=d.createElement('div');el.id='rbe-live-flag';el.className='rbe-live-flag';el.setAttribute('role','status');el.setAttribute('aria-live','assertive');
   const flag=d.createElement('span');flag.className='flag';flag.setAttribute('aria-hidden','true');el.appendChild(flag);
-  if(p.showAnnouncements!==false){
-   const call=d.createElement('div');call.className='call';
-   const label=d.createElement('strong');label.textContent='FLAG ON THE PLAY';call.appendChild(label);
-   call.appendChild(d.createTextNode(event.label+' · '+(event.offensive?'Offense':'Defense')+' · '+yardText(event.yards)+' yards'));
-   el.appendChild(call);
-  }
-  d.body.appendChild(el);liveFlag=el;
-  liveFlagTimer=root.setTimeout?.(()=>{liveFlag?.remove();liveFlag=null;},7000);
-  return true;
+  if(p.showAnnouncements!==false){const call=d.createElement('div');call.className='call';const label=d.createElement('strong');label.textContent='FLAG ON THE PLAY';call.appendChild(label);call.appendChild(d.createTextNode(flagSummary(event)));el.appendChild(call);}
+  d.body.appendChild(el);liveFlag=el;liveFlagTimer=root.setTimeout?.(()=>{liveFlag?.remove();liveFlag=null;},7000);return true;
  }
  function removeLiveFlag(){liveFlag?.remove();liveFlag=null;root.clearTimeout?.(liveFlagTimer);}
  function removePrompt(){promptEl?.remove();promptEl=null;root.clearTimeout?.(promptTimer);}
@@ -391,9 +618,7 @@
   const detail=d.createElement('p');detail.textContent=(review?'Review ruling: '+review.ruling+'. ':'')+announce({...e,accepted:true})+' Accept the penalty or decline it and keep the play result.';card.appendChild(detail);
   const row=d.createElement('div');row.className='row';card.appendChild(row);
   const canChallenge=!!(root.RBUReplayReview?.canChallenge?.(c,e));
-  if(canChallenge){
-   const challenge=d.createElement('button');challenge.id='rbe-penalty-challenge';challenge.textContent='CHALLENGE';challenge.onclick=()=>challengeLive(c);row.appendChild(challenge);
-  }
+  if(canChallenge&&!e.offsetting){const challenge=d.createElement('button');challenge.id='rbe-penalty-challenge';challenge.textContent='CHALLENGE';challenge.onclick=()=>challengeLive(c);row.appendChild(challenge);}
   const accept=d.createElement('button');accept.id='rbe-penalty-accept';accept.textContent='ACCEPT PENALTY';accept.onclick=()=>resolveLive(c,true);row.appendChild(accept);
   const decline=d.createElement('button');decline.id='rbe-penalty-decline';decline.textContent='DECLINE';decline.onclick=()=>resolveLive(c,false);row.appendChild(decline);
   d.body.appendChild(el);promptEl=el;st.promptEl=el;
@@ -420,22 +645,16 @@
   const title=d.createElement('div');title.className='title';title.textContent=review.kind==='booth'?'BOOTH REVIEW':"COACH'S CHALLENGE";el.appendChild(title);
   const call=d.createElement('div');call.className='call';call.textContent=(event.label||'Live play')+' · '+(info?.label||(review.kind==='booth'?'OFFICIAL REVIEW':'REPLAY REVIEW'));el.appendChild(call);
   const ruling=d.createElement('div');ruling.className='ruling'+(review.overturned?' overturned':'');ruling.textContent=review.ruling||(review.overturned?'CALL OVERTURNED':'CALL STANDS');el.appendChild(ruling);
-  if(review.kind==='challenge'){
-   const note=d.createElement('div');note.className='reason';
-   note.textContent=review.overturned?'Challenge won. No timeout lost.':'Challenge lost. One timeout used.';
-   el.appendChild(note);
-  }
+  if(review.kind==='challenge'){const note=d.createElement('div');note.className='reason';note.textContent=review.overturned?'Challenge won. No timeout lost.':'Challenge lost. One timeout used.';el.appendChild(note);}
   d.body.appendChild(el);reviewNotice=el;
   const delay=Number(root.RBUReplayReview?.get?.()?.reviewDelay);reviewTimer=root.setTimeout?.(()=>{reviewNotice?.remove();reviewNotice=null;},Math.max(1000,Math.min(8000,(Number.isFinite(delay)?delay:3)*1000)));
   return true;
  }
  function startReview(c,st,kind,opts={}){
   const event=st?.event,RR=root.RBUReplayReview;if(!event)return {ok:false,error:'no-flag'};
+  if(event.offsetting)return {ok:false,error:'offsetting-penalties'};
   let result=null;
-  try{
-   if(kind==='booth'&&root.RBUBoothReview?.review)result=root.RBUBoothReview.review(c,event,{rng:opts.rng});
-   if(!result||result.ok===false)result=RR?.review?.(c,event,{kind:kind,rng:opts.rng});
-  }catch(e){root.console?.warn?.('[Expansion replay review]',e);}
+  try{if(kind==='booth'&&root.RBUBoothReview?.review)result=root.RBUBoothReview.review(c,event,{rng:opts.rng});if(!result||result.ok===false)result=RR?.review?.(c,event,{kind:kind,rng:opts.rng});}catch(e){root.console?.warn?.('[Expansion replay review]',e);}
   if(!result||!result.ok)return result||{ok:false,error:'review-unavailable'};
   st.reviewed=true;st.reviewKind=kind;st.lastReview=result;
   try{showReviewNotice(result,event,opts);}catch(_){}
@@ -445,30 +664,66 @@
  function challengeLive(c,rng){
   c=c||root.RBC27?.controller?.();const st=c&&liveState.get(c);
   if(!st?.event||st.resolved||!st.awaiting)return {ok:false,error:'no-pending-flag'};
-  const review=startReview(c,st,'challenge',{rng:rng});
-  if(!review?.ok)return review||{ok:false,error:'review-unavailable'};
+  if(st.event.offsetting)return {ok:false,error:'offsetting-penalties'};
+  const review=startReview(c,st,'challenge',{rng:rng});if(!review?.ok)return review||{ok:false,error:'review-unavailable'};
   removePrompt();
-  if(review.overturned){
-   st.awaiting=true;
-   const result=resolveLive(c,false,{overturned:true,review:'challenge'});
-   return {ok:true,accepted:false,overturned:true,event:st.event,review,result};
-  }
-  st.awaiting=true;
-  const applied=resolveLive(c,true,{automatic:true,review:'challenge'});
+  if(review.overturned){st.awaiting=true;const result=resolveLive(c,false,{overturned:true,review:'challenge'});return {ok:true,accepted:false,overturned:true,event:st.event,review,result};}
+  st.awaiting=true;const applied=resolveLive(c,true,{automatic:true,review:'challenge'});
   if(applied&&applied.accepted)return {ok:true,accepted:true,overturned:false,event:st.event,review};
-  st.resolved=false;st.awaiting=true;
-  try{promptDecision(c,st,review);}catch(_){}
+  st.resolved=false;st.awaiting=true;try{promptDecision(c,st,review);}catch(_){}
   return {ok:true,accepted:false,overturned:false,error:applied?.error||'reform-unavailable',event:st.event,review};
  }
- function snap(c){return {quarter:Number(c.gmlquarter)||1,seconds:(Number(c.gmlminutes)||0)*60+(Number(c.gmlseconds)||0),
-  score:Array.isArray(c.gmlteam_score)?[Number(c.gmlteam_score[0])||0,Number(c.gmlteam_score[1])||0]:null,
-  possession:Number(c.gmlpossession),spot:Number(c.gmlscrimmage),down:Number(c.gmldown)};}
+ function snap(c){
+  return {quarter:Number(c.gmlquarter)||1,minutes:Number(c.gmlminutes)||0,
+   seconds:(Number(c.gmlminutes)||0)*60+(Number(c.gmlseconds)||0),
+   score:Array.isArray(c.gmlteam_score)?[Number(c.gmlteam_score[0])||0,Number(c.gmlteam_score[1])||0]:null,
+   possession:Number(c.gmlpossession),spot:Number(c.gmlscrimmage),down:Number(c.gmldown),distance:Number(c.gmlyards)};
+ }
  function assetRef(id){try{return typeof root.YYASSET_REF==='function'?root.YYASSET_REF(id):id;}catch(_){return id;}}
  function instances(handle){
   try{if(handle==null||handle===-4||typeof root.GetWithArray!=='function')return [];const a=root.GetWithArray(handle);
    return Array.isArray(a)?a:(a&&typeof a==='object'?Object.keys(a).map(k=>a[k]):[]);}catch(_){return [];}
  }
  function firstHolder(b){const list=instances(b?.gmlholder);return list[0]||null;}
+
+ // Player statistics live in each player's gmlpmap. Snapshot the active
+ // players' stat keys at the snap and restore them when a penalty wipes the
+ // play so an accepted foul cannot credit yards, catches, tackles or scores.
+ const STAT_KEYS=['stat_attempts','stat_yards','stat_longest','stat_touchdowns','stat_rush_attempts','stat_rush_yards','stat_rush_longest','stat_rush_touchdowns','stat_return_attempts','stat_return_yards','stat_return_longest','stat_return_tds','stat_rec_attempts','stat_rec_yards','stat_rec_longest','stat_rec_touchdowns','stat_rec_receptions','stat_tackles','stat_sacks','stat_interceptions','stat_fumbles','stat_pancakes'];
+ const NO_STAT=Symbol('no-stat');
+ function statGet(map,key){
+  try{if(typeof root.ds_map_exists==='function'&&typeof root.ds_map_find_value==='function'){if(!root.ds_map_exists(map,key))return NO_STAT;return root.ds_map_find_value(map,key);}}catch(_){}
+  try{if(map&&Object.prototype.hasOwnProperty.call(map,key))return map[key];}catch(_){}
+  return NO_STAT;
+ }
+ function statSet(map,key,value){try{if(typeof root.ds_map_set==='function'){root.ds_map_set(map,key,value);return;}}catch(_){}try{if(map)map[key]=value;}catch(_){}}
+ function statDelete(map,key){try{if(typeof root.ds_map_delete==='function'){root.ds_map_delete(map,key);return;}}catch(_){}try{if(map)delete map[key];}catch(_){}}
+ function statMaps(){
+  const maps=[],seen=new Set();
+  for(const asset of [assetRef(0x6c),assetRef(0x6d)]){
+   for(const p of instances(asset)){
+    if(!p)continue;let m=null;try{m=p.gmlpmap||null;}catch(_){}
+    if(!m||seen.has(m))continue;seen.add(m);maps.push(m);
+   }
+  }
+  return maps;
+ }
+ function captureStats(){
+  const out=[];for(const map of statMaps()){const vals={};for(const key of STAT_KEYS){const v=statGet(map,key);vals[key]=v===NO_STAT?{missing:true}:{value:v};}out.push({map,vals});}return out;
+ }
+ function restoreStats(snapshot){
+  if(!snapshot||!snapshot.length)return 0;let changed=0;
+  for(const entry of snapshot){
+   const map=entry.map;if(!map)continue;
+   for(const key of STAT_KEYS){
+    const rec=entry.vals[key];if(!rec)continue;
+    if(rec.missing){if(statGet(map,key)!==NO_STAT){statDelete(map,key);changed++;}}
+    else{const cur=statGet(map,key);if(cur===NO_STAT||cur!==rec.value){statSet(map,key,rec.value);changed++;}}
+   }
+  }
+  return changed;
+ }
+
  function trackThrow(c,b,st,at){
   if(st.throw||!b)return;
   if(Number(b.gmlstate)!==3||Number(b.gmlholder)!==-4||Number(c.gmlkicking||0)!==0)return;
@@ -489,25 +744,25 @@
   for(const d of defense){if(!d||d.gmldead||d.gmloffense)continue;const dx=Number(d.x)-x,dy=Number(d.y)-y;if(Number.isFinite(dx)&&Number.isFinite(dy))nearest=Math.min(nearest,Math.hypot(dx,dy));}
   st.throw={x,y,inside:qy>=minY&&qy<=maxY,pressure:nearest<=52,lineX,dir,nearestDefender:Number.isFinite(nearest)?nearest:null,at};
  }
- function groundingEvent(previous,opts={}){
-  const s=previous;if(!s)return null;
-  const {spot,down,distance,possession}=s;
-  if(![spot,down,distance,possession].every(Number.isFinite)||spot<=-50||spot>=50||![1,2,3,4].includes(down)||
-    ![0,1].includes(possession)||distance<=0||distance>50-spot+0.01)return null;
-  const requested=10,room=Math.max(0,(spot+50)/2),yards=Math.min(requested,room);
-  const nextSpot=clamp(spot-yards,-49,49),halfDistance=yards<requested;
-  if(down===4){
-   const newSpot=-nextSpot,goal=Math.max(1,50-newSpot),newDistance=Math.min(10,goal);
-   return {id:'intentional-grounding',label:'Intentional grounding',side:possession,offensive:true,yards,halfDistance,
-    firstDown:false,spot:newSpot,down:1,distance:newDistance,possession:1-possession,live:true,replayDown:false,
-    lossOfDown:true,turnoverOnDowns:true,automaticFirstDown:false,
-    accept:{spot:newSpot,down:1,distance:newDistance,possession:1-possession}};
-  }
-  const newDistance=Math.min(99,distance+yards);
-  return {id:'intentional-grounding',label:'Intentional grounding',side:possession,offensive:true,yards,halfDistance,
-   firstDown:false,spot:nextSpot,down:down+1,distance:newDistance,possession,live:true,replayDown:false,
-   lossOfDown:true,turnoverOnDowns:false,automaticFirstDown:false,
-   accept:{spot:nextSpot,down:down+1,distance:newDistance,possession}};
+ function deadSpot(c,st,b){
+  const dir=st?.dir||1;
+  const bx=Number(b?.gmlxdead)>1?Number(b.gmlxdead):Number(b?.x);
+  if(Number.isFinite(bx)&&bx>1)return clamp((bx-1300)/(20*dir),-49,49);
+  const cur=Number(c?.gmlscrimmage);
+  if(Number.isFinite(cur))return clamp(Number(c.gmlpossession)!==Number(st?.previous?.possession)?-cur:cur,-49,49);
+  return null;
+ }
+ function foulSpotFor(st){
+  const t=st?.throw,s=st?.previous;if(!t||!s||!Number.isFinite(Number(t.x)))return null;
+  const dir=st.dir||1;return clamp((Number(t.x)-1300)/(20*dir),s.spot,49);
+ }
+ function refreshDeadEvent(c,st){
+  const e=st?.event;if(!e||e.offsetting||st.grounding)return e;
+  if(!e.endOfRun&&!e.spotFoul)return e;
+  const cfg=root.RBUPenaltySystem?.get?.()||{league:'nfl'};
+  const fresh=enforceLive(e.id,st.previous,{config:cfg,endSpot:deadSpot(c,st,getBall()),foulSpot:foulSpotFor(st),side:e.offensive?'offense':'defense'});
+  if(fresh){st.event=fresh;return fresh;}
+  return e;
  }
  function detectGrounding(c,st,b){
   const t=st&&st.throw,s=st&&st.previous;if(!t||!s||!t.pressure||t.caught)return null;
@@ -535,10 +790,8 @@
    [0,1].includes(Number(c.gmlpossession))&&[0,1].includes(Number(c.gmlhuman_team))&&
    Number(c.gmlkicking||0)===0&&!c.rbCFL&&!c.rbCfl&&!g?.gmlcfl;
  }
- function liveAllowed(c){
-  return liveResolvable(c)&&Number(c.gmlpossession)===Number(c.gmlhuman_team)&&
-   Number(c.gmldown)>=1&&Number(c.gmldown)<=4;
- }
+ function liveAllowed(c){return liveResolvable(c)&&Number(c.gmlpossession)===Number(c.gmlhuman_team)&&Number(c.gmldown)>=1&&Number(c.gmldown)<=4;}
+
  function liveTick(c,random=Math.random,at=now()){
   try{
    c=c||root.RBC27?.controller?.();const cfg=root.RBUPenaltySystem?.get?.(),b=getBall();
@@ -547,23 +800,28 @@
    const liveStates=[1,2,3,5,9,13,19],deadNow=state!==2||!liveStates.includes(bs);
    let st=liveState.get(c);
    if(state===2&&liveStates.includes(bs)){
-    if(st&&st.event&&!st.resolved)return null;
+    if(st&&st.event&&!st.resolved){
+     // Keep reading the flight of the ball so a pending DPI flag can use the
+     // actual target spot when the play ends. No second roll is allowed.
+     trackThrow(c,b,st,at);
+     if(st.throw&&Number(b.gmlstate)===5&&Number(b.gmlholder)>0)st.throw.caught=true;
+     return null;
+    }
     if(!liveAllowed(c)||Number(c.gmldown)<1||Number(c.gmldown)>4){liveState.delete(c);return null;}
-    const snapId=Number(c.gmlsnaps);
-    const snapKey=Number.isFinite(snapId)?snapId:null;
+    const snapId=Number(c.gmlsnaps),snapKey=Number.isFinite(snapId)?snapId:null;
     if(!st||(snapKey===null?st.dead:st.snapId!==snapKey)){
      st={snapId:snapKey,phase:'live',dead:false,previous:situation(c),rolled:false,event:null,resolved:false,awaiting:false,
-      grounding:false,throw:null,reviewed:false,snapshot:snap(c)};
+      grounding:false,throw:null,reviewed:false,snapshot:snap(c),statsSnapshot:captureStats(),dir:Number(c.gmldrivedir)===-1?-1:1};
      liveState.set(c,st);
     }
     trackThrow(c,b,st,at);
     if(st.throw&&Number(b.gmlstate)===5&&Number(b.gmlholder)>0)st.throw.caught=true;
     if(!st.rolled){
      st.rolled=true;
-     const event=selectLive(st.previous,cfg,contexts(LIVE_RULES),random);
+     const event=rollLive(st.previous,cfg,contexts(LIVE_RULES),random,{});
      if(event){
       st.event=event;throwFlag(event);
-      try{root.RBURefereePresentation?.announce?.(event.id,'',c.gmldown);}catch(_){}
+      try{root.RBURefereePresentation?.announce?.(event.offsetting?'offsetting':event.id,'',c.gmldown);}catch(_){}
       return event;
      }
     }
@@ -586,15 +844,20 @@
    if(st.event&&!st.resolved&&!st.awaiting&&deadNow){
     st.phase='dead';st.awaiting=true;
     const clock=clockState.get(c);if(clock)clock.last=null;
+    if(st.event.offsetting){
+     const applied=resolveLive(c,true,{automatic:true,offsetting:true});
+     if(applied&&applied.accepted)return applied.event;
+     st.resolved=false;st.awaiting=true;
+     try{promptDecision(c,st);}catch(_){}
+     return st.event;
+    }
+    refreshDeadEvent(c,st);
     try{
      const boothInfo=st.reviewed?null:root.RBUBoothReview?.shouldReview?.(c,st.event,st.snapshot);
      if(boothInfo&&root.RBUReplayReview?.review){
       const rev=startReview(c,st,'booth',{...boothInfo,rng:random});
       if(rev?.ok){
-       if(rev.overturned){
-        const result=resolveLive(c,false,{overturned:true,review:'booth'});
-        return {...st.event,review:rev,result};
-       }
+       if(rev.overturned){const result=resolveLive(c,false,{overturned:true,review:'booth'});return {...st.event,review:rev,result};}
        const applied=resolveLive(c,true,{automatic:true,review:'booth'});
        if(applied&&applied.accepted)return applied.event;
        st.resolved=false;st.awaiting=true;
@@ -612,24 +875,46 @@
   const st=c&&liveState.get(c);if(!st?.event)return null;
   if(st.resolved)return {accepted:st.lastAccepted===true,event:st.event,alreadyResolved:true,overturned:st.lastAccepted===false&&!!st.lastOverturned};
   if(!st.awaiting)return null;
-  st.resolved=true;st.awaiting=false;
-  removePrompt();removeLiveFlag();
-  const e=st.event;
+  st.resolved=true;st.awaiting=false;removePrompt();removeLiveFlag();
+  let e=st.event;
+  if(accept&&!st.grounding){const refreshed=refreshDeadEvent(c,st);if(refreshed)e=refreshed;}
   if(accept){
    const automatic=!!opts.automatic;
    if(!liveResolvable(c)||typeof root.gml_Script_s_set_up_play!=='function'){
-    st.resolved=false;st.awaiting=true;
-    if(!automatic){try{promptDecision(c,st);}catch(_){}}
+    st.resolved=false;st.awaiting=true;if(!automatic){try{promptDecision(c,st);}catch(_){}}
     return {accepted:false,error:'reform-unavailable',event:e,review:opts.review||null};
    }
-   const before={spot:Number(c.gmlscrimmage),down:Number(c.gmldown),distance:Number(c.gmlyards),possession:Number(c.gmlpossession)};
-   const next=e.accept;
+   const before={spot:Number(c.gmlscrimmage),down:Number(c.gmldown),distance:Number(c.gmlyards),possession:Number(c.gmlpossession),xScrim:c.gmlx_scrim,xYards:c.gmlx_yards};
+   const next=e.accept||{};
+   const afterScore=Array.isArray(c.gmlteam_score)?c.gmlteam_score.map(v=>Number(v)||0):null;
+   const afterClock={quarter:Number(c.gmlquarter),minutes:Number(c.gmlminutes),seconds:Number(c.gmlseconds)};
+   const statsAfter=captureStats();
+   const snap=st.snapshot||{};
+   let nullifiedScore=false,clockRestored=false,statsRestoredCount=0;
    if(Number.isFinite(Number(next.possession)))c.gmlpossession=Number(next.possession);
    c.gmlscrimmage=next.spot;c.gmldown=next.down;c.gmlyards=next.distance;
    const dir=Number(c.gmldrivedir)===-1?-1:1;
    c.gmlx_scrim=1300+next.spot*20*dir;c.gmlx_yards=c.gmlx_scrim+next.distance*20*dir;
+   // An accepted foul nullifies any score from this play (including a
+   // touchdown or defensive score) and resets the clock to the snap. Mutate
+   // the existing score array in place so native UI references stay attached.
+   const writeScore=vals=>{if(!Array.isArray(vals))return;if(Array.isArray(c.gmlteam_score)){c.gmlteam_score[0]=Number(vals[0])||0;c.gmlteam_score[1]=Number(vals[1])||0;}else c.gmlteam_score=[Number(vals[0])||0,Number(vals[1])||0];};
+   const snapScore=Array.isArray(snap.score)?snap.score:null;
+   if(snapScore&&afterScore&&(Number(afterScore[0])!==Number(snapScore[0])||Number(afterScore[1])!==Number(snapScore[1]))){
+    writeScore(snapScore);nullifiedScore=true;
+    if(Number.isFinite(Number(snap.seconds))){c.gmlminutes=Math.floor(Number(snap.seconds)/60);c.gmlseconds=Number(snap.seconds)%60;clockRestored=true;}
+    if(Number.isFinite(Number(snap.quarter))&&Number(snap.quarter)>=1){c.gmlquarter=Number(snap.quarter);clockRestored=true;}
+   }
+   let statsRestored=false;
+   try{statsRestoredCount=restoreStats(st.statsSnapshot);statsRestored=statsRestoredCount>0;}catch(_){}
    try{root.gml_Script_s_set_up_play(c,c,true);}catch(err){
     c.gmlscrimmage=before.spot;c.gmldown=before.down;c.gmlyards=before.distance;c.gmlpossession=before.possession;
+    if(before.xScrim!==undefined)c.gmlx_scrim=before.xScrim;if(before.xYards!==undefined)c.gmlx_yards=before.xYards;
+    if(afterScore)writeScore(afterScore);
+    if(Number.isFinite(afterClock.quarter))c.gmlquarter=afterClock.quarter;
+    if(Number.isFinite(afterClock.minutes))c.gmlminutes=afterClock.minutes;
+    if(Number.isFinite(afterClock.seconds))c.gmlseconds=afterClock.seconds;
+    try{restoreStats(statsAfter);}catch(_){}
     st.resolved=false;st.awaiting=true;
     root.console?.warn?.('[Expansion live penalty] Unable to reform',err);
     if(!automatic){try{promptDecision(c,st);}catch(_){}}
@@ -639,9 +924,9 @@
    const clock=clockState.get(c);if(clock){clock.signature=key(c);clock.remaining=25000;clock.last=null;clock.ball=null;clock.resumeAfter=now()+2400;}
    st.lastAccepted=true;st.lastOverturned=false;
    const acceptedPossession=Number.isFinite(Number(next.possession))?Number(next.possession):e.possession;
-   recorded(c,{...e,accepted:true,declined:false,automatic:!!opts.automatic,review:opts.review||null,spot:next.spot,down:next.down,distance:next.distance,possession:acceptedPossession});
-   liveState.delete(c);
-   return {accepted:true,event:e,review:opts.review||null};
+   const record={...e,accepted:true,declined:false,automatic:!!opts.automatic,review:opts.review||null,spot:next.spot,down:next.down,distance:next.distance,possession:acceptedPossession,nullifiedScore,clockRestored,statsRestored,statsRestoredCount,offsetting:!!(e.offsetting||opts.offsetting)};
+   recorded(c,record);liveState.delete(c);
+   return {accepted:true,event:e,review:opts.review||null,nullifiedScore,clockRestored,statsRestoredCount,record};
   }
   const overturned=!!opts.overturned;
   st.lastAccepted=false;st.lastOverturned=overturned;
@@ -650,12 +935,33 @@
   return {accepted:false,overturned,event:e,review:opts.review||null};
  }
  function recorded(c,event){
+  const cfg=root.RBUPenaltySystem?.get?.()||{};
   const item={...event,quarter:Number(c.gmlquarter),minutes:Number(c.gmlminutes),seconds:Number(c.gmlseconds)};
   const list=history.get(c)||[];list.push(item);if(list.length>200)list.shift();history.set(c,list);
-  // Presentation failures must not prevent native formation setup.
   if(!item.review){try{display(item);}catch(_){}}
-  try{root.RBUBroadcastEvents?.recordPresentation?.({kind:'penalty',side:item.side,quarter:item.quarter,score:c.gmlteam_score,detail:announce(item),data:{yards:item.yards,accepted:item.accepted,declined:item.declined,overturned:!!item.overturned,automatic:!!item.automatic,review:item.review||null,lossOfDown:!!item.lossOfDown,turnoverOnDowns:!!item.turnoverOnDowns,autoFirst:!!item.firstDown,spot:item.spot,down:item.down}});}catch(_){}
+  try{root.RBUBroadcastEvents?.recordPresentation?.({kind:'penalty',side:item.side,quarter:item.quarter,score:c.gmlteam_score,detail:announce(item),data:{yards:item.yards,accepted:item.accepted,declined:item.declined,overturned:!!item.overturned,automatic:!!item.automatic,review:item.review||null,lossOfDown:!!item.lossOfDown,turnoverOnDowns:!!item.turnoverOnDowns,autoFirst:!!item.firstDown,spot:item.spot,down:item.down,offsetting:!!item.offsetting,offenseFoul:item.offense?.label||null,defenseFoul:item.defense?.label||null,nullifiedScore:!!item.nullifiedScore,statsRestored:!!item.statsRestored,ejection:!!item.ejection,specialTeams:!!item.specialTeams,recordedOnly:!!item.recordedOnly,league:leagueOf(cfg),eraYear:eraYear(cfg)}});}catch(_){}
   try{root.RBUEngineHooks?.emit?.('penalty.enforced',item);}catch(_){}
+ }
+ // Bridge for native play modules that already applied a special-teams result
+ // (for example the kickoff out-of-bounds award). It records the flag,
+ // announcement, history and broadcast event without touching field state a
+ // second time.
+ function recordSpecialTeamsFoul(id,c,opts={}){
+  try{
+   if(!c||root.RBC27?.online?.())return null;
+   const cfg=root.RBUPenaltySystem?.get?.()||{};if(!cfg.enabled||leagueOf(cfg)==='cfl')return null;
+   const rule=effectiveRule(id,LIVE_RULES,cfg,eraYear(cfg,leagueOf(cfg)));if(!rule||!rule.specialTeams)return null;
+   const poss=[0,1].includes(Number(c.gmlpossession))?Number(c.gmlpossession):0;
+   const event={id,label:rule.label,side:poss,offensive:rule.side==='offense',live:true,specialTeams:true,recordedOnly:true,
+    yards:Number.isFinite(Number(opts.yards))?Number(opts.yards):rule.yards,
+    spot:Number.isFinite(Number(opts.fieldSpot))?Number(opts.fieldSpot):Number(c.gmlscrimmage)||0,
+    down:Number.isFinite(Number(opts.down))?Number(opts.down):1,
+    distance:Number.isFinite(Number(opts.distance))?Number(opts.distance):10,
+    possession:Number.isFinite(Number(opts.possession))?Number(opts.possession):1-poss,
+    firstDown:false,automaticFirstDown:false,accepted:true,declined:false,automatic:true,
+    resultText:opts.resultText||null};
+   throwFlag(event);recorded(c,event);return event;
+  }catch(_){return null;}
  }
  function beforeSnap(handled,ctx,random=Math.random){
   if(handled)return handled;
@@ -683,16 +989,19 @@
    installed=true;return true;
   }catch(_){return false;}
  }
- root.RBULivePenalties={enforce,enforceLive,chance,select,selectLive,beforeSnap,install,announce,
-   liveTick,resolveLive,challengeLive,startReview,groundingEvent,detectGrounding,reviewStatus:c=>{const s=c&&liveState.get(c);return s?.lastReview||null;},
-   liveRules:()=>Object.keys(LIVE_RULES).map(id=>({id,...LIVE_RULES[id]})),
-   livePending:c=>{const s=c&&liveState.get(c);return !!(s&&s.event&&!s.resolved);},
-   tick,clockStatus:c=>{let s=c&&clockState.get(c);return s?Math.ceil(s.remaining/1000):null;},
-   history:c=>c&&(typeof c==='object'||typeof c==='function')?(history.get(c)||[]).map(e=>({...e})):[],status:()=>installed?'pre-snap-connected':'waiting-for-engine'};
+ root.RBULivePenalties={enforce,enforceLive,chance,select,selectLive,selectLiveSide:selectLiveSideDraw,rollLive,beforeSnap,install,announce,
+  liveTick,resolveLive,challengeLive,startReview,groundingEvent,detectGrounding,refreshDeadEvent,recordSpecialTeamsFoul,
+  ruleFor:(id,config,table)=>{const cfg=config||root.RBUPenaltySystem?.get?.()||{};const lg=leagueOf(cfg),year=eraYear(cfg,lg);const base=table==='pre'?RULES:LIVE_RULES;return effectiveRule(id,base,cfg,year)||(id==='intentional-grounding'?effectiveRule(id,GROUNDING_RULES,cfg,year):null);},
+  reviewStatus:c=>{const s=c&&liveState.get(c);return s?.lastReview||null;},
+  liveRules:()=>Object.keys(LIVE_RULES).map(id=>({id,...LIVE_RULES[id]})),
+  preSnapRules:()=>Object.keys(RULES).map(id=>({id,...RULES[id]})),
+  livePending:c=>{const s=c&&liveState.get(c);return !!(s&&s.event&&!s.resolved);},
+  tick,clockStatus:c=>{let s=c&&clockState.get(c);return s?Math.ceil(s.remaining/1000):null;},
+  history:c=>c&&(typeof c==='object'||typeof c==='function')?(history.get(c)||[]).map(e=>({...e})):[],
+  status:()=>installed?'pre-snap-connected':'waiting-for-engine'};
  if(typeof root.setInterval==='function')clockTimer=root.setInterval(()=>tick(),100);
  root.addEventListener?.('pagehide',()=>{if(clockTimer!==null)root.clearInterval?.(clockTimer);clockDisplay(null);});
  if(!install()&&typeof root.setInterval==='function'){
   let attempts=0;const loop=root.setInterval(()=>{if(install()||++attempts>=80)root.clearInterval(loop);},250);
  }
 })(window);
-

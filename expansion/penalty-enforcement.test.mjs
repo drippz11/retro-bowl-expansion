@@ -157,7 +157,8 @@ test('live-ball enforcement covers holding, pass interference, roughing and ille
  const dpi=api.enforceLive('defensive-pass-interference',{spot:20,down:3,distance:12,possession:0},{foulSpot:31});
  assert.equal(dpi.spot,31);assert.equal(dpi.down,1);assert.equal(dpi.distance,10);assert.equal(dpi.firstDown,true);assert.equal(dpi.yards,11);
  const rough=api.enforceLive('roughing-the-passer',{spot:40,down:3,distance:8,possession:1});
- assert.equal(rough.spot,49);assert.equal(rough.down,1);assert.equal(rough.distance,1);assert.equal(rough.firstDown,true);
+ assert.equal(rough.spot,45);assert.equal(rough.yards,5);assert.equal(rough.halfDistance,true);
+ assert.equal(rough.down,1);assert.equal(rough.distance,5);assert.equal(rough.firstDown,true);
  assert.equal(api.enforceLive('offensive-holding',{...pre,down:6}),null);
  assert.equal(api.enforceLive('unknown',pre),null);
 });
@@ -214,4 +215,211 @@ test('live flags do not run online, in practice, or when penalties are disabled'
  }
  const {api,c,settings,ids}=liveBoot();settings.set({enabled:false});
  assert.equal(api.liveTick(c,()=>0),null);assert.equal(ids.get('rbe-live-flag'),undefined);
+});
+
+test('every remaining pre-snap and live penalty family resolves through real enforcement',()=>{
+ const {api}=liveBoot();
+ const pre={spot:-25,down:2,distance:10,possession:0};
+ const offside=api.enforce('offside',{...pre,distance:5,possession:1});
+ assert.equal(offside.spot,-20);assert.equal(offside.down,1);assert.equal(offside.firstDown,true);assert.equal(offside.side,0);
+ const nz=api.enforce('neutral-zone-infractions',{...pre,possession:1});assert.equal(nz.spot,-20);assert.equal(nz.firstDown,false);
+ assert.equal(nz.offensive,false);
+ assert.equal(api.enforce('illegal-motion',pre).spot,-30);assert.equal(api.enforce('illegal-shift',pre).spot,-30);assert.equal(api.enforce('illegal-formation',pre).spot,-30);
+ const tooMany=api.enforce('too-many-players',pre);
+ assert.equal(tooMany.spot,-20);assert.equal(tooMany.firstDown,true);assert.equal(tooMany.down,1);assert.equal(tooMany.distance,10);
+ // Offensive live fouls, including loss-of-down rules.
+ const hands=api.enforceLive('illegal-use-of-hands',pre);assert.equal(hands.spot,-35);assert.equal(hands.down,2);assert.equal(hands.distance,20);
+ const inelig=api.enforceLive('ineligible-receiver-downfield',pre);assert.equal(inelig.spot,-30);assert.equal(inelig.down,2);
+ const illegalPass=api.enforceLive('illegal-forward-pass',pre);
+ assert.equal(illegalPass.spot,-30);assert.equal(illegalPass.down,3);assert.equal(illegalPass.distance,15);assert.equal(illegalPass.lossOfDown,true);
+ const fourthPass=api.enforceLive('illegal-forward-pass',{spot:-25,down:4,distance:8,possession:0});
+ assert.equal(fourthPass.turnoverOnDowns,true);assert.equal(fourthPass.possession,1);assert.equal(fourthPass.spot,30);assert.equal(fourthPass.down,1);
+ const touching=api.enforceLive('illegal-touching',{...pre,down:3});assert.equal(touching.down,4);assert.equal(touching.lossOfDown,true);assert.equal(touching.spot,-30);
+ // Defensive live fouls and personal fouls.
+ const contact=api.enforceLive('illegal-contact',pre);assert.equal(contact.spot,-20);assert.equal(contact.firstDown,true);assert.equal(contact.automaticFirstDown,true);
+ const dhands=api.enforceLive('illegal-hands-to-face',pre);assert.equal(dhands.spot,-20);assert.equal(dhands.automaticFirstDown,true);
+ const rk=api.enforceLive('roughing-the-kicker',pre);assert.equal(rk.spot,-10);assert.equal(rk.down,1);assert.equal(rk.yards,15);assert.equal(rk.automaticFirstDown,true);
+ const running=api.enforceLive('running-into-kicker',pre);assert.equal(running.spot,-20);assert.equal(running.automaticFirstDown,true);
+ const fm=api.enforceLive('face-mask',pre);assert.equal(fm.spot,-10);assert.equal(fm.yards,15);assert.equal(fm.automaticFirstDown,true);
+ const hc=api.enforceLive('horse-collar',pre);assert.equal(hc.spot,-10);assert.equal(hc.yards,15);assert.equal(hc.automaticFirstDown,true);
+ const tgt=api.enforceLive('targeting',pre);assert.equal(tgt.spot,-10);assert.equal(tgt.ejection,false); // NFL targeting is 15, not an ejection
+ const ur=api.enforceLive('unnecessary-roughness',pre);assert.equal(ur.spot,-10);assert.equal(ur.automaticFirstDown,true);
+ const uscDef=api.enforceLive('unsportsmanlike-conduct',pre);assert.equal(uscDef.spot,-10);assert.equal(uscDef.automaticFirstDown,true);
+ const uscOff=api.enforceLive('unsportsmanlike-conduct',pre,{side:'offense'});
+ assert.equal(uscOff.spot,-37.5);assert.equal(uscOff.yards,12.5);assert.equal(uscOff.halfDistance,true);
+ assert.equal(uscOff.down,2);assert.equal(uscOff.possession,0);assert.equal(uscOff.automaticFirstDown,false);
+ // Special-teams rules enforce too, and are gated from normal scrimmage draws.
+ const fc=api.enforceLive('fair-catch-interference',pre);assert.equal(fc.spot,-10);assert.equal(fc.yards,15);assert.equal(fc.automaticFirstDown,true);
+ const ko=api.enforceLive('kickoff-out-of-bounds',pre);assert.equal(ko.spot,-30);assert.equal(ko.down,2);assert.equal(ko.offensive,true);
+ assert.equal(api.enforceLive('holding-st',pre).spot,-35);assert.equal(api.enforceLive('illegal-block',pre).spot,-35);
+ assert.equal(api.enforceLive('illegal-touching-st',pre).spot,-30);assert.equal(api.enforceLive('kickoff-formation',pre).spot,-30);
+ const ids=api.liveRules().map(r=>r.id);
+ for(const id of ['illegal-contact','illegal-hands-to-face','roughing-the-kicker','running-into-kicker','fair-catch-interference','kickoff-out-of-bounds','illegal-block','holding-st','illegal-touching-st','kickoff-formation','face-mask','horse-collar','targeting','unnecessary-roughness','unsportsmanlike-conduct','illegal-forward-pass','illegal-use-of-hands','ineligible-receiver-downfield','illegal-touching'])assert.ok(ids.includes(id),id);
+ const sliders={};for(const r of api.liveRules())sliders[r.id]=0;sliders['fair-catch-interference']=100;
+ const cfg={enabled:true,frequency:100,league:'nfl',sliders};
+ assert.equal(api.selectLive(pre,cfg,{},()=>0),null); // special teams never leak into a normal scrimmage snap
+ const special=api.selectLiveSide(pre,cfg,{},0,'defense',{specialTeams:true});
+ assert.ok(special);assert.equal(special.id,'fair-catch-interference');
+});
+
+test('league and era profiles change yardage, spot fouls, caps, automatic first downs and availability',()=>{
+ const {api,settings}=liveBoot();
+ const cfg=()=>settings.get();
+ // NFL DPI is a true spot foul.
+ const nflDpi=api.enforceLive('defensive-pass-interference',{spot:20,down:2,distance:20,possession:0},{foulSpot:45});
+ assert.equal(nflDpi.spot,45);assert.equal(nflDpi.yards,25);assert.equal(nflDpi.firstDown,true);
+ // NCAA defensive holding: 10 yards; automatic first down only from 2022.
+ settings.set({league:'ncaa',eraYear:2021});
+ const ncaaHoldOld=api.enforceLive('defensive-holding',{spot:-25,down:2,distance:15,possession:0});
+ assert.equal(ncaaHoldOld.spot,-15);assert.equal(ncaaHoldOld.yards,10);assert.equal(ncaaHoldOld.firstDown,false);assert.equal(ncaaHoldOld.down,2);assert.equal(ncaaHoldOld.distance,5);
+ settings.set({league:'ncaa',eraYear:2024});
+ const ncaaHoldNew=api.enforceLive('defensive-holding',{spot:-25,down:2,distance:15,possession:0});
+ assert.equal(ncaaHoldNew.spot,-15);assert.equal(ncaaHoldNew.yards,10);assert.equal(ncaaHoldNew.firstDown,true);assert.equal(ncaaHoldNew.down,1);assert.equal(ncaaHoldNew.distance,10);
+ // NCAA DPI is a spot foul capped 15 yards beyond the previous spot.
+ const ncaaShort=api.enforceLive('defensive-pass-interference',{spot:20,down:2,distance:12,possession:0},{foulSpot:31});
+ assert.equal(ncaaShort.spot,31);assert.equal(ncaaShort.yards,11);assert.equal(ncaaShort.firstDown,true);
+ const ncaaLong=api.enforceLive('defensive-pass-interference',{spot:20,down:2,distance:12,possession:0},{foulSpot:45});
+ assert.equal(ncaaLong.spot,35);assert.equal(ncaaLong.yards,15);assert.equal(ncaaLong.firstDown,true);
+ assert.equal(api.enforceLive('illegal-contact',{spot:-25,down:2,distance:10,possession:0}),null);
+ // NCAA 2026 OPI is 10 yards; previous seasons were 15.
+ settings.set({league:'ncaa',eraYear:2026});
+ assert.equal(api.enforceLive('offensive-pass-interference',{spot:0,down:2,distance:10,possession:0}).yards,10);
+ settings.set({league:'ncaa',eraYear:2025});
+ assert.equal(api.enforceLive('offensive-pass-interference',{spot:0,down:2,distance:10,possession:0}).yards,15);
+ // High school: only roughing passer/kicker carry an automatic first down;
+ // DPI is 15 from the previous spot, defensive holding is 10, and offside /
+ // illegal contact are not separate high-school fouls.
+ settings.set({league:'highschool',eraYear:2026});
+ const hsHold=api.enforceLive('defensive-holding',{spot:-25,down:2,distance:15,possession:0});
+ assert.equal(hsHold.spot,-15);assert.equal(hsHold.yards,10);assert.equal(hsHold.firstDown,false);assert.equal(hsHold.down,2);
+ const hsDpi=api.enforceLive('defensive-pass-interference',{spot:20,down:3,distance:25,possession:0},{foulSpot:45});
+ assert.equal(hsDpi.spot,35);assert.equal(hsDpi.yards,15);assert.equal(hsDpi.firstDown,false);assert.equal(hsDpi.down,3);assert.equal(hsDpi.distance,10);
+ const hsRough=api.enforceLive('roughing-the-passer',{spot:-25,down:2,distance:10,possession:0});
+ assert.equal(hsRough.firstDown,true);assert.equal(hsRough.automaticFirstDown,true);
+ assert.equal(api.enforceLive('illegal-contact',{spot:-25,down:2,distance:10,possession:0}),null);
+ assert.equal(api.enforce('offside',{spot:-25,down:2,distance:10,possession:0}),null);
+ assert.equal(api.enforce('neutral-zone-infractions',{spot:-25,down:2,distance:10,possession:0}),null);
+ assert.equal(api.enforce('too-many-players',{spot:-25,down:2,distance:10,possession:0}).firstDown,false);
+ // Historical availability: NFL horse collar 2005, NCAA 2008, high school 2009.
+ settings.set({league:'nfl',eraYear:2004});assert.equal(api.enforceLive('horse-collar',{spot:-25,down:2,distance:10,possession:0}),null);
+ settings.set({league:'nfl',eraYear:2005});assert.equal(api.enforceLive('horse-collar',{spot:-25,down:2,distance:10,possession:0}).yards,15);
+ settings.set({league:'ncaa',eraYear:2007});assert.equal(api.enforceLive('horse-collar',{spot:-25,down:2,distance:10,possession:0}),null);
+ settings.set({league:'ncaa',eraYear:2008});assert.equal(api.enforceLive('horse-collar',{spot:-25,down:2,distance:10,possession:0}).yards,15);
+ settings.set({league:'ncaa',eraYear:2007});assert.equal(api.enforceLive('targeting',{spot:-25,down:2,distance:10,possession:0}),null);
+ settings.set({league:'ncaa',eraYear:2012});
+ assert.equal(api.enforceLive('targeting',{spot:-25,down:2,distance:10,possession:0}).ejection,false);
+ settings.set({league:'ncaa',eraYear:2013});
+ const ncaaTarget=api.enforceLive('targeting',{spot:-25,down:2,distance:10,possession:0});
+ assert.equal(ncaaTarget.ejection,true);assert.equal(ncaaTarget.yards,15);
+ settings.set({league:'ncaa',eraYear:2009});
+ assert.equal(api.enforceLive('targeting',{spot:-25,down:2,distance:10,possession:0}).ejection,false);
+ settings.set({league:'highschool',eraYear:2008});assert.equal(api.enforceLive('horse-collar',{spot:-25,down:2,distance:10,possession:0}),null);
+ settings.set({league:'highschool',eraYear:2009});assert.equal(api.enforceLive('horse-collar',{spot:-25,down:2,distance:10,possession:0}).yards,15);
+ settings.set({league:'highschool',eraYear:2013});assert.equal(api.enforceLive('targeting',{spot:-25,down:2,distance:10,possession:0}),null);
+ settings.set({league:'highschool',eraYear:2014});
+ const hsTarget=api.enforceLive('targeting',{spot:-25,down:2,distance:10,possession:0});assert.equal(hsTarget.ejection,false);
+ // UFL uses its own profile; CFL is intentionally disabled until field-adapted.
+ settings.set({league:'ufl',eraYear:2004});assert.equal(api.enforceLive('horse-collar',{spot:-25,down:2,distance:10,possession:0}),null);
+ settings.set({league:'ufl',eraYear:2026});assert.equal(api.enforceLive('horse-collar',{spot:-25,down:2,distance:10,possession:0}).yards,15);
+ settings.set({league:'cfl',eraYear:2026});assert.equal(api.enforceLive('offensive-holding',{spot:-25,down:2,distance:10,possession:0}),null);
+ assert.equal(cfg().league,'cfl');
+ // Era year is retained and settings clear back to auto.
+ settings.set({league:'nfl',eraYear:'auto'});assert.equal(settings.get().eraYear,null);
+});
+
+test('offsetting penalties cancel, replay the down once, restore a score and do not ask for a decision',()=>{
+ const {api,c,ball,ids,records,reforms,settings}=liveBoot({controller:{gmlsnaps:2}});
+ let calls=0;const rng=()=>{calls++;return calls===1?0.02:calls===2?0:0.99;};
+ c.gmlsnaps=2;
+ const event=api.liveTick(c,rng);
+ assert.ok(event&&event.offsetting);assert.equal(event.offense.id,'offensive-pass-interference');assert.equal(event.defense.id,'defensive-holding');
+ assert.equal(event.accept.spot,-25);assert.equal(event.accept.down,2);assert.equal(event.accept.distance,10);
+ const flag=ids.get('rbe-live-flag');assert.ok(flag);
+ assert.match(flag.children.find(e=>e.className==='call').children[1].textContent,/Offensive pass interference \+ Defensive holding/);
+ assert.equal(ids.get('rbe-penalty-decision'),undefined);
+ c.gmlteam_score=[14,3];ball.gmlstate=4;
+ const dead=api.liveTick(c,()=>0.99);
+ assert.ok(dead&&dead.offsetting);
+ assert.equal(reforms(),1);assert.equal(c.gmlscrimmage,-25);assert.equal(c.gmldown,2);assert.equal(c.gmlyards,10);
+ assert.equal(c.gmlpossession,0);assert.deepEqual(c.gmlteam_score,[7,3]);
+ assert.equal(ids.get('rbe-penalty-decision'),undefined);assert.equal(ids.get('rbe-live-flag'),undefined);
+ const rec=records.at(-1);assert.equal(rec.kind,'penalty');assert.equal(rec.data.offsetting,true);assert.equal(rec.data.accepted,true);assert.equal(rec.data.nullifiedScore,true);
+ assert.match(rec.detail,/Offsetting penalties/);assert.match(rec.detail,/Touchdown nullified/);
+ const hist=api.history(c);assert.equal(hist.at(-1).id,'offsetting');assert.equal(hist.at(-1).offense.label,'Offensive pass interference');assert.equal(hist.at(-1).defense.label,'Defensive holding');
+ assert.equal(api.livePending(c),false);
+ // A duplicate dead tick or resolve cannot reform, score or log twice.
+ const count=records.length;
+ assert.equal(api.liveTick(c,()=>0.99),null);assert.equal(api.resolveLive(c,true),null);
+ assert.equal(reforms(),1);assert.equal(records.length,count);assert.deepEqual(c.gmlteam_score,[7,3]);
+ assert.equal(settings.get().league,'nfl');
+});
+
+test('accepted live penalty nullifies a touchdown, restores clock and player stats, and cannot duplicate the score',()=>{
+ const qb={gmlposition:1,x:740,y:300,gmloffense:true,gmlpmap:{stat_attempts:10,stat_yards:100,stat_touchdowns:2}};
+ const wr={gmlposition:3,x:600,y:150,gmloffense:true,gmlpmap:{stat_rec_attempts:4,stat_rec_yards:80,stat_rec_touchdowns:1}};
+ const db={gmlposition:9,x:780,y:300,gmloffense:0,gmlpmap:{stat_tackles:4}};
+ const {api,c,ball,ids,records,reforms}=liveBoot({root:{YYASSET_REF:id=>id,GetWithArray:key=>key===0x6c?[qb,wr]:key===0x6d?[db]:[]}});
+ const flag=api.liveTick(c,()=>0);assert.ok(flag);assert.equal(flag.id,'offensive-holding');
+ // Simulate the native play result: touchdown, clock runoff and stat updates.
+ c.gmlteam_score=[14,3];c.gmlminutes=3;c.gmlseconds=12;
+ qb.gmlpmap.stat_attempts=11;qb.gmlpmap.stat_yards=140;qb.gmlpmap.stat_touchdowns=3;qb.gmlpmap.stat_rush_yards=12;qb.gmlpmap.stat_rush_touchdowns=1;
+ wr.gmlpmap.stat_rec_attempts=5;wr.gmlpmap.stat_rec_yards=140;wr.gmlpmap.stat_rec_touchdowns=2;db.gmlpmap.stat_tackles=6;
+ ball.gmlstate=4;
+ assert.equal(api.liveTick(c,()=>0.99).id,'offensive-holding');
+ assert.ok(ids.get('rbe-penalty-accept'));
+ ids.get('rbe-penalty-accept').onclick();
+ assert.deepEqual(c.gmlteam_score,[7,3]);assert.equal(c.gmlminutes,4);assert.equal(c.gmlseconds,30);assert.equal(c.gmlquarter,1);
+ assert.equal(c.gmlscrimmage,-35);assert.equal(c.gmlyards,20);assert.equal(c.gmldown,2);assert.equal(c.gmlpossession,0);
+ assert.equal(qb.gmlpmap.stat_attempts,10);assert.equal(qb.gmlpmap.stat_yards,100);assert.equal(qb.gmlpmap.stat_touchdowns,2);
+ assert.equal('stat_rush_yards' in qb.gmlpmap,false);assert.equal('stat_rush_touchdowns' in qb.gmlpmap,false);
+ assert.equal(wr.gmlpmap.stat_rec_attempts,4);assert.equal(wr.gmlpmap.stat_rec_yards,80);assert.equal(wr.gmlpmap.stat_rec_touchdowns,1);
+ assert.equal(db.gmlpmap.stat_tackles,4);
+ assert.equal(reforms(),1);
+ const rec=records.at(-1);assert.equal(rec.data.accepted,true);assert.equal(rec.data.nullifiedScore,true);assert.equal(rec.data.statsRestored,true);assert.match(rec.detail,/Touchdown nullified/);
+ const h=api.history(c).at(-1);assert.equal(h.nullifiedScore,true);assert.equal(h.statsRestored,true);assert.equal(h.clockRestored,true);assert.ok(h.statsRestoredCount>=4);
+ // Duplicate accept / dead ticks are idempotent: no extra score, reform or record.
+ const count=records.length;
+ assert.equal(api.resolveLive(c,true),null);assert.equal(api.liveTick(c,()=>0.99),null);assert.equal(reforms(),1);assert.equal(records.length,count);
+ assert.deepEqual(c.gmlteam_score,[7,3]);assert.equal(qb.gmlpmap.stat_yards,100);
+});
+
+test('end-of-run and pass-interference spot enforcement use actual play spots when the whistle blows',()=>{
+ const {api}=liveBoot();
+ const face=api.enforceLive('face-mask',{spot:-25,down:2,distance:10,possession:0},{endSpot:5});
+ assert.equal(face.spot,20);assert.equal(face.yards,45);assert.equal(face.halfDistance,false);assert.equal(face.firstDown,true);
+ const behind=api.enforceLive('face-mask',{spot:-25,down:2,distance:10,possession:0},{endSpot:-40});
+ assert.equal(behind.spot,-10);assert.equal(behind.yards,15);
+ // Live DPI uses the tracked throw target as the foul spot, not just 15 yards.
+ const {api:a2,c,ball,ids,reforms}=liveBoot({controller:{gmlsnaps:7}});
+ let calls=0;const rng=()=>{calls++;return calls===1?0.99:calls===2?0.025:0.99;};
+ c.gmlsnaps=7;
+ const event=a2.liveTick(c,rng);
+ assert.ok(event);assert.equal(event.id,'defensive-pass-interference');assert.equal(event.spot,-10); // pre-whistle fallback is previous spot + 15
+ Object.assign(ball,{gmlstate:3,gmlholder:-4,gmlxthrow:1400,gmlythrow:300}); // target at +5 yard line
+ assert.equal(a2.liveTick(c,rng),null);
+ Object.assign(ball,{gmlstate:4,gmlholder:-4,gmlxdead:1400,gmlydead:300,gmlis_dead:true});
+ const dead=a2.liveTick(c,rng);
+ assert.equal(dead.id,'defensive-pass-interference');assert.equal(dead.spot,5);assert.equal(dead.yards,30);assert.equal(dead.down,1);assert.equal(dead.distance,10);
+ assert.ok(ids.get('rbe-penalty-decision'));
+ ids.get('rbe-penalty-accept').onclick();
+ assert.equal(c.gmlscrimmage,5);assert.equal(c.gmldown,1);assert.equal(c.gmlyards,10);assert.equal(reforms(),1);
+ assert.equal(a2.history(c).at(-1).spot,5);
+});
+
+test('special-teams bridge records a native kickoff out-of-bounds result without double-enforcing it',()=>{
+ const {api,c,ids,records,reforms,settings}=liveBoot();
+ const before={spot:c.gmlscrimmage,down:c.gmldown,yards:c.gmlyards,score:[...c.gmlteam_score]};
+ const event=api.recordSpecialTeamsFoul('kickoff-out-of-bounds',c,{fieldSpot:-15,down:1,distance:10,possession:1,resultText:'Kickoff out of bounds. Receiving team awarded the ball at its own 35.'});
+ assert.ok(event);assert.equal(event.id,'kickoff-out-of-bounds');assert.equal(event.specialTeams,true);assert.equal(event.recordedOnly,true);
+ assert.equal(c.gmlscrimmage,before.spot);assert.equal(c.gmldown,before.down);assert.equal(c.gmlyards,before.yards);assert.deepEqual(c.gmlteam_score,before.score);
+ assert.equal(reforms(),0);
+ assert.ok(ids.get('rbe-live-flag'));assert.match(ids.get('rbe-live-flag').children.find(e=>e.className==='call').children[1].textContent,/Kickoff out of bounds · Special teams/);
+ assert.equal(records.at(-1).kind,'penalty');assert.equal(records.at(-1).data.specialTeams,true);assert.equal(records.at(-1).data.recordedOnly,true);
+ assert.equal(records.at(-1).detail,'Kickoff out of bounds. Receiving team awarded the ball at its own 35.');
+ assert.equal(api.history(c).at(-1).id,'kickoff-out-of-bounds');assert.equal(api.history(c).at(-1).specialTeams,true);
+ // Unknown, non-special-teams, disabled and CFL calls never record a flag.
+ assert.equal(api.recordSpecialTeamsFoul('not-a-foul',c,{}),null);
+ assert.equal(api.recordSpecialTeamsFoul('offensive-holding',c,{}),null);
+ settings.set({enabled:false});assert.equal(api.recordSpecialTeamsFoul('kickoff-out-of-bounds',c,{}),null);
+ settings.set({enabled:true,league:'cfl'});assert.equal(api.recordSpecialTeamsFoul('kickoff-out-of-bounds',c,{}),null);
 });

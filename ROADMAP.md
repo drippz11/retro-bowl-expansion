@@ -1,13 +1,14 @@
 # Retro Bowl Expansion roadmap and status
 
-Updated: 2026-12-29
+Updated: 2026-12-30
 
-The permanent full roadmap with dependencies, testing requirements and remaining work is [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
+The permanent full roadmap with dependencies, testing requirements and remaining work is [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md). The shippable milestone split for Project Perfection (M0–M8) is in [PROJECT_PERFECTION.md](PROJECT_PERFECTION.md).
 
 This file tracks the master roadmap status. Status values: Not started, Researching, In progress, Implemented, Tested, Deployed, Blocked.
 
 | Area | Status | Notes |
 | --- | --- | --- |
+| Complete penalty engine | Implemented | V0.8.8: all listed rule families enforce through the live officiating engine; league/era profiles (NFL, NCAA, high school, UFL), offsetting penalties, loss of down, nullified-touchdown score/clock/stat restoration, single-owner live rolls and kickoff out-of-bounds presentation bridge. CPU-possession and live kicking fouls remain M0.1. Unit tests pass; native browser gameplay verification pending. |
 | Stability, workflows, saves | Deployed | Both workflows pass; native engine, saves, pixel art preserved. |
 | Master team database | Deployed | 756 permanent team IDs from native Teams_CO, 1998–2026 conference archive and 32 NFL clubs; historical names, year conference/division, active seasons and null unknown fields. Historical-only programs listed but not playable. D3/NAIA/JUCO/AFL/AAFC architecture ready. |
 | Historical NFL rosters | Deployed | 2002–2025 complete (32 clubs); 1998–2001 blocked by 30/31-club league sizes and weekly roster start year. |

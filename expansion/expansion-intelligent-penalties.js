@@ -1,5 +1,8 @@
-/* Intelligent Penalties. Contextual penalty probability based on ratings, matchups, fatigue, coaching, crowd noise.
-   Data only; no engine mutation. */
+/* Intelligent Penalties: contextual risk model for the live officiating engine.
+   This module owns ratings-based foul risk only. The live penalty engine in
+   expansion-penalty-system.js is the single owner of flags, accept/decline,
+   enforcement and native reformation, so a snap can never receive two
+   independent penalty rolls from two different hooks. */
 (function(root){
  'use strict';
  if(root.RBUIntelligentPenalties)return;
@@ -9,20 +12,40 @@
  function save(v){const s=storage();if(!s)return false;try{s.setItem(KEY,JSON.stringify(v));return true;}catch(_){return false;}}
  function clone(x){return JSON.parse(JSON.stringify(x));}
 
- // Penalty risk factors
+ // Penalty risk factors used by the shared penalty engine.
  const FACTORS={
   'offensive-holding':{base:2.71,attrs:['blocking','strength'],opponentAttrs:['passRush','strength'],fatigue:true,crowd:false,coaching:true},
+  'offensive-pass-interference':{base:1.4,attrs:['routeRunning','technique'],opponentAttrs:['coverage'],fatigue:true,crowd:false,coaching:true},
+  'illegal-block-in-back':{base:1.2,attrs:['blocking','technique'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true},
   'false-start':{base:1.5,attrs:['awareness','discipline'],opponentAttrs:[],fatigue:true,crowd:true,coaching:true},
+  'illegal-motion':{base:1.1,attrs:['awareness','discipline'],opponentAttrs:[],fatigue:true,crowd:true,coaching:true},
+  'illegal-shift':{base:1.0,attrs:['awareness','discipline'],opponentAttrs:[],fatigue:true,crowd:true,coaching:true},
+  'too-many-players':{base:0.7,attrs:['awareness','discipline'],opponentAttrs:[],fatigue:true,crowd:true,coaching:true},
   'defensive-holding':{base:2.0,attrs:['coverage','technique'],opponentAttrs:['routeRunning'],fatigue:true,crowd:false,coaching:true},
   'defensive-pass-interference':{base:2.5,attrs:['coverage','technique'],opponentAttrs:['routeRunning','speed'],fatigue:true,crowd:false,coaching:true},
+  'illegal-contact':{base:1.3,attrs:['coverage','discipline'],opponentAttrs:['routeRunning'],fatigue:true,crowd:false,coaching:true},
+  'illegal-hands-to-face':{base:0.9,attrs:['technique','discipline'],opponentAttrs:['blocking'],fatigue:true,crowd:false,coaching:true},
+  'illegal-use-of-hands':{base:1.3,attrs:['blocking','technique'],opponentAttrs:['passRush'],fatigue:true,crowd:false,coaching:true},
   'offside':{base:1.8,attrs:['awareness','discipline'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true},
   'roughing-the-passer':{base:0.8,attrs:['discipline','aggression'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true},
-  'illegal-block-in-back':{base:1.2,attrs:['blocking','technique'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true},
+  'roughing-the-kicker':{base:0.45,attrs:['discipline','aggression'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true},
+  'running-into-kicker':{base:0.9,attrs:['awareness','discipline'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true},
+  'fair-catch-interference':{base:0.6,attrs:['discipline','technique'],opponentAttrs:[],fatigue:true,crowd:true,coaching:true},
+  'kickoff-out-of-bounds':{base:0.7,attrs:['kickAccuracy','discipline'],opponentAttrs:[],fatigue:false,crowd:false,coaching:true},
+  'illegal-block':{base:1.0,attrs:['blocking','discipline'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true},
+  'holding-st':{base:1.3,attrs:['blocking','technique'],opponentAttrs:['speed'],fatigue:true,crowd:false,coaching:true},
+  'illegal-touching-st':{base:0.7,attrs:['awareness','discipline'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true},
+  'kickoff-formation':{base:0.8,attrs:['awareness','discipline'],opponentAttrs:[],fatigue:false,crowd:false,coaching:true},
   'face-mask':{base:0.6,attrs:['tackling','technique'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true},
-  'delay-of-game':{base:1.0,attrs:['awareness'],opponentAttrs:[],fatigue:false,crowd:true,coaching:true},
-  'intentional-grounding':{base:0.5,attrs:['awareness'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true},
+  'horse-collar':{base:0.5,attrs:['tackling','technique'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true},
   'targeting':{base:0.3,attrs:['discipline','technique'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true},
-  'unsportsmanlike-conduct':{base:0.4,attrs:['discipline','composure'],opponentAttrs:[],fatigue:false,crowd:true,coaching:true}
+  'unnecessary-roughness':{base:0.8,attrs:['discipline','composure'],opponentAttrs:[],fatigue:true,crowd:true,coaching:true},
+  'unsportsmanlike-conduct':{base:0.4,attrs:['discipline','composure'],opponentAttrs:[],fatigue:false,crowd:true,coaching:true},
+  'illegal-forward-pass':{base:0.5,attrs:['awareness','discipline'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true},
+  'ineligible-receiver-downfield':{base:0.8,attrs:['awareness','discipline'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true},
+  'illegal-touching':{base:0.6,attrs:['awareness','discipline'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true},
+  'delay-of-game':{base:1.0,attrs:['awareness'],opponentAttrs:[],fatigue:false,crowd:true,coaching:true},
+  'intentional-grounding':{base:0.5,attrs:['awareness'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true}
  };
 
  function calculateRisk(penaltyType, context = {}){
@@ -73,38 +96,51 @@
  }
 
  function validate(c){if(!c||typeof c!=='object'||Array.isArray(c))return null;const out={};if(c.baseFrequency!=null)out.baseFrequency=Math.max(0,Math.min(100,Number(c.baseFrequency)));if(c.enabled!=null)out.enabled=!!c.enabled;return Object.keys(out).length?out:null;}
-
  function get(){return Object.assign({baseFrequency:50,enabled:true},validate(load())||{});}
  function set(c){const v=validate(c);if(!v)return {ok:false,error:'invalid-config'};const merged={...get(),...v};if(!save(merged))return {ok:false,error:'storage-unavailable'};return {ok:true,config:clone(merged)};}
  function clear(){const s=storage();if(s)s.removeItem(KEY);return {ok:true};}
 
- const CSS='.rbip-overlay{position:fixed;inset:0;z-index:99946;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.85);font-family:"Press Start 2P",monospace;color:#fff}.rbip-overlay.rbip-open{display:flex}.rbip-panel{background:#1a2e1a;border:3px solid #ff6600;padding:16px;max-width:90vw;max-height:80vh;overflow:auto;border-radius:4px}.rbip-title{color:#ff6600;font-size:14px;margin-bottom:10px;text-align:center}.rbip-row{padding:6px 0;border-bottom:1px solid #333;font-size:9px}.rbip-btn{background:#ff6600;color:#fff;border:none;padding:6px 12px;margin:4px;cursor:pointer;font-family:inherit;font-size:9px;border-radius:2px}';
- function injectCSS(){if(root.document&&root.document.getElementById('rbip-css'))return;const st=root.document.createElement('style');st.id='rbip-css';st.textContent=CSS;root.document.head.appendChild(st);}
- function buildUI(){injectCSS();if(root.document.getElementById('rbip-overlay'))return root.document.getElementById('rbip-overlay');const o=root.document.createElement('div');o.id='rbip-overlay';o.innerHTML='<div class="rbip-panel"><div class="rbip-title">INTELLIGENT PENALTIES</div><div id="rbip-body"></div><button class="rbip-btn" id="rbip-close">CLOSE</button></div>';root.document.body.appendChild(o);o.querySelector('#rbip-close').addEventListener('click',close);return o;}
- function refresh(){const o=buildUI();const body=o.querySelector('#rbip-body');const s=get();body.innerHTML='<div class="rbip-row">Enabled: '+(s.enabled?'YES':'NO')+'</div><div class="rbip-row">Base Frequency: '+(s.baseFrequency??50)+'</div><div class="rbip-row">Penalty Types: '+Object.keys(FACTORS).length+'</div>';}
- function show(){buildUI();refresh();root.document.getElementById('rbip-overlay').classList.add('rbip-open');}
- function close(){const o=root.document.getElementById('rbip-overlay');if(o)o.classList.remove('rbip-open');}
- function toggle(){const o=root.document.getElementById('rbip-overlay');if(o&&o.classList.contains('rbip-open'))close();else show();}
-
- // On-field enforcement. A pre-snap penalty changes the spot and the distance
- // to go on the upcoming play, exactly like a native pre-snap foul.
+ // Pure conversion helper retained for callers that build their own play
+ // editor previews. Gameplay enforcement lives in the penalty engine.
  const CHOICES=[
   {type:'false-start',side:'offense',yards:5},
   {type:'offensive-holding',side:'offense',yards:10},
+  {type:'offensive-pass-interference',side:'offense',yards:10},
+  {type:'illegal-block-in-back',side:'offense',yards:10},
   {type:'illegal-formation',side:'offense',yards:5},
+  {type:'illegal-motion',side:'offense',yards:5},
+  {type:'illegal-shift',side:'offense',yards:5},
+  {type:'illegal-use-of-hands',side:'offense',yards:10},
+  {type:'ineligible-receiver-downfield',side:'offense',yards:5},
+  {type:'illegal-touching',side:'offense',yards:5,lossOfDown:true},
+  {type:'illegal-forward-pass',side:'offense',yards:5,lossOfDown:true},
+  {type:'holding-st',side:'offense',yards:10},
+  {type:'illegal-block',side:'offense',yards:10},
+  {type:'kickoff-out-of-bounds',side:'offense',yards:5},
+  {type:'kickoff-formation',side:'offense',yards:5},
   {type:'delay-of-game',side:'offense',yards:5},
   {type:'offside',side:'defense',yards:5},
   {type:'encroachment',side:'defense',yards:5},
   {type:'neutral-zone-infractions',side:'defense',yards:5},
+  {type:'too-many-players',side:'defense',yards:5,autoFirst:true},
   {type:'defensive-holding',side:'defense',yards:5,autoFirst:true},
   {type:'defensive-pass-interference',side:'defense',yards:15,autoFirst:true},
+  {type:'illegal-contact',side:'defense',yards:5,autoFirst:true},
+  {type:'illegal-hands-to-face',side:'defense',yards:5,autoFirst:true},
   {type:'roughing-the-passer',side:'defense',yards:15,autoFirst:true},
-  {type:'face-mask',side:'defense',yards:15,autoFirst:true}
+  {type:'roughing-the-kicker',side:'defense',yards:15,autoFirst:true},
+  {type:'running-into-kicker',side:'defense',yards:5,autoFirst:true},
+  {type:'fair-catch-interference',side:'defense',yards:15,autoFirst:true},
+  {type:'face-mask',side:'defense',yards:15,autoFirst:true},
+  {type:'horse-collar',side:'defense',yards:15,autoFirst:true},
+  {type:'targeting',side:'defense',yards:15,autoFirst:true},
+  {type:'unnecessary-roughness',side:'defense',yards:15,autoFirst:true},
+  {type:'unsportsmanlike-conduct',side:'defense',yards:15,autoFirst:true}
  ];
  function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
  function enforcePenalty(cont,type){
   if(!cont)return null;
-  const p=CHOICES.find(c=>c.type===type)||CHOICES[0];
+  const p=CHOICES.find(c=>c.type===type);if(!p)return null;
   const oldScrim=Number(cont.gmlscrimmage)||0;
   const oldYards=Math.max(1,Number(cont.gmlyards)||10);
   let scrim=oldScrim,yards=oldYards,autoFirst=false;
@@ -113,6 +149,7 @@
    const pen=Math.min(p.yards,maxBack);
    scrim=clamp(oldScrim-pen,-49,49);
    yards=Math.min(99,oldYards+pen);
+   if(p.lossOfDown&&Number(cont.gmldown)>0)cont.gmldown=Math.min(4,Number(cont.gmldown)+1);
   }else{
    const pen=Math.min(p.yards,Math.max(0,49-oldScrim));
    scrim=clamp(oldScrim+pen,-49,49);
@@ -123,55 +160,12 @@
   const dir=Number(cont.gmldrivedir)===-1?-1:1;
   cont.gmlx_scrim=1300+scrim*20*dir;
   cont.gmlx_yards=cont.gmlx_scrim+yards*20*dir;
-  return {type:p.type,side:p.side,yards:Math.abs(oldScrim-scrim),autoFirst,from:{scrimmage:oldScrim,yards:oldYards},to:{scrimmage:scrim,yards}};
+  return {type:p.type,side:p.side,yards:Math.abs(oldScrim-scrim),autoFirst,lossOfDown:!!p.lossOfDown,from:{scrimmage:oldScrim,yards:oldYards},to:{scrimmage:scrim,yards}};
  }
- function rollPenalty(cont,rng){
-  const cfg=get();if(!cfg.enabled||!cfg.baseFrequency)return null;
-  if(!cont||Number(cont.gmlkicking||0)!==0)return null;
-  const down=Number(cont.gmldown);
-  if(!(down>=1&&down<=4))return null;
-  const chance=clamp((Number(cfg.baseFrequency)||0)/100*0.06,0,0.25);
-  if(rng()>=chance)return null;
-  const crowd=situationCrowd(cont);
-  const weights=CHOICES.map(c=>Math.max(0.1,calculateRisk(c.type,{crowdNoise:crowd,coachingDiscipline:50,playerAttrs:{discipline:50,awareness:50,blocking:50},experience:50})));
-  const total=weights.reduce((a,b)=>a+b,0);
-  let roll=rng()*total,pick=CHOICES[0];
-  for(let i=0;i<CHOICES.length;i++){roll-=weights[i];if(roll<=0){pick=CHOICES[i];break;}}
-  return enforcePenalty(cont,pick.type);
- }
- function situationCrowd(cont){
-  try{
-   const q=Number(cont.gmlquarter)||1,secs=(Number(cont.gmlminutes)||0)*60+(Number(cont.gmlseconds)||0);
-   const red=Number(cont.gmlscrimmage)>=35;
-   const close=secs<=120&&q>=4;
-   return clamp((red?35:15)+(close?35:0),0,100);
-  }catch(_){return 0;}
- }
- let installed=false;
- function install(){
-  if(installed)return true;
-  const a=root.RBC27;
-  if(typeof a?.hook!=='function'||typeof root.gml_Script_s_set_up_play!=='function')return false;
-  let ok=false;
-  try{
-   ok=a.hook('s_set_up_play','expansion/intelligent-penalties',native=>function(inst){
-    try{
-     const a2=root.RBC27;
-     let cont=inst&&Number.isFinite(Number(inst.gmldown))?inst:(typeof a2?.controller==='function'?a2.controller():null);
-     if(cont&&cont.rbRbuPenaltySnap!==cont.gmlsnaps){
-      cont.rbRbuPenaltySnap=cont.gmlsnaps;
-      const p=rollPenalty(cont,Math.random);
-      if(p&&root.RBURefereePresentation?.announce)root.RBURefereePresentation.announce(p.type,'',cont.gmldown);
-     }
-    }catch(_){}
-    return native.apply(this,arguments);
-   });
-  }catch(_){ok=false;}
-  installed=!!ok;return installed;
- }
- root.RBUIntelligentPenalties={factors:()=>clone(FACTORS),calculateRisk,enforcePenalty,rollPenalty,validate,get,set,clear,install,status:()=>installed?'connected':'waiting-for-engine',show,close,toggle,refresh};
- if(!install()&&typeof root.setInterval==='function'){
-  let tries=0;
-  const timer=root.setInterval(()=>{if(install()||++tries>=80)root.clearInterval(timer);},250);
- }
+
+ function show(){return root.RBUPenaltySystem?.show?.()??false;}
+ function close(){return root.RBUPenaltySystem?.close?.()??false;}
+ function toggle(){return root.RBUPenaltySystem?.toggle?.()??false;}
+ function refresh(){return root.RBUPenaltySystem?.refresh?.()??false;}
+ root.RBUIntelligentPenalties={factors:()=>clone(FACTORS),calculateRisk,enforcePenalty,validate,get,set,clear,show,close,toggle,refresh,status:()=>'risk-model-only'};
 })(window);
