@@ -21,7 +21,7 @@ Updated: 2026-12-29
 - Player Attributes: Partially Functional
 - Trench Warfare: Not Started
 - Special Teams: Partially Functional
-- Penalties: Partially Functional — native pre-snap false start/encroachment enforcement for offline live human offense, yellow flag, frequency control, unit-tested; native browser test pending. Live-ball, CPU, accept/decline and era-specific enforcement remain open.
+- Penalties: Partially Functional — offline live human offense supports pre-snap false start/encroachment/delay of game plus live-ball holding, pass interference, illegal formation, illegal block in the back and roughing the passer. Yellow flags appear during live plays; accept/decline prompt, automatic first downs, frequency control, referee/broadcast feed and unit tests exist; native browser test pending. CPU-offense live penalties and era-specific enforcement remain open.
 - Weather: Partially Functional
 - Fatigue/Injuries: Partially Functional
 

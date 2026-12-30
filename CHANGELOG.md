@@ -1,3 +1,11 @@
+## V0.8.5 — Live-ball penalties and flags
+
+- Added live-ball penalties for the offline human offense: offensive holding, offensive pass interference, illegal block in the back, illegal formation, defensive holding, defensive pass interference and roughing the passer.
+- A yellow flag is thrown on the field while the play continues. At the whistle, an accessible accept/decline prompt applies the penalty or keeps the play result.
+- Accepted defensive fouls enforce yardage and automatic first downs; offensive fouls assess yardage from the previous spot and repeat the down. Penalty frequency and existing per-foul controls apply to live and dead-ball flags.
+- Live penalty events feed the existing referee announcement and broadcast penalty feed. Practice merged from PR #51: native practice exit, Close Menu, keyboard isolation and safe formation resets.
+- Unit tests cover live enforcement, automatic first downs, accept/decline and flag display. Native live browser verification and CPU-offense live penalties remain open.
+
 ## V0.8.4 — Practice controls and historical practice
 
 - Practice now explains the existing team/season selectors and automatic Historic Moment start.

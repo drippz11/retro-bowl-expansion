@@ -131,3 +131,87 @@ test('original referee cutaway is drawn and respects the independent settings to
  c.gmldown=3;c.gmlseconds=13;api.beforeSnap(false,{cont:c},()=>0);
  assert.ok(!ids.get('rbe-live-penalty').children.some(e=>e.className==='ref-shot'));
 });
+
+function liveBoot(options={}){
+ const ids=new Map();let reforms=0;const ball={gmlstate:2,...options.ball};
+ function element(tag){
+  const e={tag,children:[],style:{},className:'',id:'',appendChild(child){this.children.push(child);if(child.id)ids.set(child.id,child);},setAttribute(){},remove(){if(this.id)ids.delete(this.id);}};
+  if(tag==='canvas')e.getContext=()=>({fillStyle:'',fillRect(){}});
+  return e;
+ }
+ const document={head:element('head'),body:element('body'),createElement:element,createTextNode:text=>({textContent:text}),getElementById:id=>ids.get(id)};
+ const {root,c,api,settings,records}=boot({...options,controller:{gmlsnaps:1,gmlkicking:0,gmlrunning_play:false,...options.controller},
+  root:{document,setTimeout:()=>1,clearTimeout:()=>{},RBDefense:{ball:()=>ball},...options.root}});
+ root.gml_Script_s_set_up_play=(cont,other,force)=>{assert.equal(cont,c);assert.equal(force,true);reforms++;};
+ return {root,c,api,settings,ball,ids,records,reforms:()=>reforms};
+}
+const pre={spot:-25,down:2,distance:10,possession:0};
+test('live-ball enforcement covers holding, pass interference, roughing and illegal formation',()=>{
+ const {api}=liveBoot();
+ const hold=api.enforceLive('offensive-holding',pre);
+ assert.equal(hold.spot,-35);assert.equal(hold.distance,20);assert.equal(hold.down,2);assert.equal(hold.replayDown,true);assert.equal(hold.offensive,true);
+ const illegal=api.enforceLive('illegal-formation',pre);
+ assert.equal(illegal.spot,-30);assert.equal(illegal.distance,15);assert.equal(illegal.down,2);
+ const dhold=api.enforceLive('defensive-holding',pre);
+ assert.equal(dhold.spot,-20);assert.equal(dhold.down,1);assert.equal(dhold.distance,10);assert.equal(dhold.firstDown,true);assert.equal(dhold.automaticFirstDown,true);
+ const dpi=api.enforceLive('defensive-pass-interference',{spot:20,down:3,distance:12,possession:0},{foulSpot:31});
+ assert.equal(dpi.spot,31);assert.equal(dpi.down,1);assert.equal(dpi.distance,10);assert.equal(dpi.firstDown,true);assert.equal(dpi.yards,11);
+ const rough=api.enforceLive('roughing-the-passer',{spot:40,down:3,distance:8,possession:1});
+ assert.equal(rough.spot,49);assert.equal(rough.down,1);assert.equal(rough.distance,1);assert.equal(rough.firstDown,true);
+ assert.equal(api.enforceLive('offensive-holding',{...pre,down:6}),null);
+ assert.equal(api.enforceLive('unknown',pre),null);
+});
+test('live-ball frequency follows settings and contextual risk, one roll per snap',()=>{
+ const {api,c,ball}=liveBoot();
+ assert.equal(api.selectLive(pre,{enabled:false,frequency:100},{},()=>0),null);
+ assert.equal(api.selectLive(pre,{enabled:true,frequency:0},{},()=>0),null);
+ assert.ok(api.selectLive(pre,{enabled:100,frequency:100},{},()=>0));
+ const first=api.liveTick(c,()=>0);assert.ok(first&&first.live);assert.equal(ball.gmlstate,2);
+ assert.equal(api.liveTick(c,()=>0),null); // one roll per snap
+ const {api:api2,c:c2}=liveBoot();
+ assert.equal(api2.liveTick(c2,()=>0.99),null); // high draw misses the weighted table
+ assert.equal(api2.liveTick(c2,()=>0),null); // still the same snap, no second roll
+});
+test('live flag appears during the play, then accept applies enforcement and reforms once',()=>{
+ const {api,c,ball,ids,records,reforms}=liveBoot();
+ const event=api.liveTick(c,()=>0);
+ assert.ok(event);assert.equal(event.id,'offensive-holding');
+ const flag=ids.get('rbe-live-flag');assert.ok(flag);
+ assert.ok(flag.children.some(e=>e.className==='flag'));
+ assert.match(flag.children.find(e=>e.className==='call').children[1].textContent,/Offensive holding/);
+ assert.equal(ids.get('rbe-penalty-decision'),undefined);
+ ball.gmlstate=4; // play ends at the whistle
+ assert.equal(api.liveTick(c,()=>0.99).id,event.id);
+ const prompt=ids.get('rbe-penalty-decision');assert.ok(prompt);
+ const accept=ids.get('rbe-penalty-accept');assert.equal(accept.textContent,'ACCEPT PENALTY');
+ accept.onclick();
+ assert.equal(c.gmlscrimmage,-35);assert.equal(c.gmlyards,20);assert.equal(c.gmldown,2);
+ assert.equal(reforms(),1);assert.equal(ids.get('rbe-penalty-decision'),undefined);
+ assert.equal(records.at(-1).kind,'penalty');assert.equal(records.at(-1).data.accepted,true);
+ assert.equal(api.history(c).length,1);assert.equal(api.livePending(c),false);
+});
+test('defensive live foul accept awards an automatic first down and decline keeps the play',()=>{
+ const {api,c,ids,records,reforms}=liveBoot({controller:{gmlsnaps:3},ball:{gmlstate:2}});
+ c.gmldown=2;c.gmlyards=10;c.gmlscrimmage=-30;c.gmlsnaps=3;
+ // Pick a defensive foul directly by drawing into the defensive part of the weighted table.
+ const event=api.liveTick(c,()=>0.075);
+ assert.ok(event);assert.equal(event.offensive,false);
+ assert.equal(event.automaticFirstDown,true);
+ c.gmlsnaps=4;c.gmlscrimmage=-30;c.gmldown=2;c.gmlyards=10;
+ const {api:a2,c:c2,ids:i2,reforms:r2,records:rec2,ball:b2}=liveBoot({controller:{gmlsnaps:5},ball:{gmlstate:2}});
+ c2.gmlscrimmage=-30;c2.gmldown=2;c2.gmlyards=10;
+ const e2=a2.liveTick(c2,()=>0.075);assert.ok(e2);
+ i2.get('rbe-live-flag'); // flag exists
+ b2.gmlstate=4;assert.ok(a2.liveTick(c2,()=>0.99));
+ const before={spot:c2.gmlscrimmage,down:c2.gmldown,yards:c2.gmlyards};
+ i2.get('rbe-penalty-decline').onclick();
+ assert.equal(r2(),0);assert.equal(c2.gmlscrimmage,before.spot);assert.equal(c2.gmldown,before.down);assert.equal(c2.gmlyards,before.yards);
+ assert.equal(rec2.at(-1).data.declined,true);assert.match(rec2.at(-1).detail,/declined/);
+});
+test('live flags do not run online, in practice, or when penalties are disabled',()=>{
+ for(const opts of [{online:true},{controller:{rbExpansionSandbox:true}},{root:{global:{gmlgamepractice:4}}},{controller:{gmlpossession:1}}]){
+  const {api,c}=liveBoot(opts);assert.equal(api.liveTick(c,()=>0),null);
+ }
+ const {api,c,settings,ids}=liveBoot();settings.set({enabled:false});
+ assert.equal(api.liveTick(c,()=>0),null);assert.equal(ids.get('rbe-live-flag'),undefined);
+});

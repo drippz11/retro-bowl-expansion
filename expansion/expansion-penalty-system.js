@@ -39,12 +39,12 @@
   const panel=add(o,'div',null,'rbps-panel');add(panel,'h1','OFFICIATING','rbps-title');
   const check=(label,key)=>{const row=add(panel,'label',label,'rbps-row'),input=add(row,'input');input.type='checkbox';input.onchange=()=>change(key,input.checked);return input;};
   const enabled=check('Penalties enabled','enabled');
-  const frequencyRow=add(panel,'label','Random flag frequency','rbps-row'),frequency=add(frequencyRow,'input');frequency.type='range';frequency.min=0;frequency.max=100;frequency.step=5;
+  const frequencyRow=add(panel,'label','Penalty frequency (dead and live ball)','rbps-row'),frequency=add(frequencyRow,'input');frequency.type='range';frequency.min=0;frequency.max=100;frequency.step=5;
   const value=add(frequencyRow,'span','');frequency.oninput=()=>value.textContent=frequency.value;frequency.onchange=()=>change('frequency',Number(frequency.value));
   const playClock=check('Play clock enabled','playClock');
   const clockRow=add(panel,'label','Play clock length','rbps-row'),clock=add(clockRow,'select');for(const n of [40,25]){const opt=add(clock,'option',n+' seconds');opt.value=String(n);}clock.onchange=()=>change('clockSeconds',Number(clock.value));
   const refereeCloseup=check('Referee close-up','refereeCloseup');
-  add(panel,'p','Live offline offense: false starts, encroachment and delay of game. Delay of game is deterministic, not affected by random frequency. Clock resets to 25 seconds after a delay penalty.','rbps-note');
+  add(panel,'p','Live offline offense: false starts and encroachment before the snap; offensive holding, pass interference, illegal formation, illegal block in the back, defensive holding, defensive pass interference and roughing the passer during the play. A yellow flag is thrown during live plays, then you accept or decline the penalty at the whistle. Delay of game is deterministic and ignores random frequency.','rbps-note');
   const msg=add(panel,'p','','rbps-note');msg.setAttribute('role','status');controls={enabled,frequency,value,playClock,clock,refereeCloseup,msg};
   function change(k,v){const result=set({[k]:v});msg.textContent=result.ok?'Saved':'Could not save settings.';refresh();}
   const back=add(panel,'button','CLOSE','rbps-btn');back.type='button';back.onclick=close;
@@ -72,6 +72,17 @@
   'encroachment':{label:'Encroachment',side:'defense',yards:5,risk:'offside'},
   'delay-of-game':{label:'Delay of game',side:'offense',yards:5,manual:true}
  };
+ // Live-ball fouls. These are detected after the snap, shown with a yellow
+ // flag while the play continues, then accepted or declined at the whistle.
+ const LIVE_RULES={
+  'offensive-holding':{label:'Offensive holding',side:'offense',yards:10,risk:'offensive-holding'},
+  'offensive-pass-interference':{label:'Offensive pass interference',side:'offense',yards:10,risk:'offensive-pass-interference'},
+  'illegal-block-in-back':{label:'Illegal block in the back',side:'offense',yards:10,risk:'illegal-block-in-back'},
+  'illegal-formation':{label:'Illegal formation',side:'offense',yards:5,risk:'false-start'},
+  'defensive-holding':{label:'Defensive holding',side:'defense',yards:5,risk:'defensive-holding',autoFirst:true},
+  'defensive-pass-interference':{label:'Defensive pass interference',side:'defense',yards:15,risk:'defensive-pass-interference',autoFirst:true,spotFoul:true},
+  'roughing-the-passer':{label:'Roughing the passer',side:'defense',yards:15,risk:'roughing-the-passer',autoFirst:true}
+ };
  const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
  const rating=(v,fallback=50)=>v!=null&&Number.isFinite(Number(v))?clamp(Number(v),0,100):fallback;
  function enforce(id,situation){
@@ -93,7 +104,7 @@
     distance+(offensive?yards:-yards),possession};
  }
  function chance(id,config,context={}){
-  const rule=RULES[id];if(!rule||rule.manual||!config?.enabled)return 0;
+  const rule=RULES[id]||LIVE_RULES[id];if(!rule||rule.manual||!config?.enabled)return 0;
   const intelligence=context.intelligence||{};
   if(intelligence.enabled===false)return 0;
   let risk=Number(context.risk);
@@ -110,6 +121,51 @@
   for(const id of Object.keys(RULES)){
    if(RULES[id].manual)continue;
    const event=enforce(id,situation);if(!event)continue;
+   cursor+=chance(id,config,context?.[id]||{});
+   if(draw<cursor)return event;
+  }
+  return null;
+ }
+ // Apply a live-ball foul to the pre-snap situation. Offensive fouls repeat
+ // the down from the previous spot. Defensive fouls with automatic first
+ // down advance the ball and reset the chains; pass interference can use the
+ // spot of the foul supplied by the play result.
+ function enforceLive(id,previous,opts={}){
+  const rule=LIVE_RULES[id];
+  if(!rule||!previous)return null;
+  const {spot,down,distance,possession}=previous;
+  if(![spot,down,distance,possession].every(Number.isFinite)||spot<=-50||spot>=50||
+    ![1,2,3,4].includes(down)||![0,1].includes(possession)||distance<=0||distance>50-spot+0.01)return null;
+  const offensive=rule.side==='offense';
+  let yards,nextSpot,firstDown=false;
+  if(offensive){
+   // Half-distance when backing up would cross the offense's own goal line.
+   yards=Math.min(rule.yards,Math.max(0,(spot+50)/2));
+   nextSpot=clamp(spot-yards,-49,49);
+   const newDistance=Math.min(99,distance+yards);
+   return {id,label:rule.label,side:possession,offensive:true,yards,halfDistance:yards<rule.yards,
+    firstDown:false,spot:nextSpot,down,distance:newDistance,possession,live:true,replayDown:true,
+    automaticFirstDown:false,accept:{spot:nextSpot,down,distance:newDistance}};
+  }
+  // Defensive foul: spot of the foul for pass interference, otherwise the
+  // previous spot. Never advance beyond the 1-yard line.
+  const room=Math.max(0,50-spot);
+  const requested=rule.spotFoul&&Number.isFinite(Number(opts.foulSpot))?
+   clamp(Number(opts.foulSpot),spot,49):Math.min(49,spot+rule.yards);
+  nextSpot=clamp(requested,spot,49);
+  yards=Math.abs(nextSpot-spot);
+  firstDown=!!rule.autoFirst||yards>=distance;
+  const newDistance=firstDown?Math.min(10,Math.max(1,50-nextSpot)):Math.max(1,distance-yards);
+  return {id,label:rule.label,side:1-possession,offensive:false,yards,halfDistance:rule.spotFoul?false:yards<rule.yards,
+   firstDown,spot:nextSpot,down:firstDown?1:down,distance:newDistance,possession,live:true,replayDown:false,
+   automaticFirstDown:!!rule.autoFirst,accept:{spot:nextSpot,down:firstDown?1:down,distance:newDistance}};
+ }
+ function selectLive(previous,config,context,random=Math.random){
+  if(!config?.enabled)return null;
+  const draw=random();if(!Number.isFinite(draw)||draw<0||draw>=1)return null;
+  let cursor=0;
+  for(const id of Object.keys(LIVE_RULES)){
+   const event=enforceLive(id,previous);if(!event)continue;
    cursor+=chance(id,config,context?.[id]||{});
    if(draw<cursor)return event;
   }
@@ -143,12 +199,12 @@
   return [c.gmlquarter,c.gmlminutes,c.gmlseconds,c.gmlpossession,c.gmldown,
     c.gmlscrimmage,c.gmlyards,c.gmlteam_score?.[0],c.gmlteam_score?.[1]].join('|');
  }
- function contexts(){
+ function contexts(table=RULES){
   const intelligence=root.RBUIntelligentPenalties?.get?.()||{};
   const globalFrequency=root.RBUGameplaySliders?.get?.()?.penalties;
   const crews=root.RBURefereeCrews,crewSettings=crews?.get?.();
   const crew=crewSettings?.enabled===false?1:(crews?.tendency?.(crewSettings?.current,'penaltyRate')??1);
-  const out={};for(const [id,rule] of Object.entries(RULES)){
+  const out={};for(const [id,rule] of Object.entries(table)){
    if(rule.manual)continue;
    out[id]={intelligence,globalFrequency,crew,risk:root.RBUIntelligentPenalties?.calculateRisk?.(rule.risk,{})};
   }
@@ -208,6 +264,7 @@
  function tick(at=now()){
   try{
    const c=root.RBC27?.controller?.(),cfg=root.RBUPenaltySystem?.get?.(),b=getBall();
+   try{liveTick(c,Math.random,at);}catch(_){}
    if(currentClock&&currentClock!==c){let old=clockState.get(currentClock);if(old)old.last=null;}
    currentClock=c||null;
    const state=c&&clockState.get(c);
@@ -224,8 +281,10 @@
   }catch(e){clockDisplay(null);return null;}
  }
  function announce(event){
+  if(event.declined)return event.label+' declined. The play stands.';
+  const outcome=event.offensive?'Replay '+(Number.isFinite(Number(event.down))?({1:'first',2:'second',3:'third',4:'fourth'}[event.down]||event.down):'')+' down.':(event.firstDown?'First down.':'Same down.');
   return event.label+', '+(event.offensive?'offense':'defense')+'. '+yardText(event.yards)+'-yard penalty'+
-    (event.halfDistance?', half the distance to the goal':'')+'. '+(event.firstDown?'First down.':'Same down.');
+    (event.halfDistance?', half the distance to the goal':'')+'. '+(event.firstDown?'First down.':outcome);
  }
  let notice=null,timer=null;
  function display(event){
@@ -269,12 +328,159 @@
   }
   d.body.appendChild(notice);timer=root.setTimeout?.(()=>{notice?.remove();notice=null;},2400);
  }
+ // ---- Live-ball flags, accept/decline and enforcement -------------------
+ const liveState=new WeakMap();
+ let liveFlag=null,liveFlagTimer=null,promptEl=null,promptTimer=null;
+ function refPresentation(){try{return root.RBURefereePresentation?.get?.()||{};}catch(_){return {};}}
+ function liveFlagCSS(d){
+  if(!d?.head||d.getElementById('rbe-live-flag-css'))return;
+  const st=d.createElement('style');st.id='rbe-live-flag-css';
+  st.textContent='#rbe-live-flag{position:fixed;inset:0;z-index:2147482850;pointer-events:none;font-family:RBUBoot,monospace}'+
+   '#rbe-live-flag .flag{position:absolute;left:47%;top:42%;width:20px;height:14px;background:#ffdc30;box-shadow:3px 3px #976717,-2px -2px #fff29b;transform:rotate(-18deg);animation:rbeLiveFlagToss .62s steps(10,end) both}'+
+   '#rbe-live-flag .call{position:absolute;left:50%;top:16%;transform:translateX(-50%);max-width:90vw;background:#141923;border:2px solid #ffda34;color:#fff;padding:8px 12px;text-align:center;font-size:clamp(10px,1.9vw,15px);box-shadow:3px 3px #000}'+
+   '#rbe-live-flag strong{display:block;color:#ffda34;margin-bottom:4px}'+
+   '@keyframes rbeLiveFlagToss{0%{left:12%;top:-8%;transform:rotate(120deg) scale(1.2);opacity:.4}55%{left:40%;top:34%;transform:rotate(210deg) scale(1.1);opacity:1}100%{left:47%;top:42%;transform:rotate(342deg) scale(1);opacity:1}}'+
+   '@media(prefers-reduced-motion:reduce){#rbe-live-flag .flag{animation:none}}';
+  d.head.appendChild(st);
+ }
+ function throwFlag(event){
+  const d=root.document,p=refPresentation();
+  if(!d?.body||p.enabled===false||p.showFlags===false)return false;
+  liveFlagCSS(d);
+  liveFlag?.remove();root.clearTimeout?.(liveFlagTimer);
+  const el=d.createElement('div');el.id='rbe-live-flag';el.className='rbe-live-flag';el.setAttribute('role','status');el.setAttribute('aria-live','assertive');
+  const flag=d.createElement('span');flag.className='flag';flag.setAttribute('aria-hidden','true');el.appendChild(flag);
+  if(p.showAnnouncements!==false){
+   const call=d.createElement('div');call.className='call';
+   const label=d.createElement('strong');label.textContent='FLAG ON THE PLAY';call.appendChild(label);
+   call.appendChild(d.createTextNode(event.label+' · '+(event.offensive?'Offense':'Defense')+' · '+yardText(event.yards)+' yards'));
+   el.appendChild(call);
+  }
+  d.body.appendChild(el);liveFlag=el;
+  liveFlagTimer=root.setTimeout?.(()=>{liveFlag?.remove();liveFlag=null;},7000);
+  return true;
+ }
+ function removeLiveFlag(){liveFlag?.remove();liveFlag=null;root.clearTimeout?.(liveFlagTimer);}
+ function removePrompt(){promptEl?.remove();promptEl=null;root.clearTimeout?.(promptTimer);}
+ function promptCSS(d){
+  if(!d?.head||d.getElementById('rbe-penalty-decision-css'))return;
+  const st=d.createElement('style');st.id='rbe-penalty-decision-css';
+  st.textContent='#rbe-penalty-decision{position:fixed;inset:0;z-index:2147482950;display:flex;align-items:center;justify-content:center;background:rgba(4,8,16,.72);font-family:RBUBoot,monospace;padding:16px}'+
+   '#rbe-penalty-decision .card{width:min(92vw,460px);background:linear-gradient(150deg,#26334c,#132033);border:3px solid #ffda34;box-shadow:6px 6px #050912;padding:20px;color:#fff;text-align:center}'+
+   '#rbe-penalty-decision h2{color:#ffda34;font-size:15px;margin:0 0 10px;letter-spacing:.08em}'+
+   '#rbe-penalty-decision p{font-size:12px;line-height:1.6;margin:0 0 16px;color:#dbe6f5}'+
+   '#rbe-penalty-decision .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}'+
+   '#rbe-penalty-decision button{font:11px RBUBoot,monospace;padding:12px 16px;min-height:44px;border:2px solid #fff0c5;cursor:pointer}'+
+   '#rbe-penalty-accept{background:#ffda34;color:#102033}#rbe-penalty-decline{background:#24344d;color:#fff;border-color:#9db2ca}';
+  d.head.appendChild(st);
+ }
+ function promptDecision(c,st){
+  const d=root.document;if(!d?.body||!st?.event)return false;
+  promptCSS(d);removePrompt();
+  const e=st.event,el=d.createElement('div');el.id='rbe-penalty-decision';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Penalty decision');
+  const card=d.createElement('div');card.className='card';el.appendChild(card);
+  const title=d.createElement('h2');title.textContent='FLAG ON THE PLAY';card.appendChild(title);
+  const detail=d.createElement('p');detail.textContent=announce({...e,accepted:true})+' Accept the penalty or decline it and keep the play result.';card.appendChild(detail);
+  const row=d.createElement('div');row.className='row';card.appendChild(row);
+  const accept=d.createElement('button');accept.id='rbe-penalty-accept';accept.textContent='ACCEPT PENALTY';accept.onclick=()=>resolveLive(c,true);row.appendChild(accept);
+  const decline=d.createElement('button');decline.id='rbe-penalty-decline';decline.textContent='DECLINE';decline.onclick=()=>resolveLive(c,false);row.appendChild(decline);
+  d.body.appendChild(el);promptEl=el;st.promptEl=el;
+  try{accept.focus?.();}catch(_){}
+  promptTimer=root.setTimeout?.(()=>{if(!st.resolved&&st.awaiting)resolveLive(c,false);},10000);
+  return true;
+ }
+ function liveAllowed(c){
+  const R=root.RBC27,g=root.global;
+  if(!c||typeof R?.online!=='function'||R.online()||typeof R.controller!=='function'||R.controller()!==c)return false;
+  if(g?.gmlgamepractice||c.rbExpansionSandbox||c.rbExpansionHistoricMomentId||root.RBEPracticeMode?.active?.()||root.RBURefereePresentation?.get?.()?.enabled===false)return false;
+  return [1,2,3].includes(Number(c.gmlstate))&&!c.rbLivePunt&&!c.rbCpuTwoPointLive&&
+   [0,1].includes(Number(c.gmlpossession))&&[0,1].includes(Number(c.gmlhuman_team))&&
+   Number(c.gmlpossession)===Number(c.gmlhuman_team)&&Number(c.gmlkicking||0)===0&&
+   Number(c.gmldown)>=1&&Number(c.gmldown)<=4&&!c.rbCFL&&!c.rbCfl&&!g?.gmlcfl;
+ }
+ function liveTick(c,random=Math.random,at=now()){
+  try{
+   c=c||root.RBC27?.controller?.();const cfg=root.RBUPenaltySystem?.get?.(),b=getBall();
+   if(!c||!b||!cfg?.enabled||cfg.league==='cfl'){return null;}
+   const state=Number(c.gmlstate),bs=Number(b.gmlstate);
+   const liveStates=[1,2,3,5,9,13,19];
+   let st=liveState.get(c);
+   if(state===2&&liveStates.includes(bs)){
+    if(!liveAllowed(c)||Number(c.gmldown)<1||Number(c.gmldown)>4){liveState.delete(c);return null;}
+    // Never start a new live roll while a previous flag waits for the decision.
+    if(st&&st.event&&!st.resolved&&st.awaiting)return null;
+    const snapId=Number(c.gmlsnaps);
+    const snapKey=Number.isFinite(snapId)?snapId:null;
+    if(!st||(snapKey===null?st.dead:st.snapId!==snapKey)){
+     st={snapId:snapKey,phase:'live',dead:false,previous:situation(c),rolled:false,event:null,resolved:false,awaiting:false};
+     liveState.set(c,st);
+    }
+    if(!st.rolled){
+     st.rolled=true;
+     const event=selectLive(st.previous,cfg,contexts(LIVE_RULES),random);
+     if(event){
+      st.event=event;throwFlag(event);
+      try{root.RBURefereePresentation?.announce?.(event.id,'',c.gmldown);}catch(_){}
+      return event;
+     }
+    }
+    return null;
+   }
+   if(!st)return null;
+   if(state===2&&bs===0&&!st.event){liveState.delete(c);return null;}
+   if(st.event&&!st.resolved&&!st.awaiting&&(state!==2||!liveStates.includes(bs))){
+    st.phase='dead';st.awaiting=true;
+    const clock=clockState.get(c);if(clock)clock.last=null;
+    try{promptDecision(c,st);}catch(e){root.console?.warn?.('[Expansion live penalty prompt]',e);}
+    return st.event;
+   }
+   if(state!==2||!liveStates.includes(bs))st.dead=true;
+   return null;
+  }catch(_){return null;}
+ }
+ function resolveLive(c,accept=true){
+  const st=c&&liveState.get(c);if(!st?.event)return null;
+  if(st.resolved)return {accepted:st.lastAccepted===true,event:st.event,alreadyResolved:true};
+  if(!st.awaiting)return null;
+  st.resolved=true;st.awaiting=false;
+  removePrompt();removeLiveFlag();
+  const e=st.event;
+  if(accept){
+   if(!liveAllowed(c)||typeof root.gml_Script_s_set_up_play!=='function'){
+    st.resolved=false;st.awaiting=true;
+    try{promptDecision(c,st);}catch(_){}
+    return {accepted:false,error:'reform-unavailable',event:e};
+   }
+   const before={spot:Number(c.gmlscrimmage),down:Number(c.gmldown),distance:Number(c.gmlyards)};
+   const next=e.accept;
+   c.gmlscrimmage=next.spot;c.gmldown=next.down;c.gmlyards=next.distance;
+   const dir=Number(c.gmldrivedir)===-1?-1:1;
+   c.gmlx_scrim=1300+next.spot*20*dir;c.gmlx_yards=c.gmlx_scrim+next.distance*20*dir;
+   try{root.gml_Script_s_set_up_play(c,c,true);}catch(err){
+    c.gmlscrimmage=before.spot;c.gmldown=before.down;c.gmlyards=before.distance;
+    st.resolved=false;st.awaiting=true;
+    root.console?.warn?.('[Expansion live penalty] Unable to reform',err);
+    try{promptDecision(c,st);}catch(_){}
+    return {accepted:false,error:'reform-failed',event:e};
+   }
+   lastFormation.set(c,key(c));
+   const clock=clockState.get(c);if(clock){clock.signature=key(c);clock.remaining=25000;clock.last=null;clock.ball=null;clock.resumeAfter=now()+2400;}
+   st.lastAccepted=true;
+   recorded(c,{...e,accepted:true,declined:false,spot:e.spot,down:e.down,distance:e.distance});
+   liveState.delete(c);
+   return {accepted:true,event:e};
+  }
+  st.lastAccepted=false;
+  recorded(c,{...e,accepted:false,declined:true,spot:e.spot,down:e.down,distance:e.distance});
+  liveState.delete(c);
+  return {accepted:false,event:e};
+ }
  function recorded(c,event){
   const item={...event,quarter:Number(c.gmlquarter),minutes:Number(c.gmlminutes),seconds:Number(c.gmlseconds)};
   const list=history.get(c)||[];list.push(item);if(list.length>200)list.shift();history.set(c,list);
   // Presentation failures must not prevent native formation setup.
   try{display(item);}catch(_){}
-  try{root.RBUBroadcastEvents?.recordPresentation?.({kind:'penalty',side:item.side,quarter:item.quarter,score:c.gmlteam_score,detail:announce(item),data:{yards:item.yards}});}catch(_){}
+  try{root.RBUBroadcastEvents?.recordPresentation?.({kind:'penalty',side:item.side,quarter:item.quarter,score:c.gmlteam_score,detail:announce(item),data:{yards:item.yards,accepted:item.accepted,declined:item.declined,autoFirst:!!item.firstDown,spot:item.spot,down:item.down}});}catch(_){}
   try{root.RBUEngineHooks?.emit?.('penalty.enforced',item);}catch(_){}
  }
  function beforeSnap(handled,ctx,random=Math.random){
@@ -303,7 +509,9 @@
    installed=true;return true;
   }catch(_){return false;}
  }
- root.RBULivePenalties={enforce,chance,select,beforeSnap,install,announce,
+ root.RBULivePenalties={enforce,enforceLive,chance,select,selectLive,beforeSnap,install,announce,
+   liveTick,resolveLive,liveRules:()=>Object.keys(LIVE_RULES).map(id=>({id,...LIVE_RULES[id]})),
+   livePending:c=>{const s=c&&liveState.get(c);return !!(s&&s.event&&!s.resolved);},
    tick,clockStatus:c=>{let s=c&&clockState.get(c);return s?Math.ceil(s.remaining/1000):null;},
    history:c=>c&&(typeof c==='object'||typeof c==='function')?(history.get(c)||[]).map(e=>({...e})):[],status:()=>installed?'pre-snap-connected':'waiting-for-engine'};
  if(typeof root.setInterval==='function')clockTimer=root.setInterval(()=>tick(),100);
