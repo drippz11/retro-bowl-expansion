@@ -72,6 +72,35 @@
  }
  function activeReceiverBonus(playerId,matchId){if(!match||match.id!==matchId)return 0;const s=gamebreakerState(playerId);return s?.active&&s.ability==='unstoppable'?1.5:0;}
  function gamebreakerSnapshot(){return match?{matchId:match.id,players:[...match.players.keys()].map(playerId=>({playerId,...gamebreakerState(playerId)}))}:null;}
+ function profileAbilities(playerId){
+  if(playerId==null)return {abilities:[],gamebreaker:null};
+  const abilities=list().filter(a=>a.playerId!=null&&String(a.playerId)===String(playerId));
+  const state=gamebreakerState(playerId);
+  return {abilities,gamebreaker:state?{...state,rule:clone(GAMEBREAKERS[state.ability])}:null};
+ }
+ function drawPlayerMarker(ctx,playerId,x,y,scale=1){
+  const state=gamebreakerState(playerId);
+  if(!state||!ctx||![x,y,scale].every(Number.isFinite)||scale<=0)return false;
+  ctx.save();
+  try{
+   ctx.translate(Math.round(x),Math.round(y));ctx.scale(scale,scale);
+   ctx.fillStyle='#171923';ctx.fillRect(-3,-1,7,3);ctx.fillRect(-1,-3,3,7);
+   ctx.fillStyle=state.active?'#ffcf46':'#a9b6ca';
+   ctx.fillRect(-2,0,5,1);ctx.fillRect(-1,-1,3,3);ctx.fillRect(0,-2,1,5);
+   ctx.fillStyle='#fff';ctx.fillRect(0,-1,1,1);
+   return true;
+  }finally{ctx.restore();}
+ }
+ function renderProfile(container,playerId){
+  if(!container||!root.document)return false;
+  const data=profileAbilities(playerId);container.replaceChildren();
+  const add=(value)=>{const row=root.document.createElement('div');row.className='rbpa-row';row.textContent=value;container.appendChild(row);};
+  add('PLAYER ABILITIES');
+  for(const a of data.abilities)add(a.ability.replaceAll('-',' ').toUpperCase()+' | '+(a.tier||'unranked').toUpperCase()+' | '+(a.rating??'—'));
+  if(!data.abilities.length)add('No assigned abilities');
+  if(data.gamebreaker){const g=data.gamebreaker;add(g.ability.toUpperCase()+' | '+(g.active?'ACTIVE':g.progress+'/'+g.target));add('Activate: '+g.target+' '+g.rule.gain.join('/')+(g.rule.yards==null?'':' of '+g.rule.yards+'+ yards'));add('Deactivate: '+g.rule.lossLimit+' '+g.rule.loss.join('/'));}
+  return true;
+ }
  let installed=false;
  function install(){
   if(installed)return true;
@@ -87,6 +116,6 @@
   });}catch(_){installed=false;}
   return installed;
  }
- root.RBUPlayerAbilities={abilities:()=>ABILITIES.slice(),tiers:()=>Object.keys(TIERS),validate,add,remove,list,clear,show,close,toggle,refresh,receiverBonus,beginMatch,equipGamebreaker,gamebreakerState,recordGamebreakerEvent,endMatch,equipAssignedGamebreaker,activeReceiverBonus,gamebreakerSnapshot,gamebreakers:()=>Object.keys(GAMEBREAKERS),install,status:()=>installed?'receiver-read-connected':'waiting-for-engine'};
+ root.RBUPlayerAbilities={abilities:()=>ABILITIES.slice(),tiers:()=>Object.keys(TIERS),validate,add,remove,list,clear,show,close,toggle,refresh,receiverBonus,profileAbilities,drawPlayerMarker,renderProfile,beginMatch,equipGamebreaker,gamebreakerState,recordGamebreakerEvent,endMatch,equipAssignedGamebreaker,activeReceiverBonus,gamebreakerSnapshot,gamebreakers:()=>Object.keys(GAMEBREAKERS),install,status:()=>installed?'receiver-read-connected':'waiting-for-engine'};
  if(!install()&&typeof root.setInterval==='function'){let tries=0;const timer=root.setInterval(()=>{if(install()||++tries>=80)root.clearInterval(timer);},250);}
 })(window);
