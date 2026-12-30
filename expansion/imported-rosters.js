@@ -60,6 +60,10 @@
   if(club){
    // Prefer fbgm (better ratings) when present.
    for(const p of fbgmPacksFor(uid,club)){if(knownYears.has(p.year))continue;knownYears.add(p.year);packs.push(p);}
+   // NFL archive fallback (1967+) for years not covered by fbgm/nflverse.
+   root.RBUNFLArchiveRosters?.ensureIndex?.();
+   const archivePacks=root.RBUNFLArchiveRosters?.available?.(uid)||[];
+   for(const p of archivePacks){if(knownYears.has(p.year))continue;knownYears.add(p.year);packs.push(p);}
    // nflverse fallback for years not covered by fbgm.
    for(const [key,teams] of Object.entries({...root.RBENFLPartial,...root.RBUNFLRosterIndex})){
     const rows=teams?.[uid-900000],year=Number(key);
@@ -95,4 +99,5 @@
   cache.set(uid,packs);return packs;
  }
  root.RBUImportedRosters={available,ensureFbgmIndex,onFbgmLoaded};
+ if(typeof document!=='undefined')root.RBUNFLArchiveRosters?.ensureIndex?.();
 })(window);

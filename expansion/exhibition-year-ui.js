@@ -331,6 +331,8 @@
  }
  root.RBUImportedRosters?.ensureFbgmIndex?.();
  root.RBUImportedRosters?.onFbgmLoaded?.(()=>{try{refresh();}catch(_){}});
+ root.RBUNFLArchiveRosters?.ensureIndex?.();
+ root.RBUNFLArchiveRosters?.onLoaded?.(()=>{try{refresh();}catch(_){}});
  root.RBUExhibitionYearUI={queueMoment,cancelMoment,beginMoment,
  momentStatus:()=>request&&({phase:request.phase,message:request.message}),
  acceptCurrent(){if(request?.phase==='missing'){request.phase='ready';request.message='Current rosters • Press Play Game';}},
