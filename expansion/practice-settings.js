@@ -46,6 +46,6 @@
  }
  function get(){return validateSettings(load())||Object.assign({},DEFAULTS);}
  function set(settings){const v=validateSettings(settings);if(!v)return {ok:false,error:'invalid-settings'};if(!save(v))return {ok:false,error:'storage-unavailable'};return {ok:true};}
- function clear(){save({});return {ok:true};}
+ function clear(){return save({})?{ok:true}:{ok:false,error:'storage-unavailable'};}
  root.RBUPracticeSettings={get,set,clear,validateSettings,DEFAULTS};
 })(window);

@@ -60,13 +60,22 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
   ['PRACTICE MODE','Practice with the existing exhibition engine. Exhibition games do not change franchise records, stats or schedules.','PRACTICE',null],
   ['TROPHY ROOM','View scenario completions and record championships.','TROPHIES',null],
   ['HISTORIC MOMENTS','Take over at the deciding snap or browse custom scenarios.','PLAY MOMENTS','moments'],
+  ['NFL ROSTER ARCHIVE','Browse historical teams, players and available headshots by season.','1967 AND LATER','nflArchive'],
+  ['CFL','Choose a Canadian club and play for the Grey Cup. Generated rosters.','9 TEAMS','CFL'],
+  ['UFL','Play a custom 14-week spring season. Generated rosters.','8 TEAMS','UFL'],
   ['CONTINUE','Return to your coaching or player saves using the save-slot menus.','YOUR SAVES',0],
   ['GAME SETTINGS','Adjust broadcast, commentary, weather, difficulty and other presentation controls. Mode-specific features appear in their own dashboards.','OPTIONS',5]
  ];
  function guide(){
   const s=screen('EXPLORE THE GAME','RETRO BOWL EXPANSION');if(!s)return false;
   add(s,'p','Choose a mode. The coach dashboard has dedicated shortcuts to league rules, recruiting or NFL franchise tools, and the optional campus or city.');
-  const g=add(s,'div',null,'fh-grid');for(const [name,desc,tag,row] of features){const c=card(g,name,desc,tag);btn(c,row==='moments'?'BROWSE MOMENTS':name==='PRACTICE MODE'?'OPEN PRACTICE':name==='TROPHY ROOM'?'OPEN TROPHY ROOM':'OPEN '+name,()=>{if(row==='moments'){close();history();}else if(name==='PRACTICE MODE'){close();root.RBEPracticeMode?.open?.();}else if(name==='TROPHY ROOM'){close();root.RBUTrophyRoom?.open?.();}else native(row);},true);}
+  const g=add(s,'div',null,'fh-grid');for(const [name,desc,tag,row] of features){const c=card(g,name,desc,tag);btn(c,row==='moments'?'BROWSE MOMENTS':name==='PRACTICE MODE'?'OPEN PRACTICE':name==='TROPHY ROOM'?'OPEN TROPHY ROOM':'OPEN '+name,()=>{if(row==='CFL'||row==='UFL'){const league=root['RBC27'+row];if(!league?.open||!root.RBC27FranchiseCore||!root.RBC27UI){add(c,'p','League controls are still loading. Try again shortly.');return;}close();league.open();}else if(row==='moments'){close();history();}else if(row==='nflArchive'){close();nflArchive();}else if(name==='PRACTICE MODE'){close();root.RBEPracticeMode?.open?.();}else if(name==='TROPHY ROOM'){close();root.RBUTrophyRoom?.open?.();}else native(row);},true);}
+  return true;
+ }
+ function cancelPreview(){root.RBUExhibitionYearUI?.cancelMoment?.();preview=null;previewBar?.remove();previewBar=null;}
+ function prepareMoment(sc){
+  if(!root.RBUExhibitionYearUI?.queueMoment?.(sc))return false;
+  preview={title:sc.title,situation:sc.custom?'':sc.score.away+'–'+sc.score.home+' • Q'+sc.quarter};
   return true;
  }
  function history(){
@@ -87,15 +96,100 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
     const situation=sc.custom?'':sc.score.away+'–'+sc.score.home+' • Q'+sc.quarter+' '+clock+' • '+sc.down+' & '+sc.distance+' • '+spot;
     if(situation)add(c,'div',situation,'fh-stat');
     btn(c,sc.custom||!ui?'OPEN EXHIBITION SETUP':'PLAY MOMENT',()=>{
-     if(!ui?.queueMoment?.(sc)){status.textContent='Moment setup unavailable. Reload the game.';return;}
-     preview={title:sc.title,situation};
-     if(!native(3)){preview=null;ui.cancelMoment();status.textContent='Exhibition is not available yet.';}
+     if(!prepareMoment(sc)){status.textContent='Moment setup unavailable. Reload the game.';return;}
+     preview.situation=situation;
+     if(!native(3)){cancelPreview();status.textContent='Exhibition is not available yet.';}
     },true);
    }
   }
   filter.onchange=render;render();
   const imp=card(s,'CUSTOM SCENARIO','Paste an exported scenario JSON. Imported records are validated and saved on this device.');const input=add(imp,'textarea');input.rows=3;input.placeholder='Paste scenario JSON';input.setAttribute('aria-label','Scenario JSON');
   btn(imp,'IMPORT SCENARIO',()=>{try{const r=api?.importScenario?.(input.value);status.textContent=r?.ok?'Scenario imported.':r?.error||'Import unavailable.';if(r?.ok){filter.value='custom';render();input.value='';}}catch(_){status.textContent='Invalid scenario JSON.';}});
+  return true;
+ }
+ function nflArchive(){
+  const s=screen('NFL ROSTER ARCHIVE','EXPLORE FEATURES / NFL');
+  if(!s)return false;
+  add(s,'p','Browse team rosters from 1967 onward. Photos appear where the source has an image. Teams and player totals depend on the season records.');
+  const controls=add(s,'div',null,'fh-row');
+  const year=add(add(controls,'label','Season'),'select');
+  const team=add(add(controls,'label','Team'),'select');
+  const status=add(s,'p','Loading seasons…');
+  status.setAttribute('role','status');
+  const list=add(s,'div',null,'fh-grid');
+  const allTime=btn(controls,'VIEW ALL-TIME LINEUP',showAllTime);
+  let request=0, lineupRequest=0, season;
+  function option(select,value,label){const opt=add(select,'option',label);opt.value=value;}
+  async function read(path){
+   const response=await root.fetch('js/nfl-roster-archive-'+path+'.json');
+   if(!response.ok)throw Error('Roster archive unavailable');
+   return response.json();
+  }
+  function showTeam(){
+   lineupRequest++;
+   list.replaceChildren();
+   const selected=season?.teams.find(item=>item.id===team.value);
+   if(!selected)return;
+   allTime.disabled=false;
+   status.textContent=selected.name+' · '+selected.players.length+' players';
+   for(const [,name,pos,,photo] of selected.players){
+    const player=card(list,name,pos||'Position unavailable');
+    if(photo){
+     const image=add(player,'img');
+     image.src=photo;image.alt=name;image.loading='lazy';image.width=72;image.height=72;
+     image.style.objectFit='contain';
+     const commons=photo.startsWith('https://commons.wikimedia.org/wiki/Special:FilePath/');
+     const credit=add(player,'a',commons?'Wikimedia Commons':'NFL photo');
+     credit.href=commons?photo.split('?')[0].replace('/Special:FilePath/','/File:'):photo;
+     credit.target='_blank';credit.rel='noopener noreferrer';
+     image.onerror=()=>{image.remove();credit.remove();};
+    }
+   }
+  }
+  async function showAllTime(){
+   const selected=season?.teams.find(item=>item.id===team.value),engine=root.RBUAllTime;
+   if(!selected||!engine)return;
+   const ticket=++lineupRequest;
+   allTime.disabled=true;
+   status.textContent='Building all-time lineup…';
+   const ref='nfl:'+(selected.id==='LAR'?'LA':selected.id);
+   try{
+    await engine.loadTeamPool(ref);
+    if(ticket!==lineupRequest||!s.isConnected)return;
+    const lineup=engine.build(ref,'best-season',{name:selected.name});
+    status.textContent=selected.name+' · All-time lineup · Best available season ratings';
+    list.replaceChildren();
+    for(const player of lineup.players)card(list,player.first+' '+player.last,player.pos+' · '+player.season);
+   }catch(_){
+    if(ticket===lineupRequest)status.textContent='The archive does not have enough eligible players for this lineup.';
+   }finally{
+    if(ticket===lineupRequest)allTime.disabled=false;
+   }
+  }
+  async function loadSeason(){
+   const ticket=++request, previous=team.value;
+   lineupRequest++;allTime.disabled=true;team.disabled=true;
+   status.textContent='Loading roster…';list.replaceChildren();
+   try{
+    const result=await read(year.value);
+    if(ticket!==request||!s.isConnected)return;
+    season=result;team.replaceChildren();
+    for(const item of season.teams)option(team,item.id,item.name);
+    team.value=season.teams.some(item=>item.id===previous)?previous:season.teams[0]?.id||'';
+    team.disabled=false;showTeam();
+   }catch(_){if(ticket===request)status.textContent='This roster could not load. Choose another season.';}
+  }
+  team.disabled=true;year.disabled=true;allTime.disabled=true;
+  year.onchange=loadSeason;team.onchange=showTeam;
+  read('index').then(index=>{
+   if(!s.isConnected)return;
+   const seasons=Object.keys(index).map(Number).sort((a,b)=>b-a);
+   if(!seasons.length){status.textContent='The NFL roster archive is empty.';return;}
+   for(const value of seasons)option(year,String(value),String(value));
+   year.value=String(seasons[0]);
+   year.disabled=false;
+   return loadSeason();
+  }).catch(()=>{status.textContent='The NFL roster archive could not load.';});
   return true;
  }
  function overview(side,y,policy){
@@ -159,6 +253,6 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
    }
   }else if(previewBar){previewBar.remove();previewBar=null;if(!root.global?.gmlexhibition)preview=null;}
  }
- root.RBEFeatureHub={guide,history,setup,overview,update,close};
+ root.RBEFeatureHub={guide,history,setup,overview,update,close,prepareMoment,cancelPreview};
  if(doc?.body&&root.setInterval){update();const timer=root.setInterval(update,250);root.addEventListener?.('pagehide',()=>{root.clearInterval?.(timer);close();});}
 })(window);

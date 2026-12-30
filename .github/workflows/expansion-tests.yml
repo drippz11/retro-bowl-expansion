@@ -15,6 +15,9 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
+      - name: Syntax check every expansion JavaScript source
+        run: |
+          find expansion -type f \( -name '*.js' -o -name '*.mjs' \) -print0 | xargs -0 -r -n1 node --check
       - run: node --test expansion/expansion.test.mjs
       - run: node --test expansion/startup-polling.test.mjs
       - run: node --test expansion/asset-packs.test.mjs
@@ -39,3 +42,21 @@ jobs:
       - run: python3 expansion/test-historical-exhibition.py
       - run: python3 expansion/test-college-official.py
       - run: python3 expansion/test-master-teams.py
+      - run: node --test expansion/asset-registry.test.mjs
+      - run: node --test expansion/cfp-rankings.test.mjs
+      - run: node --test expansion/challenges.test.mjs
+      - run: node --test expansion/coach-roster-preview.test.mjs
+      - run: node --test expansion/coach-tools.test.mjs
+      - run: node --test expansion/creation-metadata.test.mjs
+      - run: node --test expansion/historical-loader.test.mjs
+      - run: node --test expansion/historical-moments.test.mjs
+      - run: node --test expansion/multiplayer-settings.test.mjs
+      - run: node --test expansion/practice-settings.test.mjs
+      - run: node --test expansion/preferences.test.mjs
+      - run: node --test expansion/program-prestige.test.mjs
+      - run: node --test expansion/save-management.test.mjs
+      - run: node --test expansion/show-archive.test.mjs
+      - run: node --test expansion/storyline-central.test.mjs
+      - run: node --test expansion/television-schedule.test.mjs
+
+      - run: node --test expansion/community-fixes.test.mjs

@@ -68,3 +68,15 @@ test('stores and retrieves settings', () => {
   assert.equal(g.timeouts, 0);
   assert.equal(g.defense, 'none');
 });
+
+test('clear reports unavailable storage instead of false success',()=>{
+ const api=load({});assert.equal(api.clear().ok,false);
+ const working=load({localStorage:storage()});assert.equal(working.set({down:4}).ok,true);assert.equal(working.clear().ok,true);assert.equal(working.get().down,1);
+});
+test('practice situation changes cannot mutate a normal or online game',()=>{
+ const controller={gmldown:1};const root={RBC27:{controller:()=>controller,online:()=>false},global:{gmlexhibition:true}};
+ load(root);runInNewContext(readFileSync(new URL('./practice-mode.js',import.meta.url),'utf8'),{window:root});
+ assert.equal(root.RBEPracticeMode.applySituation({down:4}).ok,false);assert.equal(controller.gmldown,1);
+ root.sessionStorage={getItem:()=> '1'};root.RBC27.online=()=>true;
+ assert.equal(root.RBEPracticeMode.applySituation({down:4}).ok,false);assert.equal(controller.gmldown,1);
+});

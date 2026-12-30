@@ -62,6 +62,7 @@
  function historicalSkin(name,pos,year){
   const key=String(name||'').trim().toLowerCase();
   if(pos!=='QB'||!Number.isInteger(year))return undefined;
+  if(/^stetson bennett(?: iv)?$/.test(key)&&year>=2017&&year<=2026)return 2;
   if(key==='eli manning'&&year>=2004&&year<=2019)return 2;
   if(key==='peyton manning'&&year>=1998&&year<=2015)return 2;
   if(key==='tom brady'&&year>=2000&&year<=2022)return 2;

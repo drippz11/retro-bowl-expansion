@@ -57,3 +57,30 @@ test('standalone practice uses a temporary fixture and consumes exactly one sand
  root.RBC27.controller=()=>c;assert.equal(api.active(),true);assert.equal(api.venueActive(),true);
  g.gmlexhibition=false;assert.equal(api.active(),false);assert.equal(api.venueActive(),false);
 });
+
+test('NFL roster archive opens from Explore Features and shows an all-time lineup',async()=>{
+ const {root,hub,body}=setup();
+ const fetches=[];
+ root.fetch=async path=>{
+  fetches.push(path);
+  return {ok:true,json:async()=>path.endsWith('-index.json')?{'1967':25}:{
+   season:1967,teams:[{id:'LAR',name:'Los Angeles Rams',players:[[1,'Roman Gabriel','QB',70,null]]}]
+  }};
+ };
+ root.RBUAllTime={
+  async loadTeamPool(ref){assert.equal(ref,'nfl:LA');},
+  build(ref,method){assert.equal(ref,'nfl:LA');assert.equal(method,'best-season');return {
+   players:[{first:'Roman',last:'Gabriel',pos:'QB',season:1967}]
+  };}
+ };
+ hub.guide();
+ body.find(e=>e.textContent==='OPEN NFL ROSTER ARCHIVE').click();
+ const shell=body.find(e=>e.className==='fh-shell');
+ shell.isConnected=true;
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(fetches,['js/nfl-roster-archive-index.json','js/nfl-roster-archive-1967.json']);
+ assert.ok(body.find(e=>e.textContent==='Roman Gabriel'));
+ body.find(e=>e.textContent==='VIEW ALL-TIME LINEUP').click();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.ok(body.find(e=>e.textContent==='QB · 1967'));
+});

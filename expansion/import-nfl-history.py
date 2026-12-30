@@ -140,7 +140,7 @@ def main():
     partial={}
     p=argparse.ArgumentParser();p.add_argument("--output",type=Path,required=True);p.add_argument("--start",type=int,default=2025);p.add_argument("--end",type=int,default=2002);a=p.parse_args()
     if not 2002<=a.end<=a.start<=2026:p.error("Supported weekly roster seasons: 2002-2026")
-    a.output.mkdir(parents=True,exist_ok=True);index={};coverage={};errors={};week_manifest={}
+    a.output.mkdir(parents=True,exist_ok=True);index={};coverage={};errors={};week_manifest={};alltime=defaultdict(dict)
     def load(y):
         try:return y,convert(download(y),y),None
         except Exception as e:return y,None,str(e)
@@ -148,6 +148,9 @@ def main():
         for y,data,error in ex.map(load,range(a.end,a.start+1)):
             if error:errors[str(y)]=error;continue
             all_players,opening,weeks=data
+            for i,club in enumerate(CLUBS):
+                pool={p["id"]:[p["id"],p["first"],p["last"],p["role"],p["age"]] for p in all_players.get(club,[]) if p.get("age") is not None}
+                H.add_alltime_pool(alltime,900000+i,y,BASE+str(y)+".csv.gz",pool)
             covered=sum(x is not None for x in opening)
             coverage[str(y)]={"teamsWithPlayers":sum(bool(v) for v in all_players.values()),"playerRecords":sum(map(len,all_players.values())),"playableTeams":covered,"weeksUsed":sorted(set(weeks.values())) if weeks else []}
             week_manifest[str(y)]={club:(weeks.get(club) if opening[i] is not None else None) for i,club in enumerate(CLUBS)}
@@ -158,5 +161,6 @@ def main():
     (a.output/"expansion-nfl-partial.js").write_text("window.RBENFLPartial="+json.dumps(partial,separators=(",",":"))+";\n",encoding="utf-8")
     (a.output/"expansion-nfl-roster-index.js").write_text("window.RBUNFLRosterIndex="+json.dumps(index,ensure_ascii=True,separators=(",",":"))+";\n",encoding="utf-8")
     (a.output/"nfl-historical-coverage.json").write_text(json.dumps({"source":"nflverse weekly rosters; earliest complete regular-season week per club","coverage":coverage,"rosterWeekByClub":week_manifest,"errors":errors,"selectableYears":sorted(index,key=int)},indent=2),encoding="utf-8")
+    H.write_alltime_pools(a.output,alltime)
     print("NFL historical roster coverage:",json.dumps(coverage,sort_keys=True),"selectable years:",sorted(index,key=int),"errors:",errors)
 if __name__=="__main__":main()
