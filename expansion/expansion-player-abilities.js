@@ -64,6 +64,12 @@
   return gamebreakerState(e.playerId);
  }
  function endMatch(){match=null;}
+ function equipAssignedGamebreaker(playerId){
+  if(!match||playerId==null)return false;
+  const assigned=list().filter(a=>a.playerId!=null&&String(a.playerId)===String(playerId)&&a.tier==='platinum'&&Number(a.rating)>=90);
+  const ability=assigned.some(a=>a.ability==='route-running'||a.ability==='contested-catching')?'unstoppable':assigned.some(a=>a.ability==='power-running'||a.ability==='breakaway-speed')?'freight-train':null;
+  return ability?equipGamebreaker(playerId,ability):false;
+ }
  function activeReceiverBonus(playerId,matchId){if(!match||match.id!==matchId)return 0;const s=gamebreakerState(playerId);return s?.active&&s.ability==='unstoppable'?1.5:0;}
  function gamebreakerSnapshot(){return match?{matchId:match.id,players:[...match.players.keys()].map(playerId=>({playerId,...gamebreakerState(playerId)}))}:null;}
  let installed=false;
@@ -81,6 +87,6 @@
   });}catch(_){installed=false;}
   return installed;
  }
- root.RBUPlayerAbilities={abilities:()=>ABILITIES.slice(),tiers:()=>Object.keys(TIERS),validate,add,remove,list,clear,show,close,toggle,refresh,receiverBonus,beginMatch,equipGamebreaker,gamebreakerState,recordGamebreakerEvent,endMatch,activeReceiverBonus,gamebreakerSnapshot,gamebreakers:()=>Object.keys(GAMEBREAKERS),install,status:()=>installed?'receiver-read-connected':'waiting-for-engine'};
+ root.RBUPlayerAbilities={abilities:()=>ABILITIES.slice(),tiers:()=>Object.keys(TIERS),validate,add,remove,list,clear,show,close,toggle,refresh,receiverBonus,beginMatch,equipGamebreaker,gamebreakerState,recordGamebreakerEvent,endMatch,equipAssignedGamebreaker,activeReceiverBonus,gamebreakerSnapshot,gamebreakers:()=>Object.keys(GAMEBREAKERS),install,status:()=>installed?'receiver-read-connected':'waiting-for-engine'};
  if(!install()&&typeof root.setInterval==='function'){let tries=0;const timer=root.setInterval(()=>{if(install()||++tries>=80)root.clearInterval(timer);},250);}
 })(window);
