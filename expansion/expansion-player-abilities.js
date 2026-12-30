@@ -99,13 +99,16 @@
   const state=gamebreakerState(playerId)||(assigned?{ability:assigned,progress:0,failures:0,active:false,target:GAMEBREAKERS[assigned].target}:null);
   return {abilities,gamebreaker:state?{...state,rule:clone(GAMEBREAKERS[state.ability])}:null};
  }
+ function tierLabel(tier){return tier==='platinum'?'X-FACTOR':tier==='gold'?'SUPERSTAR':String(tier||'unranked').toUpperCase();}
  function drawPlayerMarker(ctx,playerId,x,y,scale=1){
-  const state=gamebreakerState(playerId);
-  if(!state||!ctx||![x,y,scale].every(Number.isFinite)||scale<=0)return false;
+  const profile=profileAbilities(playerId),state=profile.gamebreaker;
+  const superstar=!state&&profile.abilities.some(a=>a.tier==='gold');
+  if((!state&&!superstar)||!ctx||![x,y,scale].every(Number.isFinite)||scale<=0)return false;
   ctx.save();
   try{
    ctx.translate(Math.round(x),Math.round(y));ctx.scale(scale,scale);
-   // Original pixel interpretation of a superstar field indicator.
+   if(superstar){ctx.fillStyle='#efc34c';ctx.strokeStyle='#171923';ctx.lineWidth=1;ctx.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?3:7;const x=Math.cos(a)*r,y=Math.sin(a)*r;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.closePath();ctx.stroke();ctx.fill();return true;}
+   // Original pixel interpretation of an X-Factor field indicator.
    ctx.strokeStyle='#171923';ctx.lineWidth=3;
    ctx.beginPath();ctx.ellipse(0,0,9,4,0,0,Math.PI*2);ctx.stroke();
    ctx.strokeStyle=state.active?'#ff343f':'#e5e9f0';ctx.lineWidth=1.5;ctx.stroke();
@@ -121,7 +124,7 @@
   const data=profileAbilities(playerId);container.replaceChildren();
   const add=(value)=>{const row=root.document.createElement('div');row.className='rbpa-row';row.textContent=value;container.appendChild(row);};
   add('PLAYER ABILITIES');
-  for(const a of data.abilities)add(a.ability.replaceAll('-',' ').toUpperCase()+' | '+(a.tier||'unranked').toUpperCase()+' | '+(a.rating??'—'));
+  for(const a of data.abilities)add(a.ability.replaceAll('-',' ').toUpperCase()+' | '+tierLabel(a.tier)+' | '+(a.rating??'—'));
   if(!data.abilities.length)add('No assigned abilities');
   if(data.gamebreaker){const g=data.gamebreaker;add(g.ability.toUpperCase()+' | '+(g.active?'ACTIVE':g.progress+'/'+g.target));add('Activate: '+g.target+' '+g.rule.gain.join('/')+(g.rule.yards==null?'':' of '+g.rule.yards+'+ yards'));add('Deactivate: '+g.rule.lossLimit+' '+g.rule.loss.join('/'));}
   return true;
@@ -141,6 +144,6 @@
   });}catch(_){installed=false;}
   return installed;
  }
- root.RBUPlayerAbilities={abilities:()=>ABILITIES.slice(),tiers:()=>Object.keys(TIERS),validate,add,remove,list,clear,show,close,toggle,refresh,receiverBonus,assignRosterAbilities,profileAbilities,drawPlayerMarker,renderProfile,beginMatch,equipGamebreaker,gamebreakerState,recordGamebreakerEvent,endMatch,equipAssignedGamebreaker,activeReceiverBonus,gamebreakerSnapshot,gamebreakers:()=>Object.keys(GAMEBREAKERS),install,status:()=>installed?'receiver-read-connected':'waiting-for-engine'};
+ root.RBUPlayerAbilities={abilities:()=>ABILITIES.slice(),tiers:()=>Object.keys(TIERS),validate,add,remove,list,clear,show,close,toggle,refresh,receiverBonus,tierLabel,assignRosterAbilities,profileAbilities,drawPlayerMarker,renderProfile,beginMatch,equipGamebreaker,gamebreakerState,recordGamebreakerEvent,endMatch,equipAssignedGamebreaker,activeReceiverBonus,gamebreakerSnapshot,gamebreakers:()=>Object.keys(GAMEBREAKERS),install,status:()=>installed?'receiver-read-connected':'waiting-for-engine'};
  if(!install()&&typeof root.setInterval==='function'){let tries=0;const timer=root.setInterval(()=>{if(install()||++tries>=80)root.clearInterval(timer);},250);}
 })(window);
