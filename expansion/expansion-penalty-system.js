@@ -46,10 +46,11 @@
   const refereeCloseup=check('Referee close-up','refereeCloseup');
   const grounding=check('Intentional grounding (loss of down)','grounding');
   const reviewsRow=add(panel,'label','Automatic booth reviews','rbps-row'),reviews=add(reviewsRow,'input');reviews.type='checkbox';reviews.onchange=()=>{const r=root.RBUReplayReview?.set?.({boothReviews:reviews.checked});msg.textContent=r?.ok?'Saved':'Review settings unavailable.';};
+  const boothRow=add(panel,'label','Booth review window','rbps-row'),boothMinutes=add(boothRow,'select');for(const n of [1,2,3,4]){const opt=add(boothMinutes,'option',n+(n===1?' minute':' minutes'));opt.value=String(n);}boothMinutes.onchange=()=>{const r=root.RBUReplayReview?.set?.({boothFinalMinutes:Number(boothMinutes.value)});msg.textContent=r?.ok?'Saved':'Review settings unavailable.';};
   const challengeRow=add(panel,'label','Coach challenges per game','rbps-row'),challenges=add(challengeRow,'select');for(const n of [0,1,2,3]){const opt=add(challenges,'option',n===0?'Off':String(n));opt.value=String(n);}challenges.onchange=()=>{const r=root.RBUReplayReview?.set?.({challengesPerGame:Number(challenges.value)});msg.textContent=r?.ok?'Saved':'Review settings unavailable.';};
   const fairRow=add(panel,'label','Fair catch on punt returns','rbps-row'),fairCatch=add(fairRow,'input');fairCatch.type='checkbox';fairCatch.onchange=()=>{const r=root.RBUFairCatch?.set?.({fairCatch:fairCatch.checked});msg.textContent=r?.ok?'Saved':'Fair catch settings unavailable.';};
   add(panel,'p','Live offline offense: false starts and encroachment before the snap; offensive holding, pass interference, illegal formation, illegal block in the back, defensive holding, defensive pass interference and roughing the passer during the play. A yellow flag is thrown during live plays, then you accept or decline the penalty at the whistle. Intentional grounding is enforced automatically with loss of down. Reviewable flags can be challenged, and booth reviews run automatically in the final minutes of a half and on scoring plays or turnovers. Delay of game is deterministic and ignores random frequency.','rbps-note');
-  const msg=add(panel,'p','','rbps-note');msg.setAttribute('role','status');controls={enabled,frequency,value,playClock,clock,refereeCloseup,grounding,reviews,challenges,fairCatch,msg};
+  const msg=add(panel,'p','','rbps-note');msg.setAttribute('role','status');controls={enabled,frequency,value,playClock,clock,refereeCloseup,grounding,reviews,boothMinutes,challenges,fairCatch,msg};
   function change(k,v){const result=set({[k]:v});msg.textContent=result.ok?'Saved':'Could not save settings.';refresh();}
   const back=add(panel,'button','CLOSE','rbps-btn');back.type='button';back.onclick=close;
   o.addEventListener('cancel',e=>{e.preventDefault();close();});
@@ -57,7 +58,7 @@
   for(const event of ['keydown','keyup','keypress','pointerdown','pointerup','mousedown','mouseup'])o.addEventListener(event,e=>e.stopPropagation());
   d.body.appendChild(o);return o;
  }
- function refresh(){if(!controls)return false;const s=get();controls.enabled.checked=s.enabled;controls.frequency.value=s.frequency;controls.value.textContent=s.frequency;controls.playClock.checked=s.playClock;controls.clock.value=String(s.clockSeconds);controls.refereeCloseup.checked=s.refereeCloseup;if(controls.grounding)controls.grounding.checked=s.grounding!==false;const rr=root.RBUReplayReview?.get?.();if(rr&&controls.reviews){controls.reviews.checked=rr.boothReviews!==false;controls.challenges.value=String(rr.challengesPerGame??2);}const fc=root.RBUFairCatch?.get?.();if(fc&&controls.fairCatch)controls.fairCatch.checked=fc.fairCatch!==false;return true;}
+ function refresh(){if(!controls)return false;const s=get();controls.enabled.checked=s.enabled;controls.frequency.value=s.frequency;controls.value.textContent=s.frequency;controls.playClock.checked=s.playClock;controls.clock.value=String(s.clockSeconds);controls.refereeCloseup.checked=s.refereeCloseup;if(controls.grounding)controls.grounding.checked=s.grounding!==false;const rr=root.RBUReplayReview?.get?.();if(rr&&controls.reviews){controls.reviews.checked=rr.boothReviews!==false;if(controls.boothMinutes)controls.boothMinutes.value=String(rr.boothFinalMinutes??2);controls.challenges.value=String(rr.challengesPerGame??2);}const fc=root.RBUFairCatch?.get?.();if(fc&&controls.fairCatch)controls.fairCatch.checked=fc.fairCatch!==false;return true;}
  function show(){const o=buildUI();if(!o)return false;refresh();if(o.open)return true;try{o.showModal();return true;}catch(_){close();return false;}}
  function close(){const o=dialog;dialog=controls=null;if(!o)return;try{if(o.open)o.close();}catch(_){}o.remove();}
  function toggle(){if(dialog?.open)close();else return show();}
@@ -149,7 +150,7 @@
    const newDistance=Math.min(99,distance+yards);
    return {id,label:rule.label,side:possession,offensive:true,yards,halfDistance:yards<rule.yards,
     firstDown:false,spot:nextSpot,down,distance:newDistance,possession,live:true,replayDown:true,
-    automaticFirstDown:false,accept:{spot:nextSpot,down,distance:newDistance}};
+    automaticFirstDown:false,accept:{spot:nextSpot,down,distance:newDistance,possession}};
   }
   // Defensive foul: spot of the foul for pass interference, otherwise the
   // previous spot. Never advance beyond the 1-yard line.
@@ -162,7 +163,7 @@
   const newDistance=firstDown?Math.min(10,Math.max(1,50-nextSpot)):Math.max(1,distance-yards);
   return {id,label:rule.label,side:1-possession,offensive:false,yards,halfDistance:rule.spotFoul?false:yards<rule.yards,
    firstDown,spot:nextSpot,down:firstDown?1:down,distance:newDistance,possession,live:true,replayDown:false,
-   automaticFirstDown:!!rule.autoFirst,accept:{spot:nextSpot,down:firstDown?1:down,distance:newDistance}};
+   automaticFirstDown:!!rule.autoFirst,accept:{spot:nextSpot,down:firstDown?1:down,distance:newDistance,possession}};
  }
  function selectLive(previous,config,context,random=Math.random){
   if(!config?.enabled)return null;
@@ -425,7 +426,7 @@
    el.appendChild(note);
   }
   d.body.appendChild(el);reviewNotice=el;
-  reviewTimer=root.setTimeout?.(()=>{reviewNotice?.remove();reviewNotice=null;},2600);
+  const delay=Number(root.RBUReplayReview?.get?.()?.reviewDelay);reviewTimer=root.setTimeout?.(()=>{reviewNotice?.remove();reviewNotice=null;},Math.max(1000,Math.min(8000,(Number.isFinite(delay)?delay:3)*1000)));
   return true;
  }
  function startReview(c,st,kind,opts={}){
@@ -477,9 +478,9 @@
   const dir=Number(c.gmldrivedir)===-1?-1:1;
   const lineX=1300+Number(st.previous.spot)*20*dir;
   const offense=instances(assetRef(0x6c)),defense=instances(assetRef(0x6d));
-  let qb=offense.find(p=>p&&!p.gmldead&&Number(p.gmlposition)===2)||null;
+  let qb=offense.find(p=>p&&!p.gmldead&&Number(p.gmlposition)===1)||null;
   if(!qb)qb=offense.find(p=>p&&!p.gmldead&&p.gmloffense)||null;
-  const linemen=offense.filter(p=>p&&!p.gmldead&&(Number(p.gmlposition)===3||Number(p.gmlposition)===4));
+  const linemen=offense.filter(p=>p&&!p.gmldead&&Number(p.gmlposition)===5);
   const qy=qb&&Number.isFinite(Number(qb.y))?Number(qb.y):y;
   let minY=qy-60,maxY=qy+60;
   const ys=linemen.map(p=>Number(p.y)).filter(Number.isFinite);
@@ -516,7 +517,7 @@
   const dx=Number(b?.gmlxdead),dy=Number(b?.gmlydead);
   const x=Number.isFinite(dx)&&dx>1?dx:Number(b?.x),y=Number.isFinite(dy)&&dy>1?dy:Number(b?.y);
   if(!Number.isFinite(x)||!Number.isFinite(y))return null;
-  const eligible=instances(assetRef(0x6c)).filter(p=>p&&!p.gmldead&&p.gmloffense!==false&&[5,6,7,8,9].includes(Number(p.gmlposition)));
+  const eligible=instances(assetRef(0x6c)).filter(p=>p&&!p.gmldead&&p.gmloffense!==false&&[2,3,4].includes(Number(p.gmlposition)));
   if(!eligible.length)return null;
   let nearest=Infinity;
   for(const p of eligible){const px=Number(p.x),py=Number(p.y);if(Number.isFinite(px)&&Number.isFinite(py))nearest=Math.min(nearest,Math.hypot(px-x,py-y));}
@@ -526,14 +527,17 @@
   if((t.x-t.lineX)*t.dir>8)return null;
   return groundingEvent(s,t);
  }
- function liveAllowed(c){
+ function liveResolvable(c){
   const R=root.RBC27,g=root.global;
   if(!c||typeof R?.online!=='function'||R.online()||typeof R.controller!=='function'||R.controller()!==c)return false;
   if(g?.gmlgamepractice||c.rbExpansionSandbox||c.rbExpansionHistoricMomentId||root.RBEPracticeMode?.active?.()||root.RBURefereePresentation?.get?.()?.enabled===false)return false;
   return [1,2,3].includes(Number(c.gmlstate))&&!c.rbLivePunt&&!c.rbCpuTwoPointLive&&
    [0,1].includes(Number(c.gmlpossession))&&[0,1].includes(Number(c.gmlhuman_team))&&
-   Number(c.gmlpossession)===Number(c.gmlhuman_team)&&Number(c.gmlkicking||0)===0&&
-   Number(c.gmldown)>=1&&Number(c.gmldown)<=4&&!c.rbCFL&&!c.rbCfl&&!g?.gmlcfl;
+   Number(c.gmlkicking||0)===0&&!c.rbCFL&&!c.rbCfl&&!g?.gmlcfl;
+ }
+ function liveAllowed(c){
+  return liveResolvable(c)&&Number(c.gmlpossession)===Number(c.gmlhuman_team)&&
+   Number(c.gmldown)>=1&&Number(c.gmldown)<=4;
  }
  function liveTick(c,random=Math.random,at=now()){
   try{
@@ -543,9 +547,8 @@
    const liveStates=[1,2,3,5,9,13,19],deadNow=state!==2||!liveStates.includes(bs);
    let st=liveState.get(c);
    if(state===2&&liveStates.includes(bs)){
+    if(st&&st.event&&!st.resolved)return null;
     if(!liveAllowed(c)||Number(c.gmldown)<1||Number(c.gmldown)>4){liveState.delete(c);return null;}
-    // Never start a new live roll while a previous flag waits for the decision.
-    if(st&&st.event&&!st.resolved&&st.awaiting)return null;
     const snapId=Number(c.gmlsnaps);
     const snapKey=Number.isFinite(snapId)?snapId:null;
     if(!st||(snapKey===null?st.dead:st.snapId!==snapKey)){
@@ -614,7 +617,7 @@
   const e=st.event;
   if(accept){
    const automatic=!!opts.automatic;
-   if(!liveAllowed(c)||typeof root.gml_Script_s_set_up_play!=='function'){
+   if(!liveResolvable(c)||typeof root.gml_Script_s_set_up_play!=='function'){
     st.resolved=false;st.awaiting=true;
     if(!automatic){try{promptDecision(c,st);}catch(_){}}
     return {accepted:false,error:'reform-unavailable',event:e,review:opts.review||null};
@@ -650,7 +653,7 @@
   const item={...event,quarter:Number(c.gmlquarter),minutes:Number(c.gmlminutes),seconds:Number(c.gmlseconds)};
   const list=history.get(c)||[];list.push(item);if(list.length>200)list.shift();history.set(c,list);
   // Presentation failures must not prevent native formation setup.
-  if(!item.overturned){try{display(item);}catch(_){}}
+  if(!item.review){try{display(item);}catch(_){}}
   try{root.RBUBroadcastEvents?.recordPresentation?.({kind:'penalty',side:item.side,quarter:item.quarter,score:c.gmlteam_score,detail:announce(item),data:{yards:item.yards,accepted:item.accepted,declined:item.declined,overturned:!!item.overturned,automatic:!!item.automatic,review:item.review||null,lossOfDown:!!item.lossOfDown,turnoverOnDowns:!!item.turnoverOnDowns,autoFirst:!!item.firstDown,spot:item.spot,down:item.down}});}catch(_){}
   try{root.RBUEngineHooks?.emit?.('penalty.enforced',item);}catch(_){}
  }

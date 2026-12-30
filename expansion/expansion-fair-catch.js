@@ -19,11 +19,6 @@
  function get(){return Object.assign({},DEFAULTS,normalize(load()||{}));}
  function set(v){if(!v||typeof v!=='object'||Array.isArray(v))return {ok:false,error:'invalid'};const next=normalize(Object.assign({},get(),v));if(!save(next))return {ok:false,error:'storage-unavailable'};return {ok:true,settings:clone(next)};}
  function clear(){const s=storage();if(s)s.removeItem(KEY);return {ok:true};}
- function shouldFairCatch(returnerRating,coverageRating,distance){
-  if(Number(distance)<=5)return true;
-  const diff=(Number(coverageRating||0)-Number(returnerRating||0))/100;
-  return diff>0.2;
- }
  function controller(){try{return root.RBC27?.controller?.()||null;}catch(_){return null;}}
  function online(){try{return !!root.RBC27?.online?.();}catch(_){return false;}}
  function eligible(c){
@@ -42,13 +37,11 @@
   const tx=c&&c.rbLivePunt;
   return !!(tx&&tx.rbFairCatch);
  }
- let last=null;
  function signal(c){
   c=c||controller();const tx=c&&c.rbLivePunt;
   if(tx&&tx.rbFairCatch)return {ok:true,already:true,receivingTeam:Number(tx.receivingTeam)};
   if(!eligible(c))return {ok:false,error:'not-eligible'};
   tx.rbFairCatch=true;tx.rbFairCatchSignal=Date.now();
-  last=tx;
   try{root.RBUEngineHooks?.emit?.('specialTeams.fairCatch',{receivingTeam:Number(tx.receivingTeam),returner:tx.returner?.gmlpos_name2||''});}catch(_){}
   refresh(c);
   return {ok:true,receivingTeam:Number(tx.receivingTeam)};
@@ -104,7 +97,7 @@
   const c=controller();if(!eligible(c))return;
   e.preventDefault?.();signal(c);
  }
- root.RBUFairCatch={get,set,clear,validate:v=>normalize(v||{}),shouldFairCatch,eligible,isSignaled,signal,refresh,tick:()=>refresh(),status:()=>'connected'};
+ root.RBUFairCatch={get,set,clear,validate:v=>normalize(v||{}),eligible,isSignaled,signal,refresh,tick:()=>refresh(),status:()=>'connected'};
  if(typeof root.setInterval==='function'){
   const timer=root.setInterval(()=>{try{refresh();}catch(_){}},100);
   root.addEventListener?.('pagehide',()=>root.clearInterval?.(timer));

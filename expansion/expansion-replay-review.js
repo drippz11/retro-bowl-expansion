@@ -14,13 +14,14 @@
  const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
  const int=(v,lo,hi,d)=>Number.isFinite(Number(v))?clamp(Math.round(Number(v)),lo,hi):d;
  const CHALLENGE_TYPES=['offensive-pass-interference','defensive-pass-interference','roughing-the-passer','illegal-block-in-back','defensive-holding'];
- const DEFAULTS={enabled:true,challengesPerGame:2,autoReviewScoring:true,boothReviews:true,boothFinalMinutes:2,reviewDelay:3};
+ const DEFAULTS={enabled:true,challengesPerGame:2,autoReviewScoring:true,autoReviewTurnovers:true,boothReviews:true,boothFinalMinutes:2,reviewDelay:3};
  const CHANCE={'offensive-pass-interference':0.34,'defensive-pass-interference':0.38,'roughing-the-passer':0.44,'illegal-block-in-back':0.30,'defensive-holding':0.26};
  function normalize(v){
   const x=v&&typeof v==='object'&&!Array.isArray(v)?v:{};
   return {enabled:x.enabled!==false,
    challengesPerGame:int(x.challengesPerGame,0,3,DEFAULTS.challengesPerGame),
    autoReviewScoring:x.autoReviewScoring!==false,
+   autoReviewTurnovers:x.autoReviewTurnovers!==false,
    boothReviews:x.boothReviews!==false,
    boothFinalMinutes:int(x.boothFinalMinutes,1,4,DEFAULTS.boothFinalMinutes),
    reviewDelay:int(x.reviewDelay,1,8,DEFAULTS.reviewDelay)};
@@ -55,7 +56,8 @@
  function remaining(c){const s=gameState(c),cfg=get();return {challenges:s?s.challengesRemaining:cfg.challengesPerGame,timeouts:humanTimeouts(c),half:s?s.half:null};}
  function reset(c){games.delete(c);return {ok:true};}
  function penalizedSide(c,event){
-  const offense=Number(c&&c.gmlpossession),human=Number(c&&c.gmlhuman_team);
+  const snapPossession=Number(event&&event.possession);
+  const offense=Number.isFinite(snapPossession)?snapPossession:Number(c&&c.gmlpossession),human=Number(c&&c.gmlhuman_team);
   if(![0,1].includes(offense)||![0,1].includes(human)||!event)return null;
   return event.offensive?offense:1-offense;
  }

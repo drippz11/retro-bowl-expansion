@@ -22,14 +22,14 @@ function dom(){
 function mem(){const m=new Map();return {map:m,storage:{getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)}};}
 
 function boot(options={}){
- const {document,ids}=dom();const store=mem();const records=[];const hooks=new Map();
+ const {document,ids}=dom();const store=mem();const records=[];const hooks=new Map();const timers=[];
  const players=options.players||{offense:[],defense:[]};
  let reforms=0;
  const c={gmlstate:2,gmlpossession:0,gmlhuman_team:0,gmlscrimmage:-25,gmldown:2,gmlyards:10,
   gmlquarter:1,gmlminutes:4,gmlseconds:30,gmlteam_score:[7,3],gmlsnaps:1,gmlkicking:0,gmlrunning_play:false,
   gmldrivedir:1,gmltimeouts:3,gmltimeouts_p2:3,...options.controller};
  const ball={gmlstate:2,gmlholder:-4,...options.ball};
- const root={console,global:{},localStorage:store.storage,document,setTimeout:()=>1,clearTimeout:()=>{},
+ const root={console,global:{},localStorage:store.storage,document,setTimeout:(fn,ms)=>{timers.push(ms);return timers.length;},clearTimeout:()=>{},
   performance:{now:()=>0},RBDefense:{ball:()=>ball},
   RBC27:{online:()=>!!options.online,controller:()=>c,modifiers:name=>({add:(id,fn)=>{hooks.set(name+':'+id,fn);return true;}})},
   RBUBroadcastEvents:{recordPresentation:e=>records.push(e)},RBUEngineHooks:{emit:()=>{}},
@@ -39,19 +39,19 @@ function boot(options={}){
  vm.runInNewContext(BOOTH,{window:root,console});
  if(options.fairCatch)vm.runInNewContext(FAIR,{window:root,console});
  root.gml_Script_s_set_up_play=()=>{reforms++;};
- return {root,c,ball,ids,document,records,store,api:root.RBULivePenalties,settings:root.RBUPenaltySystem,
+ return {root,c,ball,ids,document,records,store,timers,api:root.RBULivePenalties,settings:root.RBUPenaltySystem,
   replay:root.RBUReplayReview,booth:root.RBUBoothReview,fair:root.RBUFairCatch,
   reforms:()=>reforms,setPlayers:p=>{players.offense=p.offense;players.defense=p.defense;}};
 }
 function pocketPlayers(){
  return {
   offense:[
-   {gmlposition:2,x:740,y:300,gmloffense:true},
-   {gmlposition:3,x:784,y:270,gmloffense:true},
-   {gmlposition:4,x:784,y:330,gmloffense:true},
-   {gmlposition:5,x:670,y:430,gmloffense:true},
-   {gmlposition:7,x:600,y:150,gmloffense:true},
-   {gmlposition:8,x:610,y:460,gmloffense:true}
+   {gmlposition:1,x:740,y:300,gmloffense:true}, // QB
+   {gmlposition:5,x:784,y:270,gmloffense:true}, // OL
+   {gmlposition:5,x:784,y:330,gmloffense:true}, // OL
+   {gmlposition:2,x:670,y:430,gmloffense:true}, // RB
+   {gmlposition:3,x:600,y:150,gmloffense:true}, // WR
+   {gmlposition:4,x:610,y:460,gmloffense:true}  // TE/WR
   ],
   defense:[{gmlposition:9,x:780,y:300,gmloffense:false}]
  };
@@ -78,9 +78,12 @@ test('review settings validate, persist and expose reviewable calls',()=>{
  assert.equal(env.replay.reviewable('roughing-the-passer'),true);
  assert.equal(env.replay.reviewable('offensive-holding'),false);
  assert.equal(env.replay.reviewable('intentional-grounding'),false);
- const r=env.replay.set({challengesPerGame:9,boothFinalMinutes:0,boothReviews:false});
+ const r=env.replay.set({challengesPerGame:9,boothFinalMinutes:0,boothReviews:false,autoReviewTurnovers:false,reviewDelay:7});
  assert.equal(r.ok,true);assert.equal(r.settings.challengesPerGame,3);assert.equal(r.settings.boothFinalMinutes,1);assert.equal(r.settings.boothReviews,false);
+ assert.equal(r.settings.autoReviewTurnovers,false);assert.equal(r.settings.reviewDelay,7);
  assert.equal(env.replay.get().challengesPerGame,3);assert.equal(env.replay.get().boothReviews,false);
+ assert.equal(env.booth.get().autoReviewTurnovers,false);assert.equal(env.booth.get().reviewDelay,7);
+ env.replay.set({autoReviewTurnovers:true,reviewDelay:3});
  assert.equal(env.replay.set(null).ok,false);
  assert.equal(env.replay.set({challengesPerGame:2,boothReviews:true}).ok,true);
 });
@@ -115,18 +118,26 @@ test('challenge rules: penalized team only, timeouts required, failures cost a t
 test('booth review triggers on final minutes, scoring plays and turnovers without costing challenges or timeouts',()=>{
  const env=boot();const {c,replay,booth}=env;const event={id:'roughing-the-passer',label:'Roughing the passer',offensive:false,live:true};
  const snap={quarter:2,seconds:90,score:[7,3],possession:0};
- assert.equal(booth.shouldReview(c,event,snap).reason,'final-two-minutes');
+ assert.equal(booth.shouldReview(c,event,snap).reason,'final-minutes');
  assert.equal(booth.shouldReview(c,event,{quarter:1,seconds:20,score:[7,3],possession:0}),null);
  c.gmlteam_score=[10,3];
  assert.equal(booth.shouldReview(c,event,{quarter:1,seconds:90,score:[7,3],possession:0}).reason,'scoring-play');
  c.gmlteam_score=[7,3];c.gmlpossession=1;
  assert.equal(booth.shouldReview(c,event,{quarter:1,seconds:90,score:[7,3],possession:0}).reason,'turnover');
+ assert.equal(booth.set({autoReviewTurnovers:false}).ok,true);
+ assert.equal(booth.shouldReview(c,event,{quarter:1,seconds:90,score:[7,3],possession:0}),null);
+ c.gmlpossession=0;c.gmlteam_score=[10,3];
+ assert.equal(booth.set({autoReviewTurnovers:true,autoReviewScoring:false}).ok,true);
+ assert.equal(booth.shouldReview(c,event,{quarter:1,seconds:90,score:[7,3],possession:0}),null);
+ c.gmlteam_score=[7,3];assert.equal(booth.set({autoReviewScoring:true}).ok,true);
+ c.gmlpossession=1;
  const before={c:replay.remaining(c).challenges,t:replay.humanTimeouts(c)};
  const result=booth.review(c,event,{rng:()=>0});
  assert.equal(result.kind,'booth');assert.equal(result.overturned,true);assert.equal(result.ruling,'CALL OVERTURNED');
  assert.equal(replay.remaining(c).challenges,before.c);assert.equal(replay.humanTimeouts(c),before.t);
  const cfg=booth.get();assert.equal(cfg.boothReviews,true);
  replay.set({boothReviews:false});assert.equal(booth.shouldReview(c,event,snap),null);
+ booth.clear();assert.equal(env.replay.get().boothReviews,true);assert.equal(env.replay.get().autoReviewTurnovers,true);
 });
 
 test('intentional grounding is detected under pressure and enforced automatically with loss of down',()=>{
@@ -159,6 +170,9 @@ test('grounding is not called for a legal outside-pocket throw past the line, a 
  // No defender within pressure range.
  env=boot({players:(()=>{const p=pocketPlayers();p.defense[0]={gmlposition:9,x:1150,y:300,gmloffense:false};return p;})()});
  assert.equal(throwPass(env),null);assert.equal(env.reforms(),0);
+ // A lineman near the landing spot does not count as an eligible receiver.
+ env=boot({players:pocketPlayers()});
+ assert.equal(throwPass(env,{deadX:770,deadY:330}).id,'intentional-grounding');assert.equal(env.reforms(),1);
  // Caught pass (holder is a live player) is not grounding.
  env=boot({players:pocketPlayers()});
  assert.equal(throwPass(env,{holder:77,state:5}),null);assert.equal(env.reforms(),0);
@@ -169,16 +183,18 @@ test('grounding is not called for a legal outside-pocket throw past the line, a 
 });
 
 test('penalty prompt offers a coach challenge and a successful challenge overturns the flag with real replay review state',()=>{
- const env=boot();const event=flagPlay(env);
+ const env=boot();env.replay.set({reviewDelay:5});const event=flagPlay(env);
  assert.equal(event.id,'offensive-pass-interference');
  const dead=env.api.liveTick(env.c,()=>0.99);assert.equal(dead.id,event.id);
  const challenge=env.ids.get('rbe-penalty-challenge');assert.ok(challenge);assert.equal(challenge.textContent,'CHALLENGE');assert.equal(typeof challenge.onclick,'function');
  const result=env.api.challengeLive(env.c,()=>0);
+ assert.ok(env.timers.includes(5000));
  assert.equal(result.ok,true);assert.equal(result.overturned,true);assert.equal(result.accepted,false);
  assert.equal(env.c.gmlscrimmage,-25);assert.equal(env.reforms(),0);
  assert.equal(env.api.livePending(env.c),false);assert.equal(env.ids.get('rbe-penalty-decision'),undefined);
  const rec=env.records.at(-1);assert.equal(rec.data.overturned,true);assert.equal(rec.data.declined,false);assert.equal(rec.data.review,'challenge');assert.match(rec.detail,/overturned on review/);
  const notice=env.ids.get('rbe-review-notice');assert.ok(notice);assert.equal(notice.children[0].textContent,"COACH'S CHALLENGE");assert.equal(notice.children[2].textContent,'CALL OVERTURNED');
+ assert.equal(env.ids.get('rbe-live-penalty'),undefined);
  assert.equal(env.replay.remaining(env.c).challenges,1);assert.equal(env.replay.humanTimeouts(env.c),3);
  const hist=env.api.history(env.c).at(-1);assert.equal(hist.overturned,true);assert.equal(hist.accepted,false);
 });
@@ -193,6 +209,7 @@ test('a failed challenge confirms the call, enforces it automatically and charge
  assert.equal(env.replay.remaining(env.c).challenges,1);assert.equal(env.replay.humanTimeouts(env.c),2);
  const rec=env.records.at(-1);assert.equal(rec.data.accepted,true);assert.equal(rec.data.automatic,true);assert.equal(rec.data.review,'challenge');
  assert.equal(env.api.livePending(env.c),false);
+ assert.equal(env.ids.get('rbe-live-penalty'),undefined); // review notice replaces the flag overlay
 });
 
 test('automatic booth review overturns or confirms flags in the final two minutes without touching challenges or timeouts',()=>{
@@ -218,6 +235,34 @@ test('automatic booth review overturns or confirms flags in the final two minute
  assert.equal(result.id,'offensive-pass-interference');assert.equal(env.reforms(),0);assert.ok(env.ids.get('rbe-penalty-challenge'));
 });
 
+test('pending flags survive a turnover; confirmed booth and coach reviews restore possession and enforce the call',()=>{
+ // Booth review on a turnover play outside the final-minutes window.
+ let env=boot();
+ let event=flagPlay(env);assert.equal(event.id,'offensive-pass-interference');
+ env.c.gmlpossession=1;env.c.gmldown=1;env.c.gmlyards=10;env.ball.gmlstate=2; // defense returns an interception
+ assert.equal(env.api.liveTick(env.c,()=>0.99),null); // must not discard the pending flag
+ env.ball.gmlstate=4;
+ let result=env.api.liveTick(env.c,()=>0.999);
+ assert.ok(result&&result.id==='offensive-pass-interference');
+ assert.equal(env.c.gmlpossession,0);assert.equal(env.c.gmlscrimmage,-35);
+ assert.equal(env.c.gmldown,2);assert.equal(env.c.gmlyards,20);assert.equal(env.reforms(),1);
+ assert.equal(env.records.at(-1).data.review,'booth');assert.equal(env.records.at(-1).data.accepted,true);
+ // Coach challenge after a turnover when booth reviews are off.
+ env=boot();env.replay.set({boothReviews:false});flagPlay(env);
+ env.c.gmlpossession=1;env.c.gmldown=1;env.c.gmlyards=10;env.ball.gmlstate=4;
+ env.api.liveTick(env.c,()=>0.99);
+ assert.ok(env.ids.get('rbe-penalty-challenge')); // snap possession, not current possession, decides who may challenge
+ result=env.api.challengeLive(env.c,()=>0.999);
+ assert.equal(result.accepted,true);assert.equal(env.c.gmlpossession,0);assert.equal(env.c.gmlscrimmage,-35);assert.equal(env.c.gmlyards,20);
+ assert.equal(env.records.at(-1).data.review,'challenge');
+ // Overturned challenge leaves the turnover result in place.
+ env=boot();env.replay.set({boothReviews:false});flagPlay(env);
+ env.c.gmlpossession=1;env.c.gmldown=1;env.c.gmlyards=10;env.ball.gmlstate=4;
+ env.api.liveTick(env.c,()=>0.99);
+ result=env.api.challengeLive(env.c,()=>0);
+ assert.equal(result.overturned,true);assert.equal(env.c.gmlpossession,1);assert.equal(env.c.gmlscrimmage,-25);assert.equal(env.reforms(),0);
+});
+
 test('fair catch button signals the live punt transaction and settings can disable it',()=>{
  const {document,ids}=dom();const store=mem();
  const tx={humanKick:false,phase:'flight',receivingTeam:0,ball:{gmlstate:3},returner:{gmlpos_name2:'Returner'}};
@@ -225,8 +270,7 @@ test('fair catch button signals the live punt transaction and settings can disab
  const root={console,localStorage:store.storage,document,RBC27:{controller:()=>c,online:()=>false}};
  vm.runInNewContext(FAIR,{window:root,console});
  const api=root.RBUFairCatch;
- assert.equal(api.get().fairCatch,true);assert.equal(api.shouldFairCatch(70,80,10),false);
- assert.equal(api.shouldFairCatch(60,90,10),true);assert.equal(api.shouldFairCatch(10,10,4),true);
+ assert.equal(api.get().fairCatch,true);
  assert.equal(api.eligible(c),true);api.refresh(c);
  const button=ids.get('rbe-fair-catch-btn');assert.ok(button);assert.equal(button.hidden,false);
  assert.equal(api.refresh(c),true);button.onclick();
