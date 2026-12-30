@@ -1,5 +1,5 @@
 /* Player Abilities. Original abilities based on All-Pro Football 2K8, Madden, College Football.
-   Data only; no engine mutation. */
+   Explicit offline receiver-read modifiers; other abilities remain data only. */
 (function(root){
  'use strict';
  if(root.RBUPlayerAbilities)return;
@@ -17,9 +17,37 @@
  const CSS='rbpa-overlay{position:fixed;inset:0;z-index:99967;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.85);font-family:"Press Start 2P",monospace;color:#fff}rbpa-overlay.rbpa-open{display:flex}rbpa-panel{background:#2e1a1a;border:3px solid #ff6600;padding:16px;max-width:90vw;max-height:80vh;overflow:auto;border-radius:4px}rbpa-title{color:#ff6600;font-size:14px;margin-bottom:10px;text-align:center}rbpa-row{padding:6px 0;border-bottom:1px solid #333;font-size:10px}rbpa-btn{background:#ff6600;color:#fff;border:none;padding:6px 12px;margin:4px;cursor:pointer;font-family:inherit;font-size:9px;border-radius:2px}';
  function injectCSS(){if(root.document&&root.document.getElementById('rbpa-css'))return;const st=root.document.createElement('style');st.id='rbpa-css';st.textContent=CSS;root.document.head.appendChild(st);}
  function buildUI(){injectCSS();if(root.document.getElementById('rbpa-overlay'))return root.document.getElementById('rbpa-overlay');const o=root.document.createElement('div');o.id='rbpa-overlay';o.innerHTML='<div class="rbpa-panel"><div class="rbpa-title">PLAYER ABILITIES</div><div id="rbpa-body"></div><button class="rbpa-btn" id="rbpa-close">CLOSE</button></div>';root.document.body.appendChild(o);o.querySelector('#rbpa-close').addEventListener('click',close);return o;}
- function refresh(){const o=buildUI();const body=o.querySelector('#rbpa-body');const items=list();body.innerHTML=items.length?items.map(s=>'<div class="rbpa-row"><b>'+s.name+'</b> '+s.ability+(s.rating?' ('+s.rating+')':'')+'</div>').join(''):'<div class="rbpa-row">No abilities yet.</div>';}
+ function refresh(){const o=buildUI(),body=o.querySelector('#rbpa-body');body.replaceChildren();const items=list();for(const a of items){const row=root.document.createElement('div');row.className='rbpa-row';row.textContent=a.name+' — '+a.ability+(a.rating?' ('+a.rating+')':'');body.appendChild(row);}if(!items.length)body.textContent='No abilities yet.';}
  function show(){buildUI();refresh();root.document.getElementById('rbpa-overlay').classList.add('rbpa-open');}
  function close(){const o=root.document.getElementById('rbpa-overlay');if(o)o.classList.remove('rbpa-open');}
  function toggle(){const o=root.document.getElementById('rbpa-overlay');if(o&&o.classList.contains('rbpa-open'))close();else show();}
- root.RBUPlayerAbilities={abilities:()=>ABILITIES.slice(),validate,add,remove,list,clear,show,close,toggle,refresh};
+ // Explicit player assignments only. Never infer identity from a display name.
+ function receiverBonus(player,assignments){
+  if(!player||player.id==null)return 0;
+  const id=String(player.id),seen=new Set();let bonus=0;
+  for(const a of assignments||[]){
+   if(!a||a.playerId==null||String(a.playerId)!==id||seen.has(a.ability))continue;
+   if(a.ability!=='route-running'&&a.ability!=='contested-catching')continue;
+   const rating=Number(a.rating);if(!Number.isFinite(rating)||rating<=0)continue;
+   seen.add(a.ability);bonus+=Math.min(99,rating)/99*1.25;
+  }
+  return Math.min(2.5,bonus);
+ }
+ let installed=false;
+ function install(){
+  if(installed)return true;
+  const api=root.RBC27;
+  if(typeof api?.hook!=='function'||typeof api.online!=='function'||typeof root.RBDefense?.receiverRead!=='function')return false;
+  try{installed=!!api.hook('RBDefense.receiverRead','expansion/player-abilities',native=>function(){
+   const read=native.apply(this,arguments);
+   try{if(!api.online()&&read&&Number.isFinite(read.quality)){
+    const bonus=receiverBonus(read.player,list());
+    if(bonus>0)return Object.assign({},read,{quality:read.quality+bonus});
+   }}catch(_){}
+   return read;
+  });}catch(_){installed=false;}
+  return installed;
+ }
+ root.RBUPlayerAbilities={abilities:()=>ABILITIES.slice(),validate,add,remove,list,clear,show,close,toggle,refresh,receiverBonus,install,status:()=>installed?'receiver-read-connected':'waiting-for-engine'};
+ if(!install()&&typeof root.setInterval==='function'){let tries=0;const timer=root.setInterval(()=>{if(install()||++tries>=80)root.clearInterval(timer);},250);}
 })(window);
