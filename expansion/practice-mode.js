@@ -73,6 +73,7 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
  }
  function launchPractice(){practiceActive=true;try{root.sessionStorage?.setItem?.(PRACTICE_FLAG,'1');}catch(_){}sessions+=1;try{storage()?.setItem(STORAGE_KEY,String(sessions));}catch(_){}}
  function applySituation(input){
+  if(!active()||root.RBC27?.online?.()||(!root.global?.gmlexhibition&&!root.global?.gmlgamepractice&&!sandboxActive()))return {ok:false,error:'practice-not-active'};
   const api=root.RBUPracticeSettings; if(!api)return {ok:false,error:'settings-unavailable'};
   const value=api.validateSettings(input||api.get()); if(!value)return {ok:false,error:'invalid-settings'};
   const controller=root.RBC27?.controller?.(); if(!controller)return {ok:false,error:'no-controller'};
@@ -93,17 +94,6 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
  }
  function repeatPlay(){if(originalSituation)return applySituation(originalSituation);}
  function resetPractice(){originalSituation=null;return applySituation(root.RBUPracticeSettings.get());}
- function setDefense(value){
-  const controller=root.RBC27?.controller?.(); if(!controller)return;
-  // The engine has no public no-defense switch; store the request and zero the
-  // defensive roster speed only when explicitly requested.
-  try{
-   const list=controller.gmldefense_roster||controller.gmldefense; // best effort
-   if(value==='none'&&list&&typeof root.ds_exists==='function'&&root.ds_exists(list,2)){
-    for(let i=0;i<root.ds_list_size(list);i++){const p=root.ds_list_find_value(list,i);if(root.ds_exists(p,1))root.ds_map_set(p,'speed',1);}
-   }
-  }catch(_){}
- }
  function openPauseDialog(){
   if(pauseDialog)return;
   const d=pauseDialog=doc.createElement('div');d.className='rbe-practice-dialog';
@@ -112,7 +102,7 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
 <label>Down<select id="rbe-pm-down">${[1,2,3,4].map(n=>`<option value="${n}" ${settings.down===n?'selected':''}>${n}</option>`).join('')}</select></label>
 <label>Distance<input id="rbe-pm-distance" type="number" min="1" max="99" value="${settings.distance}"></label>
 <label>Ball position (0-100)<input id="rbe-pm-ball" type="number" min="0" max="100" value="${settings.ballPosition}"></label>
-<label>Hash<select id="rbe-pm-hash">${['left','middle','right'].map(v=>`<option value="${v}" ${settings.hash===v?'selected':''}>${v}</option>`).join('')}</select></label>
+<label>Hash (saved preference; on-field placement not supported yet)<select id="rbe-pm-hash">${['left','middle','right'].map(v=>`<option value="${v}" ${settings.hash===v?'selected':''}>${v}</option>`).join('')}</select></label>
 <label>Possession<select id="rbe-pm-possession"><option value="0" ${settings.possession===0?'selected':''}>Away</option><option value="1" ${settings.possession===1?'selected':''}>Home</option></select></label>
 <label>Quarter<input id="rbe-pm-quarter" type="number" min="1" max="10" value="${settings.quarter}"></label>
 <label>Minutes<input id="rbe-pm-minutes" type="number" min="0" max="59" value="${settings.minutes}"></label>
@@ -120,14 +110,14 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
 <label>Score away<input id="rbe-pm-score-away" type="number" min="0" max="999" value="${settings.scoreAway}"></label>
 <label>Score home<input id="rbe-pm-score-home" type="number" min="0" max="999" value="${settings.scoreHome}"></label>
 <label>Timeouts<input id="rbe-pm-timeouts" type="number" min="0" max="3" value="${settings.timeouts}"></label>
-<label>Defense<select id="rbe-pm-defense"><option value="active" ${settings.defense==='active'?'selected':''}>Active</option><option value="stationary" ${settings.defense==='stationary'?'selected':''}>Stationary</option><option value="none" ${settings.defense==='none'?'selected':''}>No defense</option></select></label>
+<label>Defense (saved preference; no-defense and stationary not supported yet)<select id="rbe-pm-defense"><option value="active" ${settings.defense==='active'?'selected':''}>Active</option><option value="stationary" ${settings.defense==='stationary'?'selected':''}>Stationary</option><option value="none" ${settings.defense==='none'?'selected':''}>No defense</option></select></label>
 <label><input id="rbe-pm-auto" type="checkbox" ${settings.autoReset?'checked':''}> Automatic reset</label>
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
 <button id="rbe-pm-apply">APPLY SITUATION</button>
 <button id="rbe-pm-repeat">REPEAT LAST PLAY</button>
 <button id="rbe-pm-reset">RESET PRACTICE</button>
 <button id="rbe-pm-exit">EXIT PRACTICE</button>
-</div>`;
+</div><p id="rbe-pm-status" role="status"></p>`;
   doc.body.appendChild(d);
   const read=()=>({
    down:Number(d.querySelector('#rbe-pm-down').value),
@@ -144,14 +134,15 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
    defense:d.querySelector('#rbe-pm-defense').value,
    autoReset:d.querySelector('#rbe-pm-auto').checked
   });
-  d.querySelector('#rbe-pm-apply').onclick=()=>{const v=read();setDefense(v.defense);applySituation(v);};
-  d.querySelector('#rbe-pm-repeat').onclick=()=>repeatPlay();
-  d.querySelector('#rbe-pm-reset').onclick=()=>resetPractice();
+  const report=r=>{d.querySelector('#rbe-pm-status').textContent=r?.ok?'Situation applied. Hash and defense choices are preferences only.':('Could not apply: '+(r?.error||'No previous practice play'));};
+  d.querySelector('#rbe-pm-apply').onclick=()=>report(applySituation(read()));
+  d.querySelector('#rbe-pm-repeat').onclick=()=>report(repeatPlay());
+  d.querySelector('#rbe-pm-reset').onclick=()=>report(resetPractice());
   d.querySelector('#rbe-pm-exit').onclick=()=>{practiceActive=false;try{root.sessionStorage?.removeItem?.(PRACTICE_FLAG);}catch(_){}closePauseDialog();removePauseButton();};
  }
  function closePauseDialog(){if(pauseDialog){pauseDialog.remove();pauseDialog=null;}}
  function ensurePauseButton(){
-  if(!root.RBEPracticeMode.active)return;
+  if(!active())return;
   if(pauseButton)return;
   css();
   pauseButton=doc.createElement('div');pauseButton.className='rbe-practice-menu';
@@ -214,13 +205,13 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
   if(practiceActive||sandboxActive()||root.sessionStorage?.getItem?.(PRACTICE_FLAG)==='1'){practiceActive=true;ensurePauseButton();}
   else removePauseButton();
   const c=root.RBC27?.controller?.();
-  if(c&&root.RBEPracticeMode.active){
+  if(c&&active()){
    const state=Number(c.gmlstate);
    const settings=root.RBUPracticeSettings.get();
    if(settings.autoReset&&lastState===2&&state!==2&&state!==undefined){if(repeatTimer)clearTimeout(repeatTimer);repeatTimer=setTimeout(()=>{if(root.RBEPracticeMode.active)applySituation(originalSituation||settings);},900);}
    lastState=state;
   }
  }
- if(typeof root.setInterval==='function'){root.setInterval(tickSandbox,200);if(doc?.body){update();root.setInterval(update,250);}}
  root.RBEPracticeMode={open,close,canOpen:()=>!!doc?.body,sessions:()=>sessions,active,venueActive,launchSandbox,beginSandbox,applySituation,repeatPlay,resetPractice,activeState:()=>practiceActive};
+ if(typeof root.setInterval==='function'){root.setInterval(tickSandbox,200);if(doc?.body){update();root.setInterval(update,250);}}
 })(window);
