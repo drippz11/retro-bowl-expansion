@@ -14,7 +14,7 @@
  const OFFENSIVE=['offensive-holding','offensive-pass-interference','illegal-block-in-back','illegal-hands-to-face','intentional-grounding','ineligible-receiver-downfield','illegal-forward-pass','illegal-use-of-hands','illegal-touching'];
  const DEFENSIVE=['defensive-holding','defensive-pass-interference','illegal-contact','roughing-the-passer','roughing-the-kicker','running-into-kicker','face-mask','horse-collar','unnecessary-roughness','targeting'];
  const SPECIAL_TEAMS=['kickoff-out-of-bounds','fair-catch-interference','illegal-block','holding-st','illegal-touching-st','kickoff-formation'];
- const OTHER=['unsportsmanlike-conduct','delay-of-game-other','sideline-interference','disqualification'];
+ const OTHER=['unsportsmanlike-conduct'];
  // Illegal hands to the face is a defensive foul in the live engine. Keep it
  // in one category only so the catalog never lists a rule twice.
  const OFF=OFFENSIVE.filter(id=>id!=='illegal-hands-to-face');
@@ -133,7 +133,7 @@
   'illegal-contact':{label:'Illegal contact',side:'defense',yards:5,risk:'illegal-contact',autoFirst:true},
   'illegal-hands-to-face':{label:'Illegal hands to the face',side:'defense',yards:5,risk:'illegal-hands-to-face',autoFirst:true},
   'roughing-the-kicker':{label:'Roughing the kicker',side:'defense',yards:15,risk:'roughing-the-kicker',autoFirst:true,specialTeams:true},
-  'running-into-kicker':{label:'Running into the kicker',side:'defense',yards:5,risk:'running-into-kicker',autoFirst:true,specialTeams:true},
+  'running-into-kicker':{label:'Running into the kicker',side:'defense',yards:5,risk:'running-into-kicker',specialTeams:true},
   'fair-catch-interference':{label:'Fair catch interference',side:'defense',yards:15,risk:'fair-catch-interference',autoFirst:true,specialTeams:true},
   'kickoff-out-of-bounds':{label:'Kickoff out of bounds',side:'offense',yards:5,risk:'kickoff-out-of-bounds',specialTeams:true},
   'illegal-block':{label:'Illegal block',side:'offense',yards:10,risk:'illegal-block',specialTeams:true},
@@ -170,7 +170,7 @@
    'illegal-touching':{yards:5,lossOfDown:true},
    'illegal-forward-pass':{yards:5,lossOfDown:true},
    'fair-catch-interference':{yards:15,autoFirst:true},
-   'running-into-kicker':{yards:5,autoFirst:true},
+   'running-into-kicker':{yards:5,autoFirst:false},
    'roughing-the-kicker':{yards:15,autoFirst:true},
    'face-mask':{yards:15,autoFirst:true},
    'unnecessary-roughness':{yards:15,autoFirst:true},
@@ -429,14 +429,24 @@
  }
  function situation(c){return {spot:Number(c.gmlscrimmage),down:Number(c.gmldown),distance:Number(c.gmlyards),possession:Number(c.gmlpossession)};}
  function key(c){return [c.gmlquarter,c.gmlminutes,c.gmlseconds,c.gmlpossession,c.gmldown,c.gmlscrimmage,c.gmlyards,c.gmlteam_score?.[0],c.gmlteam_score?.[1]].join('|');}
- function contexts(table=RULES){
+ function riskContext(c){
+  if(!c)return {};
+  const q=Number(c.gmlquarter)||1,secs=(Number(c.gmlminutes)||0)*60+(Number(c.gmlseconds)||0);
+  const score=Array.isArray(c.gmlteam_score)?c.gmlteam_score:[0,0];
+  const margin=Math.abs((Number(score[0])||0)-(Number(score[1])||0));
+  const close=q>=4&&secs<=300&&margin<=8;
+  const red=Number(c.gmlscrimmage)>=35;
+  return {pressure:close?70:35,crowdNoise:clamp((red?35:15)+(close?35:0),0,100)};
+ }
+ function contexts(table=RULES,c){
   const intelligence=root.RBUIntelligentPenalties?.get?.()||{};
   const globalFrequency=root.RBUGameplaySliders?.get?.()?.penalties;
   const crews=root.RBURefereeCrews,crewSettings=crews?.get?.();
   const crew=crewSettings?.enabled===false?1:(crews?.tendency?.(crewSettings?.current,'penaltyRate')??1);
+  const ctx=riskContext(c);
   const out={};for(const [id,rule] of Object.entries(table)){
    if(rule.manual)continue;
-   out[id]={intelligence,globalFrequency,crew,risk:root.RBUIntelligentPenalties?.calculateRisk?.(rule.risk,{})};
+   out[id]={intelligence,globalFrequency,crew,risk:root.RBUIntelligentPenalties?.calculateRisk?.(rule.risk,ctx)};
   }
   return out;
  }
@@ -689,7 +699,9 @@
  // Player statistics live in each player's gmlpmap. Snapshot the active
  // players' stat keys at the snap and restore them when a penalty wipes the
  // play so an accepted foul cannot credit yards, catches, tackles or scores.
- const STAT_KEYS=['stat_attempts','stat_yards','stat_longest','stat_touchdowns','stat_rush_attempts','stat_rush_yards','stat_rush_longest','stat_rush_touchdowns','stat_return_attempts','stat_return_yards','stat_return_longest','stat_return_tds','stat_rec_attempts','stat_rec_yards','stat_rec_longest','stat_rec_touchdowns','stat_rec_receptions','stat_tackles','stat_sacks','stat_interceptions','stat_fumbles','stat_pancakes'];
+ // Native Retro Bowl player-stat keys (see gml_Script_s_update_yard_gain and
+ // the native stat book). Do not invent replacement stat names.
+ const STAT_KEYS=['stat_attempts','stat_complete','stat_attempts_XP','stat_complete_XP','stat_yards','stat_longest','stat_touchdowns','stat_rush_attempts','stat_rush_yards','stat_rush_longest','stat_rush_touchdowns','stat_return_attempts','stat_return_yards','stat_return_longest','stat_return_tds','stat_tackles','stat_sacks','stat_int','stat_fumbles'];
  const NO_STAT=Symbol('no-stat');
  function statGet(map,key){
   try{if(typeof root.ds_map_exists==='function'&&typeof root.ds_map_find_value==='function'){if(!root.ds_map_exists(map,key))return NO_STAT;return root.ds_map_find_value(map,key);}}catch(_){}
@@ -742,6 +754,7 @@
   if(ys.length){minY=Math.min(...ys)-22;maxY=Math.max(...ys)+22;}
   let nearest=Infinity;
   for(const d of defense){if(!d||d.gmldead||d.gmloffense)continue;const dx=Number(d.x)-x,dy=Number(d.y)-y;if(Number.isFinite(dx)&&Number.isFinite(dy))nearest=Math.min(nearest,Math.hypot(dx,dy));}
+  if(!st.statsSnapshot)st.statsSnapshot=captureStats();
   st.throw={x,y,inside:qy>=minY&&qy<=maxY,pressure:nearest<=52,lineX,dir,nearestDefender:Number.isFinite(nearest)?nearest:null,at};
  }
  function deadSpot(c,st,b){
@@ -811,15 +824,16 @@
     const snapId=Number(c.gmlsnaps),snapKey=Number.isFinite(snapId)?snapId:null;
     if(!st||(snapKey===null?st.dead:st.snapId!==snapKey)){
      st={snapId:snapKey,phase:'live',dead:false,previous:situation(c),rolled:false,event:null,resolved:false,awaiting:false,
-      grounding:false,throw:null,reviewed:false,snapshot:snap(c),statsSnapshot:captureStats(),dir:Number(c.gmldrivedir)===-1?-1:1};
+      grounding:false,throw:null,reviewed:false,snapshot:snap(c),statsSnapshot:null,dir:Number(c.gmldrivedir)===-1?-1:1};
      liveState.set(c,st);
     }
     trackThrow(c,b,st,at);
     if(st.throw&&Number(b.gmlstate)===5&&Number(b.gmlholder)>0)st.throw.caught=true;
     if(!st.rolled){
      st.rolled=true;
-     const event=rollLive(st.previous,cfg,contexts(LIVE_RULES),random,{});
+     const event=rollLive(st.previous,cfg,contexts(LIVE_RULES,c),random,{});
      if(event){
+      if(!st.statsSnapshot)st.statsSnapshot=captureStats();
       st.event=event;throwFlag(event);
       try{root.RBURefereePresentation?.announce?.(event.offsetting?'offsetting':event.id,'',c.gmldown);}catch(_){}
       return event;
@@ -971,7 +985,7 @@
    const c=ctx.cont,config=root.RBUPenaltySystem?.get?.();
    if(!config?.enabled||config.league==='cfl')return handled;
    const before=key(c);if(lastFormation.get(c)===before)return handled;
-   const s=situation(c),event=select(s,config,contexts(),random);
+   const s=situation(c),event=select(s,config,contexts(RULES,c),random);
    lastFormation.set(c,before);if(!event)return handled;
    c.gmlscrimmage=event.spot;c.gmldown=event.down;c.gmlyards=event.distance;
    lastFormation.set(c,key(c));const clock=clockState.get(c);if(clock){clock.signature=key(c);clock.remaining=25000;clock.last=null;clock.resumeAfter=now()+2400;}recorded(c,event);

@@ -80,17 +80,13 @@ test('a failed hook registration leaves the native passing engine intact',()=>{
   assert.equal(w.RBUPassing.status(),'waiting-for-engine');
 });
 
-test('penalty enforcement changes the spot, distance and down on the real controller',()=>{
+test('intelligent penalties is a risk-only library with no duplicate enforcement hook',()=>{
   const p=load('./expansion-intelligent-penalties.js').RBUIntelligentPenalties;
-  const off={gmlscrimmage:0,gmlyards:10,gmldown:2,gmldrivedir:1};
-  const a=p.enforcePenalty(off,'offensive-holding');
-  assert.equal(a.side,'offense');assert.equal(a.yards,10);assert.equal(off.gmlscrimmage,-10);assert.equal(off.gmlyards,20);assert.equal(off.gmldown,2);
-  const def={gmlscrimmage:0,gmlyards:10,gmldown:3,gmldrivedir:1};
-  const b=p.enforcePenalty(def,'defensive-pass-interference');
-  assert.equal(b.side,'defense');assert.equal(b.yards,15);assert.equal(def.gmlscrimmage,15);assert.equal(def.gmlyards,10);assert.equal(def.gmldown,1);assert.equal(def.gmlx_scrim,1300+15*20);
-  const g={gmlscrimmage:48,gmlyards:2,gmldown:1,gmldrivedir:1};
-  p.enforcePenalty(g,'offside');assert.equal(g.gmlscrimmage,49);assert.equal(g.gmlyards,1);
+  assert.equal(p.enforcePenalty,undefined);assert.equal(p.rollPenalty,undefined);assert.equal(p.install,undefined);
+  assert.equal(p.status(),'risk-model-only');
+  assert.equal(typeof p.calculateRisk('face-mask',{playerAttrs:{tackling:40,technique:40}}),'number');
 });
+
 
 test('playbook installs a layer over native passChance and uses the playbook call',()=>{
   let layerName=null;

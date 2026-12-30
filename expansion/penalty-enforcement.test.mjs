@@ -239,7 +239,10 @@ test('every remaining pre-snap and live penalty family resolves through real enf
  const contact=api.enforceLive('illegal-contact',pre);assert.equal(contact.spot,-20);assert.equal(contact.firstDown,true);assert.equal(contact.automaticFirstDown,true);
  const dhands=api.enforceLive('illegal-hands-to-face',pre);assert.equal(dhands.spot,-20);assert.equal(dhands.automaticFirstDown,true);
  const rk=api.enforceLive('roughing-the-kicker',pre);assert.equal(rk.spot,-10);assert.equal(rk.down,1);assert.equal(rk.yards,15);assert.equal(rk.automaticFirstDown,true);
- const running=api.enforceLive('running-into-kicker',pre);assert.equal(running.spot,-20);assert.equal(running.automaticFirstDown,true);
+ // Running into the kicker is 5 yards without an automatic first down.
+ const running=api.enforceLive('running-into-kicker',pre);
+ assert.equal(running.spot,-20);assert.equal(running.yards,5);assert.equal(running.firstDown,false);
+ assert.equal(running.automaticFirstDown,false);assert.equal(running.down,2);assert.equal(running.distance,5);
  const fm=api.enforceLive('face-mask',pre);assert.equal(fm.spot,-10);assert.equal(fm.yards,15);assert.equal(fm.automaticFirstDown,true);
  const hc=api.enforceLive('horse-collar',pre);assert.equal(hc.spot,-10);assert.equal(hc.yards,15);assert.equal(hc.automaticFirstDown,true);
  const tgt=api.enforceLive('targeting',pre);assert.equal(tgt.spot,-10);assert.equal(tgt.ejection,false); // NFL targeting is 15, not an ejection
@@ -355,32 +358,52 @@ test('offsetting penalties cancel, replay the down once, restore a score and do 
 });
 
 test('accepted live penalty nullifies a touchdown, restores clock and player stats, and cannot duplicate the score',()=>{
- const qb={gmlposition:1,x:740,y:300,gmloffense:true,gmlpmap:{stat_attempts:10,stat_yards:100,stat_touchdowns:2}};
- const wr={gmlposition:3,x:600,y:150,gmloffense:true,gmlpmap:{stat_rec_attempts:4,stat_rec_yards:80,stat_rec_touchdowns:1}};
- const db={gmlposition:9,x:780,y:300,gmloffense:0,gmlpmap:{stat_tackles:4}};
+ const qb={gmlposition:1,x:740,y:300,gmloffense:true,gmlpmap:{stat_attempts:10,stat_complete:7,stat_yards:100,stat_touchdowns:2}};
+ const wr={gmlposition:3,x:600,y:150,gmloffense:true,gmlpmap:{stat_attempts:4,stat_complete:3,stat_yards:80,stat_touchdowns:1}};
+ const db={gmlposition:9,x:780,y:300,gmloffense:0,gmlpmap:{stat_tackles:4,stat_int:0}};
  const {api,c,ball,ids,records,reforms}=liveBoot({root:{YYASSET_REF:id=>id,GetWithArray:key=>key===0x6c?[qb,wr]:key===0x6d?[db]:[]}});
  const flag=api.liveTick(c,()=>0);assert.ok(flag);assert.equal(flag.id,'offensive-holding');
  // Simulate the native play result: touchdown, clock runoff and stat updates.
  c.gmlteam_score=[14,3];c.gmlminutes=3;c.gmlseconds=12;
- qb.gmlpmap.stat_attempts=11;qb.gmlpmap.stat_yards=140;qb.gmlpmap.stat_touchdowns=3;qb.gmlpmap.stat_rush_yards=12;qb.gmlpmap.stat_rush_touchdowns=1;
- wr.gmlpmap.stat_rec_attempts=5;wr.gmlpmap.stat_rec_yards=140;wr.gmlpmap.stat_rec_touchdowns=2;db.gmlpmap.stat_tackles=6;
+ qb.gmlpmap.stat_attempts=11;qb.gmlpmap.stat_complete=8;qb.gmlpmap.stat_yards=140;qb.gmlpmap.stat_touchdowns=3;qb.gmlpmap.stat_rush_yards=12;qb.gmlpmap.stat_rush_touchdowns=1;
+ wr.gmlpmap.stat_attempts=5;wr.gmlpmap.stat_complete=4;wr.gmlpmap.stat_yards=140;wr.gmlpmap.stat_touchdowns=2;db.gmlpmap.stat_tackles=6;db.gmlpmap.stat_int=1;
  ball.gmlstate=4;
  assert.equal(api.liveTick(c,()=>0.99).id,'offensive-holding');
  assert.ok(ids.get('rbe-penalty-accept'));
  ids.get('rbe-penalty-accept').onclick();
  assert.deepEqual(c.gmlteam_score,[7,3]);assert.equal(c.gmlminutes,4);assert.equal(c.gmlseconds,30);assert.equal(c.gmlquarter,1);
  assert.equal(c.gmlscrimmage,-35);assert.equal(c.gmlyards,20);assert.equal(c.gmldown,2);assert.equal(c.gmlpossession,0);
- assert.equal(qb.gmlpmap.stat_attempts,10);assert.equal(qb.gmlpmap.stat_yards,100);assert.equal(qb.gmlpmap.stat_touchdowns,2);
+ assert.equal(qb.gmlpmap.stat_attempts,10);assert.equal(qb.gmlpmap.stat_complete,7);assert.equal(qb.gmlpmap.stat_yards,100);assert.equal(qb.gmlpmap.stat_touchdowns,2);
  assert.equal('stat_rush_yards' in qb.gmlpmap,false);assert.equal('stat_rush_touchdowns' in qb.gmlpmap,false);
- assert.equal(wr.gmlpmap.stat_rec_attempts,4);assert.equal(wr.gmlpmap.stat_rec_yards,80);assert.equal(wr.gmlpmap.stat_rec_touchdowns,1);
- assert.equal(db.gmlpmap.stat_tackles,4);
+ assert.equal(wr.gmlpmap.stat_attempts,4);assert.equal(wr.gmlpmap.stat_complete,3);assert.equal(wr.gmlpmap.stat_yards,80);assert.equal(wr.gmlpmap.stat_touchdowns,1);
+ assert.equal(db.gmlpmap.stat_tackles,4);assert.equal(db.gmlpmap.stat_int,0);
  assert.equal(reforms(),1);
  const rec=records.at(-1);assert.equal(rec.data.accepted,true);assert.equal(rec.data.nullifiedScore,true);assert.equal(rec.data.statsRestored,true);assert.match(rec.detail,/Touchdown nullified/);
- const h=api.history(c).at(-1);assert.equal(h.nullifiedScore,true);assert.equal(h.statsRestored,true);assert.equal(h.clockRestored,true);assert.ok(h.statsRestoredCount>=4);
+ const h=api.history(c).at(-1);assert.equal(h.nullifiedScore,true);assert.equal(h.statsRestored,true);assert.equal(h.clockRestored,true);assert.ok(h.statsRestoredCount>=6);
  // Duplicate accept / dead ticks are idempotent: no extra score, reform or record.
  const count=records.length;
  assert.equal(api.resolveLive(c,true),null);assert.equal(api.liveTick(c,()=>0.99),null);assert.equal(reforms(),1);assert.equal(records.length,count);
  assert.deepEqual(c.gmlteam_score,[7,3]);assert.equal(qb.gmlpmap.stat_yards,100);
+});
+
+test('clean snaps do not read player stat maps; a flagged snap snapshots them once',()=>{
+ let reads=0;
+ const player={gmlpmap:{stat_attempts:5,stat_complete:4}};
+ const ds={
+  ds_map_exists:(m,k)=>{reads++;return Object.prototype.hasOwnProperty.call(m,k);},
+  ds_map_find_value:(m,k)=>{reads++;return m[k];},
+  ds_map_set:(m,k,v)=>{m[k]=v;},
+  ds_map_delete:(m,k)=>{delete m[k];}
+ };
+ const {api,c,ids}=liveBoot({controller:{gmlsnaps:1},root:{YYASSET_REF:id=>id,GetWithArray:key=>key===0x6c?[player]:[],...ds}});
+ assert.equal(api.liveTick(c,()=>0.99),null);
+ assert.equal(reads,0); // clean snap: no stat map reads at all
+ c.gmlsnaps=2;
+ const flag=api.liveTick(c,()=>0);
+ assert.ok(flag);assert.equal(flag.id,'offensive-holding');assert.ok(reads>0); // captured only when the flag is thrown
+ const after=reads;
+ assert.equal(api.liveTick(c,()=>0),null);assert.equal(reads,after); // no second roll or snapshot on the same snap
+ assert.ok(ids.get('rbe-live-flag'));
 });
 
 test('end-of-run and pass-interference spot enforcement use actual play spots when the whistle blows',()=>{
