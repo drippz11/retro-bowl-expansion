@@ -1,5 +1,5 @@
-/* Conference Realignment Center. Historical and custom conference management.
-   Data only; no engine mutation. */
+/* Conference Realignment Center: legacy metadata API. The actual menu delegates
+   to the native dynasty realignment editor, never a second independent editor. */
 (function(root){
  'use strict';
  if(root.RBUConferenceRealignment)return;
@@ -17,8 +17,8 @@
  function injectCSS(){if(root.document&&root.document.getElementById('rbcr-css'))return;const st=root.document.createElement('style');st.id='rbcr-css';st.textContent=CSS;root.document.head.appendChild(st);}
  function buildUI(){injectCSS();if(root.document.getElementById('rbcr-overlay'))return root.document.getElementById('rbcr-overlay');const o=root.document.createElement('div');o.id='rbcr-overlay';o.innerHTML='<div class="rbcr-panel"><div class="rbcr-title">CONFERENCE REALIGNMENT</div><div id="rbcr-body"></div><button class="rbcr-btn" id="rbcr-close">CLOSE</button></div>';root.document.body.appendChild(o);o.querySelector('#rbcr-close').addEventListener('click',close);return o;}
  function refresh(){const o=buildUI();const body=o.querySelector('#rbcr-body');const items=list();body.innerHTML=items.length?items.map(s=>'<div class="rbcr-row"><b>'+s.name+'</b> '+(s.preset||'')+' '+(s.year||'')+'</div>').join(''):'<div class="rbcr-row">No conferences yet.</div>';}
- function show(){buildUI();refresh();root.document.getElementById('rbcr-overlay').classList.add('rbcr-open');}
- function close(){const o=root.document.getElementById('rbcr-overlay');if(o)o.classList.remove('rbcr-open');}
- function toggle(){const o=root.document.getElementById('rbcr-overlay');if(o&&o.classList.contains('rbcr-open'))close();else show();}
+ function show(){const native=root.RBC27Realign;if(native?.ready?.()){native.open();return true;}return false;}
+ function close(){root.RBC27Realign?.close?.();const o=root.document?.getElementById('rbcr-overlay');if(o)o.classList.remove('rbcr-open');}
+ function toggle(){if(root.document?.getElementById('rbc-realign')){root.RBC27Realign?.close?.();return false;}return show();}
  root.RBUConferenceRealignment={validate,add,remove,list,clear,show,close,toggle,refresh};
 })(window);

@@ -6,6 +6,7 @@
   'use strict';
   var KEY = 'rb_conference_move';
   var screen = null, pick = { a: null, b: null, conf: null, page: 0 }, note = '';
+  var queuePage=0;
 
   function master() { try { return window.RBC27.master(); } catch (e) { return null; } }
   function get(map, k) { return ds_map_find_value(map, k); }
@@ -47,19 +48,51 @@
     var m = master();
     try { gml_Script_s_savegame(m, m); return true; } catch (e) { console.warn('[Realign] save failed', e); return false; }
   }
+  // Keep paired moves atomic in memory. Native save is called only after
+  // every affected school has been updated; failed saves restore both maps.
+  function commitMoves(changes) {
+    if (!changes.length) return false;
+    var original = changes.map(function(c) { return {map:c.map, existed:ds_map_exists(c.map, KEY), value:get(c.map, KEY)}; });
+    try {
+      changes.forEach(function(c) { store(c.map,c.list); });
+      if (!save()) throw Error('Save failed');
+      return true;
+    } catch(e) {
+      original.forEach(function(c) {
+        if(c.existed) ds_map_set(c.map,KEY,c.value);
+        else ds_map_delete(c.map,KEY);
+      });
+      return false;
+    }
+  }
   function swap(a, b) {
+    if (!ready() || !a || !b || a.id === b.id) return false;
+    // Resolve the live maps rather than trusting stale menu data.
+    var all = schools();
+    a = all.find(function(s){return s.id===a.id;});
+    b = all.find(function(s){return s.id===b.id;});
     if (!a || !b || a.conf.id === b.conf.id || a.conf.tier !== b.conf.tier || a.pending || b.pending) return false;
-    var m = master(), season = (Number(m.gmlyear) || 1) + 1, tag = a.id + '-' + b.id + '-' + season;
-    store(a.map, moves(a.map).concat([{ season: season, from: a.conf.id, to: b.conf.id, rivals: [], swap: tag }]));
-    store(b.map, moves(b.map).concat([{ season: season, from: b.conf.id, to: a.conf.id, rivals: [], swap: tag }]));
-    return save();
+    var m = master(), season = (Number(m.gmlyear) || 1) + 1, tag = [Math.min(a.id,b.id),Math.max(a.id,b.id),season].join('-');
+    return commitMoves([
+      {map:a.map,list:moves(a.map).concat([{season:season,from:a.conf.id,to:b.conf.id,rivals:[],swap:tag}])},
+      {map:b.map,list:moves(b.map).concat([{season:season,from:b.conf.id,to:a.conf.id,rivals:[],swap:tag}])}
+    ]);
+  }
+  function pendingSwaps(all) {
+    var tags=Object.create(null);
+    all.forEach(function(s){
+      if(s.pending && s.pending.swap) (tags[s.pending.swap]||(tags[s.pending.swap]=[])).push(s);
+    });
+    return Object.keys(tags).sort().map(function(tag){return {tag:tag,schools:tags[tag]};});
   }
   function cancel(tag) {
-    schools().forEach(function (s) {
-      var list = moves(s.map), kept = list.filter(function (v) { return v.applied || v.swap !== tag; });
-      if (kept.length !== list.length) store(s.map, kept);
+    if(!ready() || !tag) return false;
+    var changes=[];
+    schools().forEach(function(s) {
+      var list=moves(s.map),kept=list.filter(function(v){return v.applied || v.swap!==tag;});
+      if(kept.length!==list.length) changes.push({map:s.map,list:kept});
     });
-    save();
+    return commitMoves(changes);
   }
 
   // ---- season length ----
@@ -75,8 +108,12 @@
   function setLength(n) {
     var t = keeper(master());
     if (!t) return false;
-    ds_map_set(t, LENGTH, n);
-    return save();
+    if (LENGTHS.indexOf(n)<0) return false;
+    var existed=ds_map_exists(t,LENGTH), previous=get(t,LENGTH);
+    ds_map_set(t,LENGTH,n);
+    if(save())return true;
+    if(existed)ds_map_set(t,LENGTH,previous);else ds_map_delete(t,LENGTH);
+    return false;
   }
   // Drop games until schools are down to the chosen number. Rivalry games and
   // conference games go last. No school is left more than one game short.
@@ -114,7 +151,19 @@
     };
     var describe = function (s) { return s ? s.name + ' (' + s.conf.tla + ')' : '?'; };
     var a = all.find(function (s) { return s.id === pick.a; }), b = all.find(function (s) { return s.id === pick.b; });
-    if (a && b) {
+    if (pick.queue) {
+      var pending=pendingSwaps(all), pages=Math.max(1,Math.ceil(pending.length/5));
+      queuePage=Math.min(queuePage,pages-1);
+      h+=line(36,'PENDING REALIGNMENT • NEXT SEASON',9);
+      if(!pending.length)h+=line(108,'NO PENDING SWAPS',10);
+      pending.slice(queuePage*5,queuePage*5+5).forEach(function(item,i){
+        var y=56+i*29;
+        h+='<div class="rbc-ui-frame" style="'+at(20,y,352,25)+';font-size:'+UI.gp(7)+';padding:3px;box-sizing:border-box;overflow:hidden">'+esc(item.schools.map(describe).join(' ↔ '))+'</div>';
+        h+=choose('UNDO','data-undo="'+esc(item.tag)+'"',380,y,75,25,7);
+      });
+      if(pages>1)h+=choose('PAGE '+(queuePage+1)+'/'+pages,'data-act="queue-more"',355,208,100,22,7);
+      if(note)h+=line(207,note,7);
+    } else if (a && b) {
       h += line(70, describe(a), 11) + line(92, 'TRADES PLACES WITH') + line(110, describe(b), 11) +
         line(140, 'STARTS NEXT SEASON') +
         choose('CONFIRM SWAP', 'data-act="confirm"', 170, 165, 140, 30, 9);
@@ -129,18 +178,12 @@
       var pages = Math.max(1, Math.ceil(list.length / 30));
       pick.page %= pages;
       list.slice(pick.page * 30, pick.page * 30 + 30).forEach(function (c, i) {
-        h += choose(c.tla, 'data-conf="' + c.id + '"', 24 + (i % 6) * 73, 54 + Math.floor(i / 6) * 25, 68, 21);
+        h += choose(c.tla+' · '+all.filter(function(s){return s.conf.id===c.id;}).length, 'data-conf="' + c.id + '"', 24 + (i % 6) * 73, 54 + Math.floor(i / 6) * 25, 68, 21);
       });
       if (pages > 1) h += choose('MORE', 'data-act="more"', 388, 200, 68, 22);
-      // Swaps already waiting for the rollover.
-      var tags = {};
-      all.forEach(function (s) { if (s.pending && s.pending.swap) (tags[s.pending.swap] = tags[s.pending.swap] || []).push(s); });
-      var waiting = Object.keys(tags);
-      if (!a && waiting.length) {
-        var t = waiting[0];
-        h += '<div style="' + at(24, 206, 280, 12) + ';font-size:' + UI.gp(7) + '">WAITING: ' +
-          esc(tags[t].map(function (s) { return s.name; }).join(' / ')) + (waiting.length > 1 ? ' +' + (waiting.length - 1) : '') +
-          '</div>' + choose('UNDO', 'data-undo="' + esc(t) + '"', 310, 200, 64, 22);
+      if (!a) {
+        var waiting=pendingSwaps(all);
+        h+=choose('PENDING MOVES ('+waiting.length+')','data-act="queue"',24,200,156,22,7);
       }
       if (note) h += line(182, note, 7);
       if (!a) {
@@ -170,7 +213,7 @@
   }
   function open() {
     if (!window.RBC27UI || !window.RBC27RealignmentCore || screen || !ready()) return;
-    pick = { a: null, b: null, conf: null, page: 0 }; note = '';
+    pick = { a: null, b: null, conf: null, page: 0 }; note = ''; queuePage=0;
     screen = document.createElement('div');
     screen.id = 'rbc-realign';
     screen.className = 'rbc-ui-screen';
@@ -187,16 +230,19 @@
       else if (d.school) {
         if (pick.a === null) pick.a = Number(d.school); else pick.b = Number(d.school);
         pick.conf = null; pick.page = 0;
-      } else if (d.undo) { cancel(d.undo); note = 'SWAP CANCELLED'; }
+      } else if (d.undo) { note=cancel(d.undo)?'SWAP CANCELLED':'UNABLE TO SAVE CANCELLATION'; }
+      else if(d.act==='queue'){pick.queue=true;queuePage=0;}
+      else if(d.act==='queue-more'){queuePage=(queuePage+1)%Math.max(1,Math.ceil(pendingSwaps(schools()).length/5));}
       else if (d.act === 'more') pick.page++;
-      else if (d.act === 'length') setLength(LENGTHS[(LENGTHS.indexOf(length()) + 1) % LENGTHS.length]);
+      else if (d.act === 'length') note=setLength(LENGTHS[(LENGTHS.indexOf(length()) + 1) % LENGTHS.length])?'SEASON LENGTH SAVED':'UNABLE TO SAVE SEASON LENGTH';
       else if (d.act === 'confirm') {
         var all = schools();
         var ok = swap(all.find(function (s) { return s.id === pick.a; }), all.find(function (s) { return s.id === pick.b; }));
         pick = { a: null, b: null, conf: null, page: 0 };
         note = ok ? 'SWAP SAVED. IT STARTS NEXT SEASON.' : 'THAT SWAP COULD NOT BE SAVED';
       } else if (d.act === 'back') {
-        if (pick.b !== null) pick.b = null;
+        if(pick.queue){pick.queue=false;queuePage=0;}
+        else if (pick.b !== null) pick.b = null;
         else if (pick.conf !== null) pick.conf = null;
         else if (pick.a !== null) pick.a = null;
         else { close(); return; }
@@ -221,5 +267,5 @@
   var css = document.createElement('style');
   css.textContent = '#rbc-realign.rbc-ui-screen{z-index:2147483647}body.rbc-realign-open #rbc-scorebug{visibility:hidden!important}';
   document.head.appendChild(css);
-  window.RBC27Realign = { open: open, close: close, schools: schools, swap: swap, cancel: cancel };
+  window.RBC27Realign = { open: open, close: close, ready:ready, schools: schools, swap: swap, cancel: cancel, pending:function(){return pendingSwaps(schools());} };
 })();
