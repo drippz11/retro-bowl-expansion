@@ -61,3 +61,9 @@ test('active bonus and repeated match initialization',()=>{
  assert.equal(api.equipGamebreaker(42,'shutdown'),false);
  api.endMatch();assert.equal(api.activeReceiverBonus(42,'g'),0);
 });
+
+test('activated receiver modifier reaches native read and excludes online',()=>{
+ const s=setup();s.api.beginMatch('active');s.api.equipGamebreaker(42,'unstoppable');
+ for(let i=0;i<3;i++)s.api.recordGamebreakerEvent({matchId:'active',playerId:42,playId:String(i),kind:'reception',yards:20});
+ assert.equal(s.read().quality,6.5);s.online();assert.equal(s.read().quality,5);
+});
