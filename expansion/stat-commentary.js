@@ -180,6 +180,23 @@
  }
  // Snapshot the names, not mutable engine objects; the engine may recycle a
  // player instance or clear the ball holder at the whistle.
+ // Gamebreaker events are independent of speech. Use only explicit native
+ // player IDs; never substitute a name or a recycled roster map handle.
+ let abilityController=null,abilityMatchId='',abilityMatchSeq=0,abilityPlaySeq=0;
+ function abilityPlayerId(p){
+  const id=p?.id;
+  return (typeof id==='string'&&id.trim())||(typeof id==='number'&&Number.isFinite(id))?String(id):null;
+ }
+ function observeAbilityPlay(c,b,st){
+  const api=root.RBUPlayerAbilities;
+  if(!api||typeof root.RBC27?.online!=='function'||root.RBC27.online()||root.RBC27CareerStart?.practice?.()||root.RBEPracticeMode?.active?.())return;
+  if(abilityController!==c){abilityController=c;abilityMatchId='native-'+(++abilityMatchSeq);abilityPlaySeq=0;api.beginMatch(abilityMatchId);}
+  if(st===0&&eventState!==0)abilityPlaySeq++;
+  if(st!==6||eventState===6||!abilityPlaySeq||!carrierSnapshot||carrierSnapshot.playerId==null||carrierSnapshot.down<1||carrierSnapshot.down>4)return;
+  const yards=Math.round((Number(b.gmlxdead??b.x)-carrierSnapshot.los)*carrierSnapshot.direction/20);
+  if(!Number.isFinite(yards)||yards<-100||yards>100)return;
+  api.recordGamebreakerEvent({matchId:abilityMatchId,playId:String(abilityPlaySeq),playerId:carrierSnapshot.playerId,kind:carrierSnapshot.kind==='catch'?'reception':yards<0?'tackle-for-loss':'rush',yards});
+ }
  function nativeEvent(c,b,st,prev,holder,S){
   if(eventController!==c){eventController=c;eventState=-1;passer='';lastCarrier='';nativeDriven=false;scoringSnapshot=null;carrierSnapshot=null;passInFlight=false;kickSnapshot=null;}
   if(st===0&&eventState!==0){passer='';lastCarrier='';nativeDriven=false;pendingCatch=null;carrierSnapshot=null;passInFlight=false;kickSnapshot=null;}
@@ -188,7 +205,7 @@
   if(st===5&&holder?.gmloffense&&n&&[0,1].includes(side)){
    if(Number(holder.gmlposition)===1&&!passInFlight)passer=n;
    lastCarrier=n;
-   carrierSnapshot={name:n,side,kind:passInFlight?'catch':'run',los:Number(c.gmlx_scrim),direction:Number(c.gmldrivedir)||1,down:Number(c.gmldown)};
+   carrierSnapshot={name:n,playerId:abilityPlayerId(holder),side,kind:passInFlight?'catch':'run',los:Number(c.gmlx_scrim),direction:Number(c.gmldrivedir)||1,down:Number(c.gmldown)};
   }
   // The native roster lookup uses position 10 for the active team's kicker.
   // The engine's field-goal calculation starts four yards behind scrimmage;
@@ -219,6 +236,7 @@
   if(st===6&&eventState!==6&&down===6&&!kicking&&[0,1].includes(side)&&(!carrierSnapshot||carrierSnapshot.down!==6)){
    scoringSnapshot={side,name:'',kind:'conversion',yards:null,at:root.performance.now()};
   }
+  try{observeAbilityPlay(c,b,st);}catch(_){}
   eventState=st;
 
  }
