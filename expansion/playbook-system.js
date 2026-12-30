@@ -148,12 +148,39 @@
   if(scheme==='triple-option'||scheme==='pistol')return 'pistol';
   return 'shotgun';
  }
+ let installed=false;
+ function install(){
+  if(installed)return true;
+  const a=root.RBC27,d=root.RBDefense;
+  if(typeof a?.layer!=='function'||typeof d?.passChance!=='function')return false;
+  const previous=d.passChance;
+  const wrapped=function(down,distance,cont){
+   const native=previous.apply(this,arguments);
+   try{
+    if(typeof a.online==='function'&&a.online())return native;
+    const c=cont||(typeof a.controller==='function'?a.controller():null);
+    if(!c)return native;
+    const call=root.RBUPlaybooks.situation(c,down,distance);
+    if(call&&Number.isFinite(call.passChance))return call.passChance;
+   }catch(_){}
+   return native;
+  };
+  d.passChance=wrapped;
+  try{
+   if(!a.layer('RBDefense.passChance','expansion/playbook-system',previous)){d.passChance=previous;return false;}
+  }catch(_){d.passChance=previous;return false;}
+  installed=true;return true;
+ }
  root.RBUPlaybooks={
   offensive:Object.keys(offensive).map(id=>({id,name:offensive[id].name})),
   defensive:Object.keys(defensive).map(id=>({id,name:defensive[id].name})),
-  nativeChance,readSituation,situation,recommendFormation,
+  nativeChance,readSituation,situation,recommendFormation,install,status:()=>installed?'connected':'waiting-for-engine',
   get:()=>({...state}),
   setOffense(id){const key=offensive[id]?id:offensiveAlias[id];if(!key)return false;state.offense=key;save();return true;},
   setDefense(id){const key=defensive[id]?id:defensiveAlias[id];if(!key)return false;state.defense=key;save();return true;}
  };
+ if(!install()&&typeof root.setInterval==='function'){
+  let tries=0;
+  const timer=root.setInterval(()=>{if(install()||++tries>=80)root.clearInterval(timer);},250);
+ }
 })(window);

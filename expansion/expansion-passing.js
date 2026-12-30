@@ -56,11 +56,30 @@
    return [0,1].includes(possession)&&[0,1].includes(human)&&possession!==human;
   }catch(_){return false;}
  }
- let installed=false;
+ let installed=false,installedAccuracy=false;
  function install(){
   if(installed)return true;
   const a=root.RBC27,d=root.RBDefense;
   if(typeof a?.layer!=='function'||typeof d?.passReadScore!=='function')return false;
+  // QB accuracy follows the real rating: passAccuracyTarget is the native
+  // clean-throw chance. Scale it slightly when the player has accuracy on.
+  function installAccuracy(){
+   if(installedAccuracy||typeof d.passAccuracyTarget!=='function')return;
+   const prevAccuracy=d.passAccuracyTarget;
+   const wrappedAccuracy=function(rating){
+    const nativeAccuracy=prevAccuracy.apply(this,arguments);
+    try{
+     if(!Number.isFinite(nativeAccuracy)||!get().accuracy)return nativeAccuracy;
+     const r=Math.max(1,Math.min(10,Number(rating)||5));
+     return Math.max(0.5,Math.min(0.98,nativeAccuracy+(r-5.5)*0.006));
+    }catch(_){return nativeAccuracy;}
+   };
+   d.passAccuracyTarget=wrappedAccuracy;
+   try{
+    if(!a.layer('RBDefense.passAccuracyTarget','expansion/passing-accuracy',prevAccuracy)){d.passAccuracyTarget=prevAccuracy;return;}
+   }catch(_){d.passAccuracyTarget=prevAccuracy;return;}
+   installedAccuracy=true;
+  }
   const previous=d.passReadScore;
   const wrapped=function(read,cont){
    const native=previous.apply(this,arguments);
@@ -75,6 +94,7 @@
     d.passReadScore=previous;return false;
    }
   }catch(_){d.passReadScore=previous;return false;}
+  installAccuracy();
   installed=true;
   return true;
  }

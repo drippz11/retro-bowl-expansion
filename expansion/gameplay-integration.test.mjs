@@ -80,6 +80,52 @@ test('a failed hook registration leaves the native passing engine intact',()=>{
   assert.equal(w.RBUPassing.status(),'waiting-for-engine');
 });
 
+test('penalty enforcement changes the spot, distance and down on the real controller',()=>{
+  const p=load('./expansion-intelligent-penalties.js').RBUIntelligentPenalties;
+  const off={gmlscrimmage:0,gmlyards:10,gmldown:2,gmldrivedir:1};
+  const a=p.enforcePenalty(off,'offensive-holding');
+  assert.equal(a.side,'offense');assert.equal(a.yards,10);assert.equal(off.gmlscrimmage,-10);assert.equal(off.gmlyards,20);assert.equal(off.gmldown,2);
+  const def={gmlscrimmage:0,gmlyards:10,gmldown:3,gmldrivedir:1};
+  const b=p.enforcePenalty(def,'defensive-pass-interference');
+  assert.equal(b.side,'defense');assert.equal(b.yards,15);assert.equal(def.gmlscrimmage,15);assert.equal(def.gmlyards,10);assert.equal(def.gmldown,1);assert.equal(def.gmlx_scrim,1300+15*20);
+  const g={gmlscrimmage:48,gmlyards:2,gmldown:1,gmldrivedir:1};
+  p.enforcePenalty(g,'offside');assert.equal(g.gmlscrimmage,49);assert.equal(g.gmlyards,1);
+});
+
+test('playbook installs a layer over native passChance and uses the playbook call',()=>{
+  let layerName=null;
+  const defense={passChance:()=>0.5};
+  const w=load('./playbook-system.js',{RBDefense:defense,RBC27:{layer:(name)=>{layerName=name;return true;},controller:()=>({gmlpossession:0,gmlquarter:1,gmlminutes:5,gmlseconds:0,gmlteam_score:[0,0]}),online:()=>false}});
+  const p=w.RBUPlaybooks;
+  assert.equal(layerName,'RBDefense.passChance');
+  assert.equal(p.status(),'connected');
+  const c={gmlpossession:0,gmlquarter:1,gmlminutes:5,gmlseconds:0,gmlteam_score:[0,0]};
+  p.setOffense('air-raid');
+  assert.ok(Math.abs(defense.passChance(1,10)-p.situation(c,1,10).passChance)<1e-9);
+});
+
+test('gameplay modules register real hooks on native methods',()=>{
+  const defense={passReadScore:()=>1,tackleStrengthBonus:()=>1,receiverRead:()=>({quality:0,projectedSeparation:10}),applyOffenseBalance:()=>{},offenseRole:()=> 'blocker'};
+  const hooked=[];
+  function hook(name,owner,make){hooked.push(name);const key=name.split('.')[1];defense[key]=make(defense[key]);return true;}
+  const rootRBC27={layer:(n)=>true,hook,online:()=>false,controller:()=>null};
+  const c=load('./expansion-catching.js',{RBDefense:defense,RBC27:rootRBC27});
+  assert.ok(hooked.includes('RBDefense.receiverRead'));
+  assert.equal(c.RBUCatching.status(),'connected');
+  let read=defense.receiverRead({gmlskill:8},[],[],{});
+  assert.ok(read.quality>0);
+  let hooked2=[];
+  const rootRBC272={hook:(n,o,make)=>{hooked2.push(n);const key=n.split('.')[1];defense[key]=make(defense[key]);return true;},online:()=>false};
+  const b=load('./expansion-blocking.js',{RBDefense:defense,RBC27:rootRBC272});
+  assert.ok(hooked2.includes('RBDefense.applyOffenseBalance'));
+  assert.equal(b.RBUBlocking.status(),'connected');
+  const t=load('./expansion-tackling.js',{RBDefense:defense,RBC27:rootRBC27});
+  assert.equal(t.RBUTackling.status(),'connected');
+  assert.equal(defense.tackleStrengthBonus({gmlstrength:5},{gmlstrength:5},null,{}),1);
+  const a=load('./expansion-passing.js',{RBDefense:defense,RBC27:rootRBC27});
+  assert.equal(a.RBUPassing.status(),'connected');
+});
+
 function realignFixture(){
   const maps=[
     {uid:11,name:'North',conference:1},

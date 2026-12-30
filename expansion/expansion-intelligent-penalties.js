@@ -86,5 +86,92 @@
  function close(){const o=root.document.getElementById('rbip-overlay');if(o)o.classList.remove('rbip-open');}
  function toggle(){const o=root.document.getElementById('rbip-overlay');if(o&&o.classList.contains('rbip-open'))close();else show();}
 
- root.RBUIntelligentPenalties={factors:()=>clone(FACTORS),calculateRisk,validate,get,set,clear,show,close,toggle,refresh};
+ // On-field enforcement. A pre-snap penalty changes the spot and the distance
+ // to go on the upcoming play, exactly like a native pre-snap foul.
+ const CHOICES=[
+  {type:'false-start',side:'offense',yards:5},
+  {type:'offensive-holding',side:'offense',yards:10},
+  {type:'illegal-formation',side:'offense',yards:5},
+  {type:'delay-of-game',side:'offense',yards:5},
+  {type:'offside',side:'defense',yards:5},
+  {type:'encroachment',side:'defense',yards:5},
+  {type:'neutral-zone-infractions',side:'defense',yards:5},
+  {type:'defensive-holding',side:'defense',yards:5,autoFirst:true},
+  {type:'defensive-pass-interference',side:'defense',yards:15,autoFirst:true},
+  {type:'roughing-the-passer',side:'defense',yards:15,autoFirst:true},
+  {type:'face-mask',side:'defense',yards:15,autoFirst:true}
+ ];
+ function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
+ function enforcePenalty(cont,type){
+  if(!cont)return null;
+  const p=CHOICES.find(c=>c.type===type)||CHOICES[0];
+  const oldScrim=Number(cont.gmlscrimmage)||0;
+  const oldYards=Math.max(1,Number(cont.gmlyards)||10);
+  let scrim=oldScrim,yards=oldYards,autoFirst=false;
+  if(p.side==='offense'){
+   const maxBack=Math.max(0,(oldScrim+49)/2);
+   const pen=Math.min(p.yards,maxBack);
+   scrim=clamp(oldScrim-pen,-49,49);
+   yards=Math.min(99,oldYards+pen);
+  }else{
+   const pen=Math.min(p.yards,Math.max(0,49-oldScrim));
+   scrim=clamp(oldScrim+pen,-49,49);
+   if(p.autoFirst){yards=Math.min(10,Math.max(1,50-scrim));autoFirst=true;cont.gmldown=1;}
+   else yards=Math.max(1,oldYards-pen);
+  }
+  cont.gmlscrimmage=scrim;cont.gmlyards=yards;
+  const dir=Number(cont.gmldrivedir)===-1?-1:1;
+  cont.gmlx_scrim=1300+scrim*20*dir;
+  cont.gmlx_yards=cont.gmlx_scrim+yards*20*dir;
+  return {type:p.type,side:p.side,yards:Math.abs(oldScrim-scrim),autoFirst,from:{scrimmage:oldScrim,yards:oldYards},to:{scrimmage:scrim,yards}};
+ }
+ function rollPenalty(cont,rng){
+  const cfg=get();if(!cfg.enabled||!cfg.baseFrequency)return null;
+  if(!cont||Number(cont.gmlkicking||0)!==0)return null;
+  const down=Number(cont.gmldown);
+  if(!(down>=1&&down<=4))return null;
+  const chance=clamp((Number(cfg.baseFrequency)||0)/100*0.06,0,0.25);
+  if(rng()>=chance)return null;
+  const crowd=situationCrowd(cont);
+  const weights=CHOICES.map(c=>Math.max(0.1,calculateRisk(c.type,{crowdNoise:crowd,coachingDiscipline:50,playerAttrs:{discipline:50,awareness:50,blocking:50},experience:50})));
+  const total=weights.reduce((a,b)=>a+b,0);
+  let roll=rng()*total,pick=CHOICES[0];
+  for(let i=0;i<CHOICES.length;i++){roll-=weights[i];if(roll<=0){pick=CHOICES[i];break;}}
+  return enforcePenalty(cont,pick.type);
+ }
+ function situationCrowd(cont){
+  try{
+   const q=Number(cont.gmlquarter)||1,secs=(Number(cont.gmlminutes)||0)*60+(Number(cont.gmlseconds)||0);
+   const red=Number(cont.gmlscrimmage)>=35;
+   const close=secs<=120&&q>=4;
+   return clamp((red?35:15)+(close?35:0),0,100);
+  }catch(_){return 0;}
+ }
+ let installed=false;
+ function install(){
+  if(installed)return true;
+  const a=root.RBC27;
+  if(typeof a?.hook!=='function'||typeof root.gml_Script_s_set_up_play!=='function')return false;
+  let ok=false;
+  try{
+   ok=a.hook('s_set_up_play','expansion/intelligent-penalties',native=>function(inst){
+    try{
+     const a2=root.RBC27;
+     let cont=inst&&Number.isFinite(Number(inst.gmldown))?inst:(typeof a2?.controller==='function'?a2.controller():null);
+     if(cont&&cont.rbRbuPenaltySnap!==cont.gmlsnaps){
+      cont.rbRbuPenaltySnap=cont.gmlsnaps;
+      const p=rollPenalty(cont,Math.random);
+      if(p&&root.RBURefereePresentation?.announce)root.RBURefereePresentation.announce(p.type,'',cont.gmldown);
+     }
+    }catch(_){}
+    return native.apply(this,arguments);
+   });
+  }catch(_){ok=false;}
+  installed=!!ok;return installed;
+ }
+ root.RBUIntelligentPenalties={factors:()=>clone(FACTORS),calculateRisk,enforcePenalty,rollPenalty,validate,get,set,clear,install,status:()=>installed?'connected':'waiting-for-engine',show,close,toggle,refresh};
+ if(!install()&&typeof root.setInterval==='function'){
+  let tries=0;
+  const timer=root.setInterval(()=>{if(install()||++tries>=80)root.clearInterval(timer);},250);
+ }
 })(window);
