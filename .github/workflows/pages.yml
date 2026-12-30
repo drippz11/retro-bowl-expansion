@@ -245,6 +245,7 @@ jobs:
           node --check expansion/expansion-gameplay-sliders.js
           cp expansion/expansion-gameplay-sliders.js site/retro-bowl-ultimate/game/js/expansion-gameplay-sliders.js
           node --check expansion/expansion-player-abilities.js
+          node --test expansion/tests/player-abilities.test.mjs
           cp expansion/expansion-player-abilities.js site/retro-bowl-ultimate/game/js/expansion-player-abilities.js
           node --check expansion/expansion-advanced-play-calling.js
           cp expansion/expansion-advanced-play-calling.js site/retro-bowl-ultimate/game/js/expansion-advanced-play-calling.js
