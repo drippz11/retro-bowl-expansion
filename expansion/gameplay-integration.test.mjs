@@ -79,3 +79,56 @@ test('a failed hook registration leaves the native passing engine intact',()=>{
   assert.equal(defense.passReadScore,original);
   assert.equal(w.RBUPassing.status(),'waiting-for-engine');
 });
+
+function realignFixture(){
+  const maps=[
+    {uid:11,name:'North',conference:1},
+    {uid:12,name:'South',conference:2},
+    {uid:13,name:'East',conference:1},
+    {uid:14,name:'West',conference:2},
+    {uid:15,name:'Other tier',conference:3}
+  ];
+  const conferences=[{gmluid:1,gmltla:'A',gmlname:'A',gmltier:1},{gmluid:2,gmltla:'B',gmlname:'B',gmltier:1},{gmluid:3,gmltla:'C',gmlname:'C',gmltier:2}];
+  const master={gmlco_mode:true,gmlteamlist:maps,gmlconferences:conferences,gmlmyteam_id:11,gmlyear:4};
+  const window={RBC27:{master:()=>master},RBC27RealignmentCore:{SPECIAL:[]}};
+  const flags={fail:false,saves:0};
+  const document={createElement:()=>({}),head:{appendChild:()=>{}},body:{classList:{remove:()=>{}}}};
+  vm.runInNewContext(readFileSync(new URL('./realign.js',import.meta.url),'utf8'),{
+    window,document,setInterval:()=>{},console:{warn:()=>{}},
+    ds_map_find_value:(m,k)=>m[k],ds_map_exists:(m,k)=>Object.hasOwn(m,k),ds_map_set:(m,k,v)=>{m[k]=v;},ds_map_delete:(m,k)=>{delete m[k];},
+    ds_exists:(v,t)=>t===2?Array.isArray(v):!!v&&!Array.isArray(v),
+    ds_list_size:l=>l.length,ds_list_find_value:(l,i)=>l[i],array_length:l=>l.length,yyInst:(_m,_o,v)=>v,
+    gml_Script_s_savegame:()=>{flags.saves++;if(flags.fail)throw Error('test failure');}
+  });
+  return {api:window.RBC27Realign,length:window.RBC27SeasonLength,maps,flags,master};
+}
+test('native conference swaps save paired next-season moves and reject incompatible tiers',()=>{
+  const f=realignFixture(),[a,b,c,d,e]=f.api.schools();
+  assert.equal(f.api.swap(a,e),false);
+  assert.equal(f.api.swap(a,b),true);
+  assert.equal(f.flags.saves,1);
+  const m=JSON.parse(f.maps[0].rb_conference_move)[0],n=JSON.parse(f.maps[1].rb_conference_move)[0];
+  assert.equal(m.season,5);assert.equal(m.from,1);assert.equal(m.to,2);assert.equal(n.to,1);assert.equal(m.swap,n.swap);
+  assert.equal(f.api.swap(a,d),false);
+  assert.equal(f.api.swap(c,d),true);
+  assert.equal(f.api.pending().length,2);
+  assert.equal(f.api.cancel(m.swap),true);
+  assert.equal(f.api.pending().length,1);
+});
+test('failed save rolls back both conference changes and cancellation',()=>{
+  const f=realignFixture(),[a,b]=f.api.schools();
+  f.flags.fail=true;assert.equal(f.api.swap(a,b),false);
+  assert.equal(Object.hasOwn(f.maps[0],'rb_conference_move'),false);
+  assert.equal(Object.hasOwn(f.maps[1],'rb_conference_move'),false);
+  f.flags.fail=false;assert.equal(f.api.swap(a,b),true);
+  const saved=f.maps.map(m=>m.rb_conference_move);
+  f.flags.fail=true;assert.equal(f.api.cancel(f.api.pending()[0].tag),false);
+  assert.deepEqual(f.maps.map(m=>m.rb_conference_move),saved);
+  assert.equal(f.length.set(10),false);assert.equal(Object.hasOwn(f.maps[0],'rb_season_games'),false);
+});
+test('season length accepts only supported values and persists per-save',()=>{
+  const f=realignFixture();
+  assert.equal(f.length.set(7),false);
+  assert.equal(f.length.set(10),true);assert.equal(f.length.get(),10);
+  assert.equal(f.length.set(8),true);assert.equal(f.length.get(),8);
+});
