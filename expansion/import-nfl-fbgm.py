@@ -206,10 +206,10 @@ def nfl_headshot(url):
         parsed = urlsplit(url)
     except ValueError:
         return None
-    if parsed.scheme == "https" and parsed.netloc in {
-        "static.www.nfl.com", "a.espncdn.com", "cdn.nflverse.com",
-        "media.nfl.com", "www.pro-football-reference.com",
-    }:
+    if parsed.scheme == "https" and (
+        parsed.netloc == "static.www.nfl.com"
+        or (parsed.netloc == "commons.wikimedia.org" and parsed.path.startswith("/wiki/Special:FilePath/"))
+    ):
         return url
     return None
 
@@ -218,19 +218,22 @@ def write_roster_archive(team_files, output, first, last, team_ids, players):
     archive = {year: [] for year in range(first, last + 1)}
     appearances = {}
     photos = {}
+    first_seasons = {}
     for team in team_files.values():
         for record in team["players"]:
             photo = nfl_headshot(record.get("img"))
             if photo:
                 photos[record["id"]] = photo
     for pid, name, pos, history, *_ in players:
-        if pid is None or not clean(name):
+        if pid is None or not clean(name) or not history:
             continue
+        first_seasons[pid] = min(row[0] for row in history)
         for year, tid, overall, *_ in history:
             if year not in archive or tid not in team_ids:
                 continue
             group = appearances.setdefault((team_ids[tid], year), {})
             group[pid] = [pid, name, pos, overall, photos.get(pid)]
+    all_time = {}
     for abbrev, team in sorted(team_files.items()):
         seasons = {record["y"]: record for record in team["seasons"]}
         players_by_year = {year: {} for year in archive if year in seasons}
@@ -255,6 +258,18 @@ def write_roster_archive(team_files, output, first, last, team_ids, players):
                 "name": seasons[year].get("n") or f'{look.get("region", team["region"])} {look.get("name", team["name"])}',
                 "players": roster,
             })
+            club_index = retro_club_index(abbrev)
+            if year >= 2002 or club_index is None:
+                continue
+            pool = all_time.setdefault(900000 + club_index, [])
+            for pid, name, pos, _, _ in roster:
+                first_name, _, last_name = name.partition(" ")
+                roles = FBGM_TO_RETRO.get(pos)
+                if not last_name or not roles:
+                    continue
+                age = derive_age(first_seasons.get(pid, year), year)
+                pool.append(["fbgm:" + str(pid), first_name, last_name, age, roles, year,
+                             "https://github.com/JenZiMiBruh/nfl-history-fbgm"])
     index = {}
     for year, teams in archive.items():
         if not teams:
@@ -270,6 +285,14 @@ def write_roster_archive(team_files, output, first, last, team_ids, players):
     (output / "nfl-roster-archive-index.json").write_text(
         json.dumps(index, separators=(",", ":")), encoding="utf-8",
     )
+    pool_dir = output / "nfl-archive-pools"
+    pool_dir.mkdir(exist_ok=True)
+    for uid, pool in all_time.items():
+        (pool_dir / f"{uid}.json").write_text(
+            json.dumps({"version": 1, "teamUid": uid, "players": pool},
+                       ensure_ascii=True, separators=(",", ":")),
+            encoding="utf-8",
+        )
 
 
 def main():

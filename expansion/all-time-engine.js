@@ -73,7 +73,8 @@
   for(const row of data.players){
    if(!Array.isArray(row)||row.length!==7)continue;
    const [id,first,last,age,roles,season,source]=row;
-   if(!Number.isInteger(season)||season<1998||season>2026||!Array.isArray(roles))continue;
+   const earliest=uid>=900000&&uid<900032?1967:1998;
+   if(!Number.isInteger(season)||season<earliest||season>2026||!Array.isArray(roles))continue;
    if([id,first,last].some(v=>typeof v!=='string'||/^(?:unknown|none|null|na|nan|player|placeholder)$/i.test(v.trim())))continue;
    for(const pos of new Set(roles)){
     const bars=sourceRatings[pos];if(!bars)continue;
@@ -85,10 +86,18 @@
   return entries.length;
  }
  function loadTeamPool(team){
-  const uid=nativePoolUid(parseTeam(team));if(uid==null||typeof root.fetch!=='function')return Promise.resolve(0);
+  const ref=parseTeam(team),uid=nativePoolUid(ref);if(uid==null||typeof root.fetch!=='function')return Promise.resolve(0);
   if(sourcePools.has(uid))return Promise.resolve(sourcePools.get(uid).length);
   if(pendingPools.has(uid))return pendingPools.get(uid);
-  const task=Promise.resolve().then(()=>root.fetch('js/all-time-pools/'+uid+'.json')).then(r=>r.ok?r.json():null).then(data=>ingestTeamPool(uid,data)).catch(()=>0).finally(()=>pendingPools.delete(uid));
+  const read=path=>Promise.resolve().then(()=>root.fetch('js/'+path+'/'+uid+'.json'))
+   .then(r=>r.ok?r.json():null).catch(()=>null);
+  const files=[read('all-time-pools')];
+  if(ref.sport==='nfl')files.push(read('nfl-archive-pools'));
+  const task=Promise.all(files).then(sources=>{
+   const players=sources.filter(data=>data?.version===1&&data.teamUid===uid&&Array.isArray(data.players))
+    .flatMap(data=>data.players);
+   return ingestTeamPool(uid,{version:1,teamUid:uid,players});
+  }).finally(()=>pendingPools.delete(uid));
   pendingPools.set(uid,task);return task;
  }
  function getPool(team,options){

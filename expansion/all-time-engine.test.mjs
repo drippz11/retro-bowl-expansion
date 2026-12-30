@@ -93,3 +93,21 @@ test('full source pool adds genuine eligible specialists from incomplete season 
  assert.equal(A.ingestTeamPool(uid,{version:1,teamUid:uid,players:[['fictional:1','Fake','Punter',21,['P'],2024,source],['verified-p','Real','Punter',21,['P'],2024,source]]}),1);
  const lineup=A.build(uid);assert.equal(lineup.players[23].id,'verified-p');assert.equal(lineup.players[23].source,source);assert.equal(lineup.players.length,24);
 });
+
+test('NFL all-time picks include pre-2002 archive players from their actual franchise',async()=>{
+ const root=makeRoot(),A=root.RBUAllTime,uid=900026;
+ const archives=basePlayers('older',6).map((p,i)=>[p.id,p.first,p.last,p.age,[SLOTS[i]],1967,'https://example.test/archive']);
+ const modern=basePlayers('newer',6).map((p,i)=>[p.id,p.first,p.last,p.age,[SLOTS[i]],2002,'https://example.test/modern']);
+ const reads=[];
+ root.fetch=async path=>{
+  reads.push(path);
+  return {ok:true,json:async()=>({version:1,teamUid:uid,players:path.includes('archive')?archives:modern})};
+ };
+ assert.ok(await A.loadTeamPool('nfl:GB'));
+ assert.deepEqual(reads.sort(),['js/all-time-pools/900026.json','js/nfl-archive-pools/900026.json']);
+ assert.deepEqual(Array.from(A.status('nfl:GB').seasons),[1967,2002]);
+ const older=A.candidates('nfl:GB',0).find(p=>p.bestSeason===1967);
+ assert.ok(older);
+ assert.equal(A.customSet('nfl:GB',{0:{id:older.id,season:1967}}).ok,true);
+ assert.equal(A.build('nfl:GB','custom').players[0].selectedSeason,1967);
+});

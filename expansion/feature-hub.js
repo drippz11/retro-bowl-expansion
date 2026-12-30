@@ -108,14 +108,15 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
  function nflArchive(){
   const s=screen('NFL ROSTER ARCHIVE','EXPLORE FEATURES / NFL');
   if(!s)return false;
-  add(s,'p','Browse team rosters from 1967 onward. Headshots appear where the archive has an image. Teams and player totals depend on the season records.');
+  add(s,'p','Browse team rosters from 1967 onward. Photos appear where the source has an image. Teams and player totals depend on the season records.');
   const controls=add(s,'div',null,'fh-row');
   const year=add(add(controls,'label','Season'),'select');
   const team=add(add(controls,'label','Team'),'select');
   const status=add(s,'p','Loading seasons…');
   status.setAttribute('role','status');
   const list=add(s,'div',null,'fh-grid');
-  let request=0, season;
+  const allTime=btn(controls,'VIEW ALL-TIME LINEUP',showAllTime);
+  let request=0, lineupRequest=0, season;
   function option(select,value,label){const opt=add(select,'option',label);opt.value=value;}
   async function read(path){
    const response=await root.fetch('js/nfl-roster-archive-'+path+'.json');
@@ -123,23 +124,50 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
    return response.json();
   }
   function showTeam(){
+   lineupRequest++;
    list.replaceChildren();
    const selected=season?.teams.find(item=>item.id===team.value);
    if(!selected)return;
+   allTime.disabled=false;
    status.textContent=selected.name+' · '+selected.players.length+' players';
    for(const [,name,pos,,photo] of selected.players){
     const player=card(list,name,pos||'Position unavailable');
     if(photo){
      const image=add(player,'img');
-     image.src=photo;image.alt='';image.loading='lazy';image.width=72;image.height=72;
+     image.src=photo;image.alt=name;image.loading='lazy';image.width=72;image.height=72;
      image.style.objectFit='contain';
-     image.onerror=()=>image.remove();
+     const commons=photo.startsWith('https://commons.wikimedia.org/wiki/Special:FilePath/');
+     const credit=add(player,'a',commons?'Wikimedia Commons':'NFL photo');
+     credit.href=commons?photo.split('?')[0].replace('/Special:FilePath/','/File:'):photo;
+     credit.target='_blank';credit.rel='noopener noreferrer';
+     image.onerror=()=>{image.remove();credit.remove();};
     }
+   }
+  }
+  async function showAllTime(){
+   const selected=season?.teams.find(item=>item.id===team.value),engine=root.RBUAllTime;
+   if(!selected||!engine)return;
+   const ticket=++lineupRequest;
+   allTime.disabled=true;
+   status.textContent='Building all-time lineup…';
+   const ref='nfl:'+(selected.id==='LAR'?'LA':selected.id);
+   try{
+    await engine.loadTeamPool(ref);
+    if(ticket!==lineupRequest||!s.isConnected)return;
+    const lineup=engine.build(ref,'best-season',{name:selected.name});
+    status.textContent=selected.name+' · All-time lineup · Best available season ratings';
+    list.replaceChildren();
+    for(const player of lineup.players)card(list,player.first+' '+player.last,player.pos+' · '+player.season);
+   }catch(_){
+    if(ticket===lineupRequest)status.textContent='The archive does not have enough eligible players for this lineup.';
+   }finally{
+    if(ticket===lineupRequest)allTime.disabled=false;
    }
   }
   async function loadSeason(){
    const ticket=++request, previous=team.value;
-   team.disabled=true;status.textContent='Loading roster…';list.replaceChildren();
+   lineupRequest++;allTime.disabled=true;team.disabled=true;
+   status.textContent='Loading roster…';list.replaceChildren();
    try{
     const result=await read(year.value);
     if(ticket!==request||!s.isConnected)return;
@@ -149,11 +177,14 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
     team.disabled=false;showTeam();
    }catch(_){if(ticket===request)status.textContent='This roster could not load. Choose another season.';}
   }
-  team.disabled=true;year.disabled=true;
+  team.disabled=true;year.disabled=true;allTime.disabled=true;
   year.onchange=loadSeason;team.onchange=showTeam;
   read('index').then(index=>{
    if(!s.isConnected)return;
-   for(const value of Object.keys(index).map(Number).sort((a,b)=>b-a))option(year,String(value),String(value));
+   const seasons=Object.keys(index).map(Number).sort((a,b)=>b-a);
+   if(!seasons.length){status.textContent='The NFL roster archive is empty.';return;}
+   for(const value of seasons)option(year,String(value),String(value));
+   year.value=String(seasons[0]);
    year.disabled=false;
    return loadSeason();
   }).catch(()=>{status.textContent='The NFL roster archive could not load.';});
