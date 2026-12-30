@@ -1,3 +1,11 @@
+## V0.8.6 — Challenges, booth review, intentional grounding and fair catches
+
+- Added intentional grounding on live human-offense pass plays: a pressured passer who throws from the pocket without an eligible receiver near the landing spot is flagged automatically. Enforcement is 10 yards (or half distance) with loss of down; fourth down turns the ball over on downs at the enforcement spot. No accept/decline prompt, no challenge, and a toggle in the officiating dialog.
+- Replaced the replay-review and booth-review stubs with real rule logic. Reviewable live flags (offensive/defensive pass interference, roughing the passer, illegal block in the back, defensive holding) can be challenged by the penalized human team. Overturned calls remove the penalty and keep the play; confirmed calls are enforced automatically. A failed challenge costs one timeout; a successful one keeps the timeout; two successful challenges award one extra challenge. Challenges per game (0–3) are configurable.
+- Added automatic booth reviews for reviewable flags in the final minutes of Q2/Q4/OT (configurable 1–4 minutes), on scoring plays and on turnovers. Booth reviews never cost challenges or timeouts. A review notice shows the call and ruling, and review outcomes feed the penalty feed and engine hooks. Reviewable calls are not video replays.
+- Added fair catch on live CPU punts to the human returner: a FAIR CATCH button and the F key appear during punt flight, and the patched live-punt handler ends the play at the catch spot with no return yardage. Configurable in the officiating dialog.
+- Added unit tests for review settings, challenge and timeout rules, booth triggers, grounding detection and enforcement (including fourth-down turnover), legal throwaways, live challenge and booth flows, fair-catch eligibility/signaling and the built live-punt patch. Native browser gameplay verification remains pending. CPU-offense live penalties and era-specific enforcement remain open; no new video replay playback was added.
+
 ## V0.8.5 — Live-ball penalties and flags
 
 - Added live-ball penalties for the offline human offense: offensive holding, offensive pass interference, illegal block in the back, illegal formation, defensive holding, defensive pass interference and roughing the passer.

@@ -1,6 +1,6 @@
 # Master Feature Registry
 
-Updated: 2026-12-29
+Updated: 2026-12-30
 
 ## Core Modes
 - Exhibition: Partially Functional
@@ -20,8 +20,8 @@ Updated: 2026-12-29
 - CPU Intelligence: Partially Functional
 - Player Attributes: Partially Functional
 - Trench Warfare: Not Started
-- Special Teams: Partially Functional
-- Penalties: Partially Functional — offline live human offense supports pre-snap false start/encroachment/delay of game plus live-ball holding, pass interference, illegal formation, illegal block in the back and roughing the passer. Yellow flags appear during live plays; accept/decline prompt, automatic first downs, frequency control, referee/broadcast feed and unit tests exist; native browser test pending. CPU-offense live penalties and era-specific enforcement remain open.
+- Special Teams: Partially Functional — live CPU punts to the human returner now support fair catch (button or F key) that ends the play at the catch spot; unit tests and the built live-punt patch check pass. Native browser test pending.
+- Penalties: Partially Functional — offline live human offense supports pre-snap false start/encroachment/delay of game plus live-ball holding, pass interference, illegal formation, illegal block in the back, roughing the passer and automatic intentional grounding (loss of down, fourth-down turnover on downs). Reviewable flags support coach challenges and automatic booth reviews (final minutes, scoring plays, turnovers) with timeout and extra-challenge rules. Settings and unit tests exist; native browser test pending. CPU-offense live penalties and era-specific enforcement remain open.
 - Weather: Partially Functional
 - Fatigue/Injuries: Partially Functional
 
@@ -30,7 +30,7 @@ Updated: 2026-12-29
 - Commentary: Partially Functional
 - Stadium Atmosphere: Partially Functional
 - Pregame/Halftime/Postgame: Partially Functional
-- Replays: Not Started
+- Replays: Not Started — officiating review decisions exist, but no video replay playback yet.
 
 ## Customization
 - TeamBuilder: Not Started

@@ -15,7 +15,7 @@ concurrency:
   group: pages
   cancel-in-progress: false
 env:
-  EXPANSION_RELEASE: '0.8.5'
+  EXPANSION_RELEASE: '0.8.6'
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -79,6 +79,9 @@ jobs:
           node expansion/patch-historical-nfl.mjs site/retro-bowl-ultimate/game
           RBU_GAME_DIR=site/retro-bowl-ultimate/game node --test expansion/nfl-era-data.test.mjs
           node expansion/patch-college-overtime.mjs site/retro-bowl-ultimate/game
+          node expansion/patch-fair-catch.mjs site/retro-bowl-ultimate/game
+          node --check expansion/patch-fair-catch.mjs
+          node --check site/retro-bowl-ultimate/game/js/p5db43cb599862baefc23c14f5ba7bc8545bb50c9791e17f59071330acc49a23e.js
           node --test expansion/historical-postseason.test.mjs
           node expansion/patch-historical-postseason.mjs site/retro-bowl-ultimate/game
           node --check site/retro-bowl-ultimate/game/js/pc29b5af3c46522429bb0aaab42edb406895c54961b76309f06328619ef74803c.js
@@ -204,6 +207,8 @@ jobs:
           cp expansion/expansion-intelligent-penalties.js site/retro-bowl-ultimate/game/js/expansion-intelligent-penalties.js
           node --check expansion/expansion-penalty-system.js
           cp expansion/expansion-penalty-system.js site/retro-bowl-ultimate/game/js/expansion-penalty-system.js
+          node --test expansion/penalty-enforcement.test.mjs
+          RBU_GAME_DIR=site/retro-bowl-ultimate/game node --test expansion/rules-realism.test.mjs
           node --check expansion/expansion-cfb-reference.js
           cp expansion/expansion-cfb-reference.js site/retro-bowl-ultimate/game/js/expansion-cfb-reference.js
           node --check expansion/expansion-nfl-moments.js
