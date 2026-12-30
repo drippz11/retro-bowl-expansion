@@ -121,8 +121,8 @@ jobs:
           cp expansion/trophy-room.js site/retro-bowl-ultimate/game/js/expansion-trophy-room.js
           node --check expansion/stadium-preview.js
           cp expansion/stadium-preview.js site/retro-bowl-ultimate/game/js/expansion-stadium-preview.js
-          node --check expansion/logos.js
-          cp expansion/logos.js site/retro-bowl-ultimate/game/js/expansion-logos.js
+          node --check logos.js
+          cp logos.js site/retro-bowl-ultimate/game/js/expansion-logos.js
           cp expansion/recruiting-central.js site/retro-bowl-ultimate/game/js/expansion-recruiting-central.js
           node --check expansion/career-settings.js
           node --test expansion/career-settings.test.mjs
