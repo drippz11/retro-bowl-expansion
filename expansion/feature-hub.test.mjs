@@ -84,3 +84,10 @@ test('NFL roster archive opens from Explore Features and shows an all-time lineu
  await new Promise(resolve=>setImmediate(resolve));
  assert.ok(body.find(e=>e.textContent==='QB · 1967'));
 });
+
+test('penalty settings are reachable from Explore Features',()=>{
+ const {root,hub,body}=setup();
+ let opened=0;root.RBUPenaltySystem={show(){opened++;}};
+ hub.guide();body.find(e=>e.textContent==='OPEN PENALTIES').click();
+ assert.equal(opened,1);assert.equal(body.children.length,0);
+});
