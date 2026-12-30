@@ -28,12 +28,12 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
 .rbe-practice-dialog input,.rbe-practice-dialog select{width:100%;padding:6px;border:1px solid #64748b;background:#11182a;color:#fff}
 `;doc.head.appendChild(st);}
  function close(){if(!panel)return;const old=panel;panel=null;try{if(old.open)old.close();}catch(_){}old.remove?.();}
- function native(row){try{const menu=doc.getElementById('rbm');const target=menu?.querySelector('[data-row="'+row+'"]');if(!target||target.disabled)return false;target.click();close();return true;}catch(_){return false;}}
+ function native(row){try{const menu=doc.getElementById('rbm');const target=menu?.querySelector('[data-row="'+row+'"]');if(!target||target.disabled)return false;close();target.click();return true;}catch(_){return false;}}
 
  function fixture(){const g=root.global;return g?.gmlexhibition&&g.rbCollegeExhibition?(g.rbCollegeExhibitionSnapshot||g.gmlexh_fix):null;}
  function sandboxActive(){try{return !!fixture()&&!root.RBC27?.online?.()&&!!root.RBC27?.controller?.()?.rbExpansionSandbox;}catch(_){return false;}}
- function active(){return sandboxActive()||practiceActive;}
- function venueActive(){return active()||!!(sandboxJob?.phase==='launching'&&sandboxJob.fixture===fixture());}
+ function active(){return sandboxActive()||(practiceActive&&!!fixture()&&practiceFixture===fixture()&&!root.RBC27?.online?.());}
+ function venueActive(){return !!fixture()&&(active()||!!(sandboxJob?.phase==='launching'&&sandboxJob.fixture===fixture()));}
  function launchSandbox(){
   if(fixture()||root.RBC27?.online?.())return false;
   root.RBUExhibitionYearUI?.cancelMoment?.();
@@ -166,23 +166,10 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
   const free=doc.createElement('button');free.className='primary';free.textContent='FREE PRACTICE (EXHIBITION)';free.onclick=()=>{root.RBUExhibitionYearUI?.cancelMoment?.();if(native(3)){launchPractice();}else{note.textContent='Exhibition is not available right now. Return to the main menu and try again.';}};
   row.appendChild(free);
   const sandbox=doc.createElement('button');sandbox.textContent='FREE PLAY SANDBOX (INDOOR)';sandbox.onclick=()=>{
-   let ok=false;
-   try{
-    const m=root.RBC27?.master?.();
-    if(!m)throw Error('No master instance');
-    if(!root.global)throw Error('No global');
-    if(typeof root.gml_Script_s_set_up_uniforms_training!=='function')throw Error('No training setup');
-    const prev=root.global.gmlgamepractice;
-    root.global.gmlgamepractice=4;
-    try{
-    root.gml_Script_s_set_up_uniforms_training(m,m);
-    root.room_goto(root.YYASSET_REF(0x03000011));
-    }catch(e){root.global.gmlgamepractice=prev;throw e;}
-    ok=true;
-   }catch(e){ok=false;note.textContent='Practice room failed: '+String(e&&e.message?e.message:e);}
-   if(!ok){note.textContent='Practice room is not available right now.'+(note.textContent?' '+note.textContent:'');return;}
-   launchPractice(true);
-   close();
+   // Never enter a raw training room with a franchise master. The exhibition
+   // controller owns a disposable match, and venueActive selects indoor art.
+   root.RBUExhibitionYearUI?.cancelMoment?.();
+   if(native(3)){launchPractice();}else{note.textContent='Exhibition is not available right now. Return to the main menu and try again.';}
   };row.appendChild(sandbox);
   const dismiss=doc.createElement('button');dismiss.textContent='CLOSE';dismiss.onclick=close;row.appendChild(dismiss);
   const scenarios=root.RBUHistoricalMoments?.listCatalog?.()||[];

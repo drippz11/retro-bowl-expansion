@@ -12,7 +12,7 @@
  const nativeTeam=i=>{try{const m=R.master(),id=fixtureId(i);if(!m||typeof m!=='object'||!Number.isSafeInteger(id)||id<0)return null;const t=root.gml_Script_s_get_team_by_id(m,m,id);return root.ds_exists(t,1)?t:null;}catch(_){return null;}};
  const uid=i=>{try{const t=nativeTeam(i);return t==null?fixtureId(i):Number(root.ds_map_find_value(t,'uid'));}catch(_){return fixtureId(i);}};
  const teamName=i=>{try{const t=nativeTeam(i);return t==null?'':String(root.ds_map_find_value(t,'name')||'');}catch(_){return '';}};
- function allTime(i,method){const team=uid(i),A=root.RBUAllTime,name=teamName(i);if(A){const p=A.available(team,method||methods[i],name?{name}:undefined);if(p)return p;}return (root.RBUHistoricalPacks||[]).find(p=>p.teamUid===team&&p.year==='all-time')||null;}
+ function allTime(i,method){const team=uid(i),A=root.RBUAllTime,name=teamName(i);const p=A?.available?.(team,method||methods[i],name?{name}:undefined);if(!p)return null;try{api.validate(p);return p;}catch(_){return null;}}
  function regular(i){const team=uid(i),authored=(root.RBUHistoricalPacks||[]).filter(p=>p.teamUid===team&&p.year!=='all-time'),known=new Set(authored.map(p=>p.year));return [...authored,...(root.RBUImportedRosters?.available(team)||[]).filter(p=>!known.has(p.year))].sort((a,b)=>b.year-a.year);}
  function available(i){const list=regular(i).slice(),ap=allTime(i);if(ap)list.push(ap);return list;}
  const pack=(i,y=years[i])=>y==='all-time'?allTime(i,methods[i]):regular(i).find(p=>p.year===y);
@@ -29,7 +29,7 @@
  function ready(){return years.every((y,i)=>y===CURRENT||!!pack(i));}
  function loadSelected(){
   try{
-   sync();const m=R.master(),g=root.global,a=nativeTeam(0),h=nativeTeam(1);
+   sync();if(!ready())return {ok:false,side:years.findIndex((y,i)=>y!==CURRENT&&!pack(i)),reason:'Selected historical roster is unavailable; no current or fictional substitute will be used'};const m=R.master(),g=root.global,a=nativeTeam(0),h=nativeTeam(1);
    if(!m||!g||a==null||h==null||typeof root.rb_college_exh_rosters!=='function')throw Error('Team rosters not ready');
    g.rbCollegeExhibitionRosterDirty=true;root.rb_college_exh_rosters(m,m,a,h);
    for(let i=0;i<2;i++){

@@ -49,7 +49,7 @@
  }
  function validRatings(r){if(!r||typeof r!=='object')return false;return STATS.every(k=>Number.isInteger(r[k])&&r[k]>=1&&r[k]<=10);}
  function entryFromPlayer(p,season,ratingSource){
-  if(!p||typeof p.id!=='string'||!p.id.trim()||!POSITIONS.includes(p.pos)||p.origin!=='historical')return null;
+  if(!p||typeof p.id!=='string'||!p.id.trim()||/^(fictional|fake|placeholder|generated)(?:[:_-]|$)/i.test(p.id)||!POSITIONS.includes(p.pos)||p.origin!=='historical')return null;
   if(typeof p.source!=='string'||!p.source.startsWith('https://'))return null;
   if(typeof p.first!=='string'||!p.first.trim()||typeof p.last!=='string'||!p.last.trim())return null;
   if(!Number.isInteger(p.age)||p.age<17||p.age>50)return null;
@@ -71,8 +71,8 @@
   const bySeason=new Map();let teamName=options?.name||team?.name||'';const packs=[];
   if(ref.sport==='college'){
    const authored=(root.RBUHistoricalPacks||[]).filter(p=>Number(p.teamUid)===ref.uid&&p.year!=='all-time');
-   const known=new Set(authored.map(p=>p.year));
-   const imported=(root.RBUImportedRosters?.available?root.RBUImportedRosters.available(ref.uid):[]).filter(p=>!known.has(p.year));
+   // Keep additional real candidates even when an authored season already exists.
+   const imported=root.RBUImportedRosters?.available?root.RBUImportedRosters.available(ref.uid):[];
    for(const pack of [...authored,...imported])if(Number.isInteger(pack.year)&&pack.year>=1998&&pack.year<=2026)packs.push(pack);
    packs.sort((a,b)=>a.year-b.year);
    for(const pack of packs){
@@ -181,17 +181,19 @@
   if(!pool.entries.length||missing.length){const err=Error('Not enough verified historical players'+(missing.length?' for positions: '+missing.map(m=>m.pos+' '+m.available+'/'+m.required).join(', '):''));err.missingPositions=missing;throw err;}
   const profiles=profilesFor(pool);const byPos={};
   for(const p of profiles){byPos[p.pos]=byPos[p.pos]||[];byPos[p.pos].push(p);}
-  const custom=methodId==='custom'?customFor(ref):{};const used=new Set(),picked=[];
+  const custom=methodId==='custom'?customFor(ref):{};const used=new Set(),usedNames=new Set(),picked=[];
+  const nameKey=p=>(p.first+' '+p.last).normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const alreadyUsed=p=>used.has(p.id)||usedNames.has(nameKey(p));
   for(const pos of POSITIONS){
    const ranked=sortFor(methodId,byPos[pos]||[]);
    const slotsForPos=[];for(let i=0;i<SLOTS.length;i++)if(SLOTS[i]===pos)slotsForPos.push(i);
    for(const slotIndex of slotsForPos){
     let profile=null,entry=null,selectedBy='auto';
     const pick=custom[slotIndex];
-    if(pick){for(const cand of ranked){if(used.has(cand.id))continue;const e=matchesPick(cand,pick,pos);if(e){profile=cand;entry=e;selectedBy='custom';break;}}}
-    if(!profile){for(const cand of ranked){if(!used.has(cand.id)){profile=cand;entry=cand.bestEntry;break;}}}
+    if(pick){for(const cand of ranked){if(alreadyUsed(cand))continue;const e=matchesPick(cand,pick,pos);if(e){profile=cand;entry=e;selectedBy='custom';break;}}}
+    if(!profile){for(const cand of ranked){if(!alreadyUsed(cand)){profile=cand;entry=cand.bestEntry;break;}}}
     if(!profile||!entry){const err=Error('No verified historical player available for '+pos+' slot '+(slotIndex+1));err.missingPositions=[{pos,required:NEED[pos],available:0}];throw err;}
-    used.add(profile.id);
+    used.add(profile.id);usedNames.add(nameKey(profile));
     const reason=selectedBy==='custom'
       ? 'User-selected verified player; selected verified season '+entry.season+'.'
       : methodId==='best-season'?'Best available '+entry.ratingSource+' game rating for a single verified season ('+entry.season+'); tie-break latest verified season. No verified stats loaded.'

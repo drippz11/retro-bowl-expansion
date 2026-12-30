@@ -68,12 +68,18 @@
  }
  function validate(pack){
   if(!pack||pack.version!==1||(pack.year!=='all-time'&&(!Number.isInteger(pack.year)||pack.year<1998||pack.year>2026))||!Number.isSafeInteger(pack.teamUid)||pack.teamUid<0||typeof pack.teamName!=='string'||!pack.teamName.trim()||!['historical','mixed','fictional'].includes(pack.coverage)||!Array.isArray(pack.players)||pack.players.length!==24)throw Error('Invalid roster pack (24 players required)');
-  const ids=new Set();
+  const ids=new Set(),names=new Set();
+  if(pack.year==='all-time'&&pack.coverage!=='historical')throw Error('All-time rosters require real historical players');
   const counts=Object.create(null);
   const players=pack.players.map(p=>{
    if(!p||typeof p.id!=='string'||!p.id.trim()||ids.has(p.id)||!slots.includes(p.pos)||typeof p.first!=='string'||!p.first.trim()||typeof p.last!=='string'||!p.last.trim()||p.first.length>40||p.last.length>40||!Number.isInteger(p.age)||p.age<17||p.age>(pack.teamUid>=900000&&pack.teamUid<900032?50:30)||!['historical','fictional'].includes(p.origin))throw Error('Invalid or duplicate player');
    if(p.origin==='historical'&&(typeof p.source!=='string'||!p.source.startsWith('https://')))throw Error('Historical player requires a source URL');
    if(pack.coverage!=='mixed'&&p.origin!==pack.coverage)throw Error('Coverage mismatch');
+   if(pack.year==='all-time'){
+    const name=(p.first+' '+p.last).normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g,'');
+    if(p.origin!=='historical'||!name||names.has(name)||/^(fictional|fake|placeholder|generated)(?:[:_-]|$)/i.test(p.id))throw Error('Unverified or duplicate all-time player');
+    names.add(name);
+   }
    const out={id:p.id,pos:p.pos,age:p.age,name:p.first+' '+p.last,rb_community_first:p.first,rb_community_last:p.last,rb_community_roster:1,stars:1};
    let sum=0;
    for(const k of stats){const n=p.ratings?.[k];if(!Number.isInteger(n)||n<1||n>10)throw Error('Ratings must be integers 1–10');const suffix=k[0].toUpperCase()+k.slice(1);out['rb'+suffix]=n;out['rbMax'+suffix]=n;sum+=n;}

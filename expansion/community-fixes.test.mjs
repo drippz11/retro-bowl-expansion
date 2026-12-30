@@ -38,3 +38,24 @@ test('packaged script paths ignore cache-busting suffixes',()=>{
  const workflow=readFileSync(new URL('../.github/workflows/pages.yml',import.meta.url),'utf8');
  assert.match(workflow,/urlsplit\(dict\(attrs\).get\("src", ""\)\).path/);
 });
+
+test('indoor practice routes through exhibition, never raw franchise training room',()=>{
+ const dom=menuDOM(),g={};let clicks=0,roomCalls=0,tick;
+ const menu=dom.document.createElement('div');menu.id='rbm';dom.document.body.appendChild(menu);
+ menu.querySelector=s=>s==='[data-row="3"]'?{click(){clicks++;}}:null;
+ const root={...dom,global:g,RBC27:{online:()=>false,controller:()=>null},room_goto(){roomCalls++;},setInterval:f=>{tick=f;return 1;}};
+ run('practice-mode.js',root);const api=root.RBEPracticeMode;api.open();
+ dom.document.body.find(x=>x.textContent==='FREE PLAY SANDBOX (INDOOR)').click();
+ assert.equal(clicks,1);assert.equal(roomCalls,0);assert.equal(api.active(),false);
+ Object.assign(g,{gmlexhibition:true,rbCollegeExhibition:true,gmlexh_fix:{}});tick();assert.equal(api.active(),true);
+ g.gmlexhibition=false;assert.equal(api.active(),false);
+});
+test('all-time validator rejects fictional and duplicate player identities',()=>{
+ const root={};run('historical-exhibition.js',root);
+ const slots=root.RBUHistoricalExhibition.slots;
+ const pack={version:1,year:'all-time',teamUid:142,teamName:'Georgia',coverage:'historical',players:slots.map((pos,i)=>({id:'real-'+i,first:'Test',last:'Player '+i,pos,age:21,origin:'historical',source:'https://example.test/roster',ratings:{speed:6,strength:6,skill:6,stamina:6}}))};
+ const clone=()=>JSON.parse(JSON.stringify(pack));
+ const fictional=clone();fictional.coverage='mixed';fictional.players[0].origin='fictional';assert.throws(()=>root.RBUHistoricalExhibition.validate(fictional),/All-time/);
+ const duplicate=clone();duplicate.players[1].first=duplicate.players[0].first;duplicate.players[1].last=duplicate.players[0].last;assert.throws(()=>root.RBUHistoricalExhibition.validate(duplicate),/duplicate all-time/);
+ const fake=clone();fake.players[0].id='fictional:123';assert.throws(()=>root.RBUHistoricalExhibition.validate(fake),/Unverified/);
+});
