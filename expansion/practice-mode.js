@@ -118,6 +118,17 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
 <button id="rbe-pm-reset">RESET PRACTICE</button>
 <button id="rbe-pm-exit">EXIT PRACTICE</button>
 </div><p id="rbe-pm-status" role="status"></p>`;
+  const blockEvent=(e)=>{if(!d.contains(e.target)) {e.stopPropagation();e.stopImmediatePropagation();}};
+  const blockKeys=(e)=>{if(!d.contains(e.target)) {e.stopPropagation();e.stopImmediatePropagation();}};
+  doc.addEventListener('keydown',blockKeys,true);
+  doc.addEventListener('keyup',blockKeys,true);
+  doc.addEventListener('keypress',blockKeys,true);
+  doc.addEventListener('pointerdown',blockEvent,true);
+  doc.addEventListener('pointerup',blockEvent,true);
+  doc.addEventListener('mousedown',blockEvent,true);
+  doc.addEventListener('mouseup',blockEvent,true);
+  // store cleanup
+  d._rbeCleanup=()=>{doc.removeEventListener('keydown',blockKeys,true);doc.removeEventListener('keyup',blockKeys,true);doc.removeEventListener('keypress',blockKeys,true);doc.removeEventListener('pointerdown',blockEvent,true);doc.removeEventListener('pointerup',blockEvent,true);doc.removeEventListener('mousedown',blockEvent,true);doc.removeEventListener('mouseup',blockEvent,true);};
   doc.body.appendChild(d);
   const read=()=>({
    down:Number(d.querySelector('#rbe-pm-down').value),
@@ -138,9 +149,9 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
   d.querySelector('#rbe-pm-apply').onclick=()=>report(applySituation(read()));
   d.querySelector('#rbe-pm-repeat').onclick=()=>report(repeatPlay());
   d.querySelector('#rbe-pm-reset').onclick=()=>report(resetPractice());
-  d.querySelector('#rbe-pm-exit').onclick=()=>{endSession();};
+  d.querySelector('#rbe-pm-exit').onclick=()=>{endSession();closePauseDialog();removePauseButton();};
  }
- function closePauseDialog(){if(pauseDialog){pauseDialog.remove();pauseDialog=null;}}
+ function closePauseDialog(){if(pauseDialog){try{pauseDialog._rbeCleanup?.();}catch(_){}pauseDialog.remove();pauseDialog=null;}}
  function ensurePauseButton(){
   if(!active())return;
   if(pauseButton)return;

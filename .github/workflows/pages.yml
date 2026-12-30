@@ -49,6 +49,8 @@ jobs:
           node --test expansion/college-presentation.test.mjs
           node --check expansion/pregame.js
           node expansion/patch-broadcast-settings.mjs site/retro-bowl-ultimate/game
+          node expansion/patch-difficulty-default.mjs site/retro-bowl-ultimate/game
+          node --check site/retro-bowl-ultimate/game/js/p4cb33e51cdc912fe29c0f99323ded7ba93eb1d1754cabf1c5a79df75d0e432dd.js
           node --check site/retro-bowl-ultimate/game/js/pdc8d152e984f876c2244089c26c62ee91ab90c091928a7b68ec3bf76bda0e9ae.js
           node --check expansion/broadcast-settings.js
           cp expansion/broadcast-settings.js site/retro-bowl-ultimate/game/js/expansion-broadcast-settings.js
