@@ -134,7 +134,7 @@ test('20-season native franchise simulation keeps schedules, rosters, cap, draft
  assert.equal(st.seasons.length,20);assert.ok(st.hof.length>0&&st.hof.length<=80,'Hall of Fame has inductees and stays bounded');
  assert.equal(new Set(st.hof.map(h=>h.playerId)).size,st.hof.length,'unique Hall of Fame players');
  assert.ok(st.hof.every(h=>h.year>=1&&h.year<=20,'HOF induction year'));
- assert.ok(st.hof.every(h=>h.ovr>=68&&h.pos&&h.team),'HOF entries carry player facts');
+ assert.ok(st.hof.every(h=>h.ovr>=72&&h.pos&&h.team),'HOF entries carry player facts');
  assert.ok(st.news.length<=120,'news capped');assert.ok(st.hof.length<=80);assert.ok(st.trades.length<=40&&st.transactions.length<=80&&st.depthMoves.length<=80);
  assert.ok(st.depthMoves.length>0,'CPU depth moves happened');assert.ok(depthChecks>0,'patched native lineup used depth overrides');assert.ok(depthDiffs>0,'depth overrides differed from raw starters');
  assert.ok(st.transactions.length>0,'front-office moves logged');assert.ok(st.trades.length>0,'CPU trades executed');

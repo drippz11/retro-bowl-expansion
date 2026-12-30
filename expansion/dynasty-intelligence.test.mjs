@@ -79,7 +79,7 @@ test('repairRosters fills missing slots, prevents accumulation and enforces the 
 });
 test('CPU injuries and poor performance change the actual lineup, and rebuilding clubs play young reserves',()=>{
  const x=setup(),{I,league}=x;
- const state=league,Ist=I.ensure(state);
+ const state=league,Ist=I.ensure(state);Ist.seasonYear=state.year;
  const qbs=state.teams[1].filter(p=>p.pos==='QB').sort((a,b)=>b.ovr-a.ovr);
  const qb=qbs[0],backup=qbs[1];
  qb.ovr=85;backup.ovr=74;
@@ -116,9 +116,16 @@ test('CPU trades move a real veteran and next-year pick, with rumors and front-o
  assert.ok(candidates.length>0);assert.equal(candidates[0].vet.id,vet.id);assert.equal(candidates[0].round>=2,true);
  const trade=I.executeCpuTrade(state,Ist,candidates[0]);
  assert.ok(trade);assert.ok(state.teams[1].some(p=>p.id===vet.id));assert.ok(!state.teams[2].some(p=>p.id===vet.id));
- assert.ok(state.rbPickTrades.some(t=>t.club===1&&t.owner===2&&t.year===state.year+1));
+ assert.ok(candidates[0].year>=state.year+1);assert.ok(state.rbPickTrades.some(t=>t.club===1&&t.owner===2&&t.year===candidates[0].year&&t.round===candidates[0].round));
  assert.ok(Ist.trades.length===1);assert.ok(Ist.transactions.some(t=>t.type==='trade'));assert.ok(I.news('trades').some(n=>n.headline.includes(vet.name)));
  assert.equal(I.executeCpuTrade(state,Ist,{buyer:1,seller:2,vet,under:young,round:2,year:state.year+1}),null); // cannot duplicate the same deal
+ const before=JSON.stringify(state.teams[2].map(p=>p.id))+JSON.stringify(state.rbPickTrades);
+ assert.equal(I.executeCpuTrade(state,Ist,{buyer:2,seller:2,vet:young,under:young,round:2,year:state.year+1}),null);
+ assert.equal(I.executeCpuTrade(state,Ist,{buyer:1,seller:2,vet:vet,round:9,year:state.year+1}),null);
+ assert.equal(I.executeCpuTrade(state,Ist,{buyer:1,seller:2,vet:vet,under:null,round:2,year:state.year}),null);
+ assert.equal(JSON.stringify(state.teams[2].map(p=>p.id))+JSON.stringify(state.rbPickTrades),before,'bad trade requests do not mutate state');
+ const st2=I.ensure(state);st2.seasonYear=state.year;I.planCpuDepth(state,1,st2,I.evaluateAll(state));assert.ok(I.lineupFor(state,1));
+ st2.seasonYear=state.year-1;assert.equal(I.lineupFor(state,1),null,'stale-season depth is ignored until refreshed');
 });
 test('weekly news, power rankings, staff tracking and hot seats reflect the actual league state',()=>{
  const x=setup(),{I,league,root}=x;
@@ -139,10 +146,12 @@ test('season finalization records champions, awards Hall of Fame and prevents du
  const x=setup(),{I,league}=x;
  const state=league;state.phase='renew';state.week=22;state.history=[{year:state.year,home:4,away:5,a:17,h:24,champ:4}];
  state.teams[7][0].retired=true;state.teams[7][0].age=34;state.teams[7][0].ovr=92;state.teams[7][0].name='Legend Player';
+ state.teams[8][0].retired=true;state.teams[8][0].age=35;state.teams[8][0].ovr=68;state.teams[8][0].name='Low Rated Backup';
  state.history=[{year:state.year,home:4,away:5,a:17,h:24,champ:4}];
  const first=I.afterWeek({state});assert.ok(first.finalized);assert.ok(first.finalized===true||first.finalized===state.year||first.finalized>0);
  const Ist=I.ensure(state);assert.ok(Ist.finalized[state.year]);assert.ok(Ist.seasons.some(s=>s.year===state.year&&s.champion===4));
  assert.equal(Ist.records.championships[4],1);assert.ok(Ist.hof.some(h=>h.name==='Legend Player'));
+ assert.ok(!Ist.hof.some(h=>h.name==='Low Rated Backup'),'low-rated retired backups do not enter the Hall of Fame');
  assert.ok(I.news('championship').some(n=>n.year===state.year));assert.ok(I.news('awards').some(n=>n.headline.includes('Legend Player')));
  const hofCount=Ist.hof.length,seasonCount=Ist.seasons.length,newsCount=Ist.news.length;
  I.afterWeek({state});const Ist2=I.ensure(state);
@@ -166,4 +175,38 @@ test('deployment builds patch CPU depth, loads the module before franchise UI an
  assert.match(wf,/RBU_GAME_DIR=site\/retro-bowl-ultimate\/game node --test expansion\/dynasty-simulation\.test\.mjs/);
  assert.match(wf,/expansion-dynasty-intelligence\.js/);
  assert.doesNotMatch(read('dynasty-intelligence.js'),/innerHTML/);
+});
+
+test('repair uses active players for native fill, enforces the cap at 24 players and keeps user clubs untouched',()=>{
+ const x=setup(),{I,league,core}=x;
+ // Native C.fill() counts expired/retired players still on the roster. The module must pass a filtered work list.
+ const removedQbs=league.teams[3].filter(p=>p.pos==='QB');
+ league.teams[3]=league.teams[3].filter(p=>p.pos!=='QB');
+ const expired=removedQbs[0];expired.years=0;expired.retired=false;league.teams[3].push(expired);
+ let fillSawExpired=false;const nativeFill=core.fill;
+ core.fill=function(s,roster){if((roster||[]).some(p=>p.years<=0||p.retired))fillSawExpired=true;return nativeFill.call(this,s,roster);};
+ // Team 4: 24 needed players, all expensive.
+ league.teams[4]=SLOTS.map((pos,i)=>({id:90000+i,name:'Costly '+pos+i,pos,age:28,ovr:82,salary:11,years:2,retired:false}));
+ const res=I.repairRosters(league,I.ensure(league));
+ assert.ok(res.filled>=1,'filled the active hole');
+ assert.equal(fillSawExpired,false,'C.fill receives only active players');
+ assert.equal(core.needs(league.teams[3].filter(p=>!p.retired&&p.years>0)).length,0);
+ assert.ok(core.payroll(league.teams[4].filter(p=>!p.retired&&p.years>0))<=250+0.01,'24-man over-cap roster is fixed by a cap swap');
+ assert.equal(core.needs(league.teams[4].filter(p=>!p.retired&&p.years>0)).length,0,'cap swap keeps all 24 positions filled');
+ assert.ok(I.transactions().some(t=>t.text.includes('CAP SWAP')));
+});
+
+test('CPU clubs use one-year franchise tags on expiring stars when cap room allows, without touching the user club',()=>{
+ const x=setup(),{I,league}=x;
+ const state=league;state.phase='renew';state.week=22;
+ const star=state.teams[5].slice().sort((a,b)=>b.ovr-a.ovr)[0];star.ovr=90;star.age=28;star.years=0;star.salary=6;
+ state.teams[5].forEach(p=>{if(p!==star)p.salary=1;});
+ const userStar=state.teams[0][0];userStar.ovr=91;userStar.years=0;userStar.salary=6;
+ const res=I.afterWeek({state});assert.ok(res.tagged>=1);
+ assert.equal(star.years,1);assert.ok(star.salary>=12);assert.equal(star.rbTagged,true);
+ assert.equal(userStar.years,0,'user contracts stay under user control');
+ assert.ok(I.transactions().some(t=>t.type==='tag'));assert.ok(I.news('frontoffice').some(n=>n.headline.includes(star.name)));
+ const st=I.ensure(state);const before=JSON.stringify(star);
+ assert.equal(I.manageCpuTags(state,st),0,'tags run once per offseason');
+ assert.equal(JSON.stringify(star),before);
 });
