@@ -22,10 +22,12 @@ function rosterCsv(){
 test('20-season native franchise simulation keeps schedules, rosters, cap, drafts, playoffs and history healthy with Dynasty Intelligence',{skip:!available,timeout:300000},()=>{
  const coreCode=readFileSync(corePath,'utf8');
  assert.ok(coreCode.includes('RBC27DynastyIntel.lineupFor'),'Build must run patch-cpu-depth.mjs before the simulation test');
+ assert.ok(coreCode.includes('RBC27DynastyIntel.beforeDraftPick'),'Build must run patch-front-office.mjs before the simulation test');
  const mods={};let S=null;
  const root={console,setInterval,clearInterval,Date,Math,JSON,RBC27:{online:()=>false,modifiers:name=>mods[name]||(mods[name]={add:(owner,fn)=>{mods[name].fn=fn;}})},RBC27ProLeague:{state:()=>S,team:i=>'Club '+(i+1),code:i=>'T'+(i+1)}};
  root.window=root;createContext(root);runInContext(coreCode,root);
  const C=root.RBC27FranchiseCore;assert.ok(C);
+ runInContext(readFileSync(new URL('./front-office.js',import.meta.url),'utf8'),root);
  runInContext(readFileSync(new URL('./dynasty-intelligence.js',import.meta.url),'utf8'),root);
  const I=root.RBC27DynastyIntel;assert.ok(I);assert.equal(typeof mods['proLeague.advanced']?.fn,'function');
  const active=r=>r.filter(p=>p&&!p.retired&&p.years>0);
@@ -57,7 +59,7 @@ test('20-season native franchise simulation keeps schedules, rosters, cap, draft
  }
  C.loadRosterCsv(rosterCsv());S=C.create(0,'Sim Coach',20261230,2,0);
  I.afterWeek({state:S});
- const seasonStats=[];let depthChecks=0,depthDiffs=0,totalPicks=0,postSeasonSyncMs=0,postSeasonSyncMax=0,draftStories=0,champStories=0;
+ const seasonStats=[];let depthChecks=0,depthDiffs=0,totalPicks=0,postSeasonSyncMs=0,postSeasonSyncMax=0,draftStories=0,champStories=0,compDraftSlots=0,maxPickLog=0,multiYearDraftTrades=0,draftTradesWithFuturePicks=0,waiverClaimsSeen=0,psPromotionsSeen=0;
  for(let season=1;season<=20;season++){
   assert.equal(S.phase,'season');assert.equal(S.week,1);assert.equal(S.year,season);
   const start=validateSave('season '+season+' start');
@@ -105,7 +107,8 @@ test('20-season native franchise simulation keeps schedules, rosters, cap, draft
    }
   }
   assert.equal(regularWeeks,17,'17 regular-season advances per season');assert.ok(seeds,'seeds captured');
-  // Draft class of 260, all 224 slots resolved, user picks legally, picks logged once each.
+  // Draft class of 260, all regular plus compensatory slots resolved, user picks legally, picks logged once each.
+  const preDraft=I.ensure(S),compBefore=(preDraft.compPicks||[]).filter(c=>Number(c.year)===Number(S.year));compDraftSlots+=compBefore.length;
   C.draft(S);
   assert.equal(S.phase,'draft');assert.equal(S.board.length+S.pick,260,'draft class has 260 prospects');
   let guard=0;
@@ -118,9 +121,11 @@ test('20-season native franchise simulation keeps schedules, rosters, cap, draft
    assert.ok(++guard<100,'draft loop guard');
   }
   const picks=S.picks||[],pickIdx=new Set(),pickPlayers=new Set();
-  assert.ok(picks.length>=150&&picks.length<=224,'draft picks made '+picks.length);
-  for(const row of picks){assert.ok(row.length===3);assert.ok(row[0]>=0&&row[0]<224&&!pickIdx.has(row[0]),'pick slot unique');assert.ok(row[1]>=0&&row[1]<32,'pick club');assert.ok(!pickPlayers.has(row[2]),'drafted player unique');pickIdx.add(row[0]);pickPlayers.add(row[2]);}
-  assert.ok(picks.some(r=>r[1]===0),'user club drafted players');totalPicks+=picks.length;
+  assert.ok(picks.length>=150&&picks.length<=224+32,'draft picks made '+picks.length);
+  for(const row of picks){assert.ok(row.length===3);assert.ok(row[0]>=0&&row[0]<224+32&&!pickIdx.has(row[0]),'pick slot unique');assert.ok(row[1]>=0&&row[1]<32,'pick club');assert.ok(!pickPlayers.has(row[2]),'drafted player unique');pickIdx.add(row[0]);pickPlayers.add(row[2]);}
+  assert.ok(picks.some(r=>r[1]===0),'user club drafted players');totalPicks+=picks.length;maxPickLog=Math.max(maxPickLog,picks.length);
+  const postDraft=I.ensure(S),newDraftTrades=(postDraft.draftTrades||[]).filter(t=>Number(t.year)===Number(season));
+  for(const tr of newDraftTrades){if(tr.futurePicks&&tr.futurePicks.length)draftTradesWithFuturePicks++;const ys=new Set([tr.currentPick.year,tr.swapPick.year].concat((tr.futurePicks||[]).map(p=>p.year)));if(ys.size>=2)multiYearDraftTrades++;}
   assert.equal(S.year,season+1);assert.equal(S.phase,'season');assert.equal(S.week,1);
   assert.equal(S.seeds.length,0,'seeds reset for next season');
   const t0=Date.now();I.afterWeek({state:S});const ms=Date.now()-t0;postSeasonSyncMs+=ms;if(ms>postSeasonSyncMax)postSeasonSyncMax=ms;
@@ -152,4 +157,11 @@ test('20-season native franchise simulation keeps schedules, rosters, cap, draft
  for(const row of seasonStats){assert.ok(row.minRoster>=24&&row.maxRoster<=30,'season-start roster bounds '+row.year);assert.ok(row.avg>=66&&row.avg<=88,'average rating bound '+row.year);}
  assert.ok(Math.abs(last.avg-seasonStats[9].avg)<=4&&last.max<=99,'no runaway rating inflation '+seasonStats.map(x=>x.avg.toFixed(1)).join(','));
  assert.ok(postSeasonSyncMs<20000,'CPU management cost per season is bounded ('+Math.round(postSeasonSyncMs)+'ms total, max '+postSeasonSyncMax+'ms)');
+ const fo=st.foCounts||{},practiceClubs=Object.keys(st.practiceSquad||{}).length;
+ assert.ok((fo.faSignings||0)>=50,'CPU free-agency signings happened');assert.ok((fo.practiceSignings||0)>=50,'CPU clubs signed practice-squad players');assert.ok((fo.practicePromotions||0)>=5,'practice-squad players were promoted to active rosters');
+ assert.ok((fo.waiversPlaced||0)>=20&&(fo.waiverClaims||0)>=5,'waiver wire produced real claims');assert.ok(st.waiverWire.length<=40,'waiver wire stays bounded');assert.ok(practiceClubs>0&&st.practiceMoves.length<=80,'practice squads persist and move logs stay bounded');
+ assert.ok((fo.fifthYearExercised||0)>0&&(fo.fifthYearDeclined||0)>0,'fifth-year options were both exercised and declined');assert.ok((fo.transitionTags||0)>0&&st.tagLog.length>0&&st.optionLog.length>0,'transition tags and option decisions were logged');
+ assert.ok((fo.compPicksAwarded||0)>=5&&compDraftSlots>0,'compensatory picks were awarded for free-agent losses');assert.ok(maxPickLog>224,'at least one draft included compensatory selections');
+ assert.ok(multiYearDraftTrades>0&&draftTradesWithFuturePicks>0&&(fo.draftTrades||0)>0,'CPU live draft-day trades used multi-year picks');assert.ok(st.draftTrades.every(t=>t.seller!==S.user&&t.buyer!==S.user&&t.futurePicks.length>0),'CPU draft-day trades never involve the user club and carry future picks');
+ assert.ok((fo.draftTradePicks||0)>=(fo.draftTrades||0),'draft-day trades moved current and future picks');assert.ok((fo.waiverClaims||0)>0,'waiver claims recorded');
 });

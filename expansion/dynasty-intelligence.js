@@ -32,6 +32,18 @@
   if(!Array.isArray(I.hof))I.hof=[];
   if(!Array.isArray(I.seasons))I.seasons=[];
   if(!Array.isArray(I.teamHistory))I.teamHistory=[];
+  if(!Array.isArray(I.waiverWire))I.waiverWire=[];
+  if(!Array.isArray(I.compPicks))I.compPicks=[];
+  if(!Array.isArray(I.compLedger))I.compLedger=[];
+  if(!Array.isArray(I.faLog))I.faLog=[];
+  if(!Array.isArray(I.draftTrades))I.draftTrades=[];
+  if(!Array.isArray(I.practiceMoves))I.practiceMoves=[];
+  if(!Array.isArray(I.optionLog))I.optionLog=[];
+  if(!Array.isArray(I.tagLog))I.tagLog=[];
+  if(!I.practiceSquad||typeof I.practiceSquad!=='object')I.practiceSquad={};
+  if(!I.faOrigins||typeof I.faOrigins!=='object')I.faOrigins={};
+  if(!I.foCounts||typeof I.foCounts!=='object')I.foCounts={};
+  if(!Array.isArray(I.lastDraftOrder))I.lastDraftOrder=[];
   if(!I.injuries||typeof I.injuries!=='object')I.injuries={};
   if(!I.depth||typeof I.depth!=='object')I.depth={};
   if(!I.records||typeof I.records!=='object')I.records={championships:{},mostWins:null,mostPoints:null};
@@ -140,6 +152,17 @@
   if(!exists){s.market=s.market||[];s.market.push(out);}
   return out;
  }
+ let FO=null;
+ function initFrontOffice(){
+  if(FO)return FO;
+  try{
+   const API=root.RBC27FrontOfficeCore;
+   if(!API||typeof API.attach!=='function')return null;
+   FO=API.attach({KEY,core,ensure,activeRoster,rngFor,clubName,addTx,addNews,findPlayer,pickOwner,teamRecord});
+  }catch(e){root.console?.warn?.('[Front Office]',e);FO=null;}
+  return FO;
+ }
+ initFrontOffice();
  function repairRosters(s,I){
   const C=core(),out={filled:0,trimmed:0,capCuts:0,duplicates:0};
   if(!C||!Array.isArray(s.teams))return out;
@@ -167,8 +190,8 @@
      let cut=reserves.find(p=>{const rem=active.filter(q=>q!==p);return (typeof C.needs==='function'?C.needs(rem).length:0)===0;})||reserves[0];
      if(!cut)break;
      const idx=roster.indexOf(cut);if(idx<0)break;
-     roster.splice(idx,1);marketSafe(s,cut);out.trimmed++;
-     addTx(I,{year:s.year,week:s.week,type:'release',club,player:cut.id,text:'ROSTER LIMIT: '+clubName(s,club)+' released '+cut.name+' ('+cut.pos+', '+cut.ovr+' OVR) to stay at 30 active players.'});
+     if(FO)FO.placeOnWaivers(s,club,cut,'ROSTER LIMIT');else{roster.splice(idx,1);marketSafe(s,cut);addTx(I,{year:s.year,week:s.week,type:'release',club,player:cut.id,text:'ROSTER LIMIT: '+clubName(s,club)+' released '+cut.name+' ('+cut.pos+', '+cut.ovr+' OVR) to stay at 30 active players.'});}
+     out.trimmed++;
      active=activeRoster(roster);
     }
    }
@@ -204,7 +227,7 @@
       const starters=defaultStarters(s,club),starterIds=new Set(starters.map(p=>p.id));
       const reserves=active.filter(p=>!starterIds.has(p.id)).sort((a,b)=>(Number(b.salary)||0)-(Number(a.salary)||0)||(Number(a.ovr)||0)-(Number(b.ovr)||0));
       let cut=reserves.find(p=>{const rem=active.filter(q=>q!==p);return (typeof C.needs==='function'?C.needs(rem).length:0)===0;});
-      if(cut){const idx=roster.indexOf(cut);if(idx>=0){roster.splice(idx,1);marketSafe(s,cut);out.capCuts++;addTx(I,{year:s.year,week:s.week,type:'release',club,player:cut.id,text:'CAP MOVE: '+clubName(s,club)+' released reserve '+cut.name+' ($'+cut.salary+'M) to get under the cap.'});active=activeRoster(roster);continue;}}
+      if(cut){const idx=roster.indexOf(cut);if(idx>=0){if(FO)FO.placeOnWaivers(s,club,cut,'CAP MOVE');else{roster.splice(idx,1);marketSafe(s,cut);addTx(I,{year:s.year,week:s.week,type:'release',club,player:cut.id,text:'CAP MOVE: '+clubName(s,club)+' released reserve '+cut.name+' ($'+cut.salary+'M) to get under the cap.'});}out.capCuts++;active=activeRoster(roster);continue;}}
      }
      if(typeof C.fill!=='function')break;
      const target=active.slice().sort((a,b)=>(Number(b.salary)||0)-(Number(a.salary)||0)||(Number(a.ovr)||0)-(Number(b.ovr)||0))[0];
@@ -537,24 +560,7 @@
   I.staff=next;return changed;
  }
  function manageCpuTags(s,I,evals){
-  if(String(s.phase)!=='renew')return 0;
-  const year=Number(s.year)||1,key='tag:'+year;
-  if(I.tagYear===key)return 0;I.tagYear=key;
-  const C=core();if(!C||typeof C.payroll!=='function'||typeof C.ceiling!=='function')return 0;
-  let tagged=0;
-  for(let club=0;club<32&&tagged<6;club++){
-   if(club===Number(s.user))continue;
-   const roster=s.teams[club];if(!Array.isArray(roster))continue;
-   const stars=roster.filter(p=>p&&!p.retired&&Number(p.years)===0&&Number(p.ovr)>=78).sort((a,b)=>Number(b.ovr)-Number(a.ovr));
-   if(!stars.length)continue;
-   const star=stars[0],payroll=C.payroll(activeRoster(roster)),cap=Number(C.ceiling(s,club));
-   const salary=Math.max(Number(star.salary)||1,Math.round((Number(star.ovr)||80)*0.16));
-   if(!Number.isFinite(cap)||payroll+salary>cap+0.001)continue;
-   star.years=1;star.salary=salary;star.rbTagged=true;tagged++;
-   addTx(I,{year:s.year,week:s.week,type:'tag',club,player:star.id,text:'FRANCHISE TAG: '+clubName(s,club)+' keep '+star.name+' ('+star.pos+', '+star.ovr+' OVR) on a one-year $'+salary+'M tag instead of losing him in the draft.'});
-   addNews(I,{year:s.year,week:s.week,category:'frontoffice',tag:'tag:'+year+':'+club,club,player:star.id,headline:'FRANCHISE TAG: '+clubName(s,club)+' retain '+star.name,body:clubName(s,club)+' tagged '+star.name+' ('+star.pos+', '+star.ovr+' OVR). The one-year $'+salary+'M contract keeps him off the draft market and raises the club cap hit.'});
-  }
-  return tagged;
+  return FO?FO.manageCpuTags(s):0;
  }
  function updateRecordsAndFinalize(s,I,evals){
   const year=Number(s.year)||1;
@@ -615,31 +621,54 @@
   try{
    const s=ctx&&ctx.state?ctx.state:leagueSt(),C=core();
    if(!validState(s)||!C||online())return null;
-   const I=ensure(s),year=Number(s.year)||1,week=Number(s.week)||1;
+   const I=ensure(s),year=Number(s.year)||1,week=Number(s.week)||1,phase=String(s.phase||'');
    let newSeason=false;
    if(I.seasonYear!==year){
-    I.seasonYear=year;I.base=snapshotBase(s);I.injuries={};I.depth={};I.injuryWeek='';I.tradeWeek='';I.rumorWeek='';I.planWeek='';I.storyWeek='';
+    const oldBase=I.base||null;
+    I.seasonYear=year;I.base=snapshotBase(s);I.injuries={};I.depth={};I.injuryWeek='';I.tradeWeek='';I.rumorWeek='';I.planWeek='';I.storyWeek='';I.faWeek='';I.draftTradePick='';I.draftTradeCount=0;I.draftTradeCountYear=0;
     newSeason=true;
+    if(FO){
+     FO.annotateDraftClass(s);
+     FO.agePracticeSquads(s);
+     FO.reconcileNativeFreeAgents(s,oldBase,year);
+     I.compPicks=(I.compPicks||[]).filter(c=>c&&Number(c.year)>=year);
+     FO.trimMarket(s);
+    }
     const picks=Array.isArray(s.picks)?s.picks:[];
     if(picks.length){const top=picks.find(x=>Array.isArray(x)&&Number(x[0])===0)||picks[0];const found=top?findPlayer(s,Number(top[2])):null;
      if(found)addNews(I,{year,week:0,category:'draft',tag:'draft:'+year,club:found.club,player:found.player.id,headline:'DRAFT CLASS: '+found.player.name+' leads the '+year+' class',body:'The league completed its '+picks.length+'-pick draft. '+found.player.name+' ('+found.player.pos+') was the first name called and joins '+clubName(s,found.club)+'.'});
     }
    }
+   if(FO&&phase==='season')FO.promotePracticeSquadPlayers(s);
    repairRosters(s,I);
    let evals=evaluateAll(s);
    const injured=updateInjuries(s,I,evals);
+   if(FO&&phase==='season'){const promoted=FO.promotePracticeSquadPlayers(s);if(promoted)evals=evaluateAll(s);}
    const trade=maybeCpuTrade(s,I,evals);
    if(trade){evals=evaluateAll(s);}
    tradeRumor(s,I,evals);
+   let tagged=0,options=null,faSigned=0,compAwards=[],practiceSigned=0,waiverClaims=0;
+   if(FO){
+    if(phase==='renew'){
+     tagged=FO.manageCpuTags(s);
+     options=FO.manageFifthYearOptions(s);
+     faSigned=FO.maybeCpuFreeAgency(s);
+     compAwards=FO.computeCompPicks(s);
+    }else if(phase==='season'){
+     faSigned=FO.maybeCpuFreeAgency(s);
+    }
+    practiceSigned=FO.manageCpuPracticeSquads(s);
+    waiverClaims=FO.processWaivers(s);
+   }
+   if(tagged||(options&&(options.exercised||options.declined))||faSigned||compAwards.length||practiceSigned||waiverClaims)evals=evaluateAll(s);
    const planKey=year+':'+week;
    if(I.planWeek!==planKey){for(let club=0;club<32;club++)planCpuDepth(s,club,I,evals);I.planWeek=planKey;}
    trackStaff(s,I);
-   const tagged=manageCpuTags(s,I,evals);if(tagged)evals=evaluateAll(s);
    const rankings=computeRankings(s,I,evals);
    generateTeamStorylines(s,I,evals,rankings);
    const finalized=updateRecordsAndFinalize(s,I,evals);
-   I.lastSync={year,week,phase:String(s.phase||''),at:Date.now()};
-   return {year,week,newSeason,injuries:injured,trade,tagged,finalized,rankings};
+   I.lastSync={year,week,phase,at:Date.now()};
+   return {year,week,newSeason,injuries:injured,trade,tagged,finalized,rankings,options,freeAgency:faSigned,compPicks:compAwards,practice:practiceSigned,waiverClaims};
   }catch(e){root.console?.warn?.('[Dynasty Intelligence]',e);return null;}
  }
  function syncState(s){
@@ -680,7 +709,7 @@
   '.rbu-dyn-foot{position:sticky;bottom:0;background:#08122ae8;padding:8px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}'+
   '@media(max-width:700px){.rbu-dyn-table{font-size:10px}.rbu-dyn-table th:nth-child(4),.rbu-dyn-table td:nth-child(4){display:none}}';
  function injectCSS(d){if(!d?.head||d.getElementById('rbu-dyn-css'))return;const st=d.createElement('style');st.id='rbu-dyn-css';st.textContent=CSS;d.head.appendChild(st);}
- const TABS=['POWER','STORYLINES','CPU MOVES','COACHES','HISTORY'];
+ const TABS=['POWER','STORYLINES','CPU MOVES','COACHES','HISTORY','FRONT OFFICE'];
  function open(){return openInternal(null);}
  function openInternal(container){
   const d=doc();if(!d?.body||online())return false;
@@ -739,7 +768,7 @@
     el('p','rbu-dyn-note','Head coaches and coordinators come from the native coaching carousel. Hot seat uses actual record versus expected wins.',null,main);
     const rows=evals.map(e=>{const st=staffNames(s,e.club);return {e,st};}).sort((a,b)=>(a.e.hot==='HOT'?0:a.e.hot==='WARM'?1:2)-(b.e.hot==='HOT'?0:b.e.hot==='WARM'?1:2)||b.e.pressure-a.e.pressure);
     table(['TEAM','HC','OC','DC','REC','SEAT'],rows.slice(0,32).map(({e,st})=>[e.code+' '+e.name,st.headCoach,st.oc||'—',st.dc||'—',e.record.w+'-'+e.record.l,e.hot]));
-   }else{
+   }else if(active==='HISTORY'){
     el('h2',null,'DYNASTY HISTORY',null,main);
     const rec=I.records||{};
     const grid=el('div','rbu-dyn-grid',null,main);
@@ -756,6 +785,50 @@
     el('h2',null,'HALL OF FAME',null,main);
     if(I.hof.length)table(['PLAYER','POS','TEAM','AGE','OVR','INDUCTED'],I.hof.slice(0,30).map(h=>[h.name,h.pos,h.team,h.age,h.ovr,h.year]));
     else el('p','rbu-dyn-note','No inductees yet. Hall of Fame classes are chosen when players retire at season end.',null,main);
+   }else{
+    el('h2',null,'FRONT OFFICE MECHANISMS',null,main);
+    if(!FO)el('p','rbu-dyn-note','Front office engine not loaded.',null,main);
+    else{
+     const report=FO.frontOfficeReport(s),ct=report.counts||{};
+     el('p','rbu-dyn-note','Live values from the native league state: fifth-year options, transition tags, practice squads, waivers, compensatory picks, free-agent bidding and CPU draft-day trades with multi-year picks.',null,main);
+     table(['METRIC','VALUE'],[['FA signings',ct.faSignings||0],['Practice signings',ct.practiceSignings||0],['Practice promotions',ct.practicePromotions||0],['Waiver claims',ct.waiverClaims||0],['Compensatory picks',ct.compPicksAwarded||0],['Draft-day trades',ct.draftTrades||0],['Multi-year draft trades',ct.multiYearDraftTrades||0]]);
+     el('h2',null,'FIFTH-YEAR OPTIONS',null,main);
+     const opts=report.fifthYearOptions||[];
+     if(!opts.length)el('p','rbu-dyn-note','No first-round picks are in their fifth-year option window this offseason.',null,main);
+     else opts.slice(0,12).forEach(o=>{const row=el('div','rbu-dyn-row',null,main),line=el('div',null,null,row);el('b',null,clubName(s,o.club)+' — '+o.player.name+' ('+o.player.pos+', '+o.player.ovr+' OVR) — $'+o.salary+'M',null,line);el('p',null,o.decided?(o.exercised?'Option exercised.':'Option declined.'):o.user?'Decision due. Exercise the option or decline it.':'CPU decision pending.',null,row);if(o.user&&!o.decided){const b1=btn('EXERCISE',()=>{const res=FO.exerciseFifthYearOption(s,o.club,o.player.id,true);status.textContent=res.ok?'Fifth-year option exercised for '+o.player.name+'.':'Could not exercise: '+res.reason;if(res.ok)draw();}),b2=btn('DECLINE',()=>{const res=FO.exerciseFifthYearOption(s,o.club,o.player.id,false);status.textContent=res.ok?'Fifth-year option declined for '+o.player.name+'.':'Could not decline: '+res.reason;if(res.ok)draw();});row.appendChild(b1);row.appendChild(b2);}});
+     el('h2',null,'TRANSITION & FRANCHISE TAGS',null,main);
+     const tags=I.tagLog||[];
+     if(!tags.length)el('p','rbu-dyn-note','No tags applied in this save yet.',null,main);
+     else table(['SEASON','TYPE','TEAM','PLAYER','SALARY'],tags.slice(0,10).map(t=>[t.year,String(t.type).toUpperCase(),clubName(s,t.club),t.name+' ('+t.pos+', '+t.ovr+' OVR)','$'+t.salary+'M']));
+     el('h2',null,'PRACTICE SQUADS',null,main);
+     const psRows=[];for(let club=0;club<32;club++){const list=(I.practiceSquad||{})[club]||[];if(list.length)psRows.push([clubCode(s,club)+' '+clubName(s,club),String(list.length),list.slice(0,5).map(p=>p.name+' ('+p.pos+', '+p.ovr+')').join(', ')]);}
+     if(!psRows.length)el('p','rbu-dyn-note','No practice squad players are stashed right now.',null,main);
+     else table(['TEAM','COUNT','PLAYERS'],psRows);
+     if(s.user>=0){
+      const mine=(I.practiceSquad||{})[s.user]||[];
+      if(mine.length){
+       el('h2',null,'YOUR PRACTICE SQUAD',null,main);
+       mine.forEach(p=>{const row=el('div','rbu-dyn-row',null,main),line=el('div',null,null,row);el('b',null,p.name+' ('+p.pos+', '+p.age+', '+p.ovr+' OVR)',null,line);const promote=btn('PROMOTE',()=>{const res=FO.promotePracticeSquad(s,s.user,p.id,{});status.textContent=res.ok?'Promoted '+p.name+' to the active roster.':'Could not promote: '+res.reason;if(res.ok)draw();});row.appendChild(promote);});
+      }
+      const pool=(s.market||[]).filter(p=>p&&!p.retired&&Number(p.years)>0&&Number(p.age)<=26&&Number(p.ovr)<=76&&Number(p.ovr)>=50).slice(0,5);
+      if(pool.length){
+       el('h2',null,'SIGN TO YOUR PRACTICE SQUAD',null,main);
+       pool.forEach(p=>{const row=el('div','rbu-dyn-row',null,main),line=el('div',null,null,row);el('b',null,p.name+' ('+p.pos+', '+p.age+', '+p.ovr+' OVR)',null,line);const sign=btn('SIGN PS',()=>{const res=FO.signPracticeSquad(s,s.user,p.id);status.textContent=res.ok?'Signed '+p.name+' to the practice squad.':'Could not sign: '+res.reason;if(res.ok)draw();});row.appendChild(sign);});
+      }
+     }
+     el('h2',null,'WAIVER WIRE',null,main);
+     if(!I.waiverWire.length)el('p','rbu-dyn-note','No players are on waivers.',null,main);
+     else I.waiverWire.slice(0,10).forEach(w=>{const p=w.player,row=el('div','rbu-dyn-row',null,main),line=el('div',null,null,row);el('b',null,p.name+' ('+p.pos+', '+p.ovr+' OVR) from '+clubName(s,w.fromClub),null,line);el('p',null,'Placed '+w.reason+' in season '+w.year+' week '+w.week+'.',null,row);if(s.user>=0){const claim=btn('CLAIM',()=>{const res=FO.claimWaiver(s,p.id);status.textContent=res.ok?'Waiver claim awarded: '+p.name+'.':'Waiver claim failed: '+res.reason;if(res.ok)draw();});row.appendChild(claim);}});
+     el('h2',null,'COMPENSATORY PICKS',null,main);
+     const comp=(I.compPicks||[]).filter(c=>c&&Number(c.year)>=Number(s.year));
+     if(!comp.length)el('p','rbu-dyn-note','No compensatory picks are queued for this or next year’s draft.',null,main);
+     else table(['DRAFT','ROUND','TEAM','REASON'],comp.slice(0,16).map(c=>[c.year,c.round,clubName(s,c.club),c.reason||'free-agent loss']));
+     el('h2',null,'RECENT FREE-AGENCY BIDS & DRAFT-DAY TRADES',null,main);
+     const fa=(report.faLog||[]).slice(0,8),dt=(report.draftTrades||[]).slice(0,6);
+     if(!fa.length&&!dt.length)el('p','rbu-dyn-note','No free-agent signings or draft-day trades logged yet.',null,main);
+     fa.forEach(x=>{const row=el('div','rbu-dyn-row',null,main);el('b',null,clubName(s,x.to)+' signed '+x.name+' ('+x.pos+', '+x.ovr+' OVR)',null,row);el('p',null,x.years+'-year $'+x.salary+'M deal'+(x.from!=null&&x.from!==x.to?' after leaving '+clubName(s,x.from):'')+' — season '+x.year+'.',null,row);});
+     dt.forEach(x=>{const row=el('div','rbu-dyn-row',null,main);el('span','tag','DRAFT TRADE',null,row);el('b',null,x.text,null,row);el('p',null,(x.futurePicks&&x.futurePicks.length?'Future picks: '+x.futurePicks.map(p=>p.year+' R'+p.round).join(', ')+'.':'Pick swap only.'),null,row);});
+    }
    }
   }
   for(const type of ['keydown','keyup','keypress','pointerdown','pointerup','touchstart','touchend','mousedown','mouseup','click'])panel.addEventListener(type,e=>e.stopPropagation());
@@ -773,7 +846,14 @@
  function records(){const I=leagueSt()?.rbDynastyIntel;return I&&I.records?JSON.parse(JSON.stringify(I.records)):null;}
  function hotSeats(){const s=leagueSt();if(!validState(s))return [];return evaluateAll(s).filter(e=>e.hot!=='SECURE').sort((a,b)=>b.pressure-a.pressure);}
  function identities(){const s=leagueSt();if(!validState(s))return {};const out={};evaluateAll(s).forEach(e=>{out[e.club]={label:e.identity,tier:e.tier,overall:e.overall,off:e.off,def:e.def,avgAge:e.avgAge};});return out;}
- const api={KEY,ensure,sync:syncState,afterWeek,install,canOpen,open,close,toggle,renderInto:container=>openInternal(container),news,transactions,hof,records,hotSeats,identities,evaluateTeam,evaluateAll,computeRankings,lineupFor,planCpuDepth,repairRosters,maybeCpuTrade,tradeCandidates,executeCpuTrade,manageCpuTags,staffNames,coachFor,status:()=>'connected'};
+ function foCall(name,fallback){return function(){const F=FO||initFrontOffice();if(!F||typeof F[name]!=='function')return fallback===undefined?null:fallback;return F[name].apply(null,arguments);};}
+ const api={KEY,ensure,sync:syncState,afterWeek,install,canOpen,open,close,toggle,renderInto:container=>openInternal(container),news,transactions,hof,records,hotSeats,identities,evaluateTeam,evaluateAll,computeRankings,lineupFor,planCpuDepth,repairRosters,maybeCpuTrade,tradeCandidates,executeCpuTrade,manageCpuTags,staffNames,coachFor,status:()=>'connected',
+  placeOnWaivers:foCall('placeOnWaivers'),processWaivers:foCall('processWaivers'),claimWaiver:foCall('claimWaiver'),waiverOrder:foCall('waiverOrder'),
+  signPracticeSquad:foCall('signPracticeSquad'),promotePracticeSquad:foCall('promotePracticeSquad'),demoteToPracticeSquad:foCall('demoteToPracticeSquad'),manageCpuPracticeSquads:foCall('manageCpuPracticeSquads'),promotePracticeSquadPlayers:foCall('promotePracticeSquadPlayers'),
+  executeFreeAgencySigning:foCall('executeFreeAgencySigning'),maybeCpuFreeAgency:foCall('maybeCpuFreeAgency'),computeCompPicks:foCall('computeCompPicks'),
+  fifthYearOptions:foCall('fifthYearOptions'),exerciseFifthYearOption:foCall('exerciseFifthYearOption'),applyTransitionTag:foCall('applyTransitionTag'),
+  draftSchedule:foCall('draftSchedule'),draftPickCount:foCall('draftPickCount',224),draftClock:foCall('draftClock'),draftRoundFor:foCall('draftRoundFor'),beforeDraftPick:foCall('beforeDraftPick'),draftDayCpuTrades:foCall('draftDayCpuTrades'),executeDraftTrade:foCall('executeDraftTrade'),
+  frontOfficeReport:()=>{const s=leagueSt(),F=FO||initFrontOffice();return s&&F?F.frontOfficeReport(s):null;}};
  root.RBC27DynastyIntel=api;root.RBUDynastyIntel=api;
  try{install();}catch(_){}
  if(doc()?.body)try{syncState();}catch(_){}
