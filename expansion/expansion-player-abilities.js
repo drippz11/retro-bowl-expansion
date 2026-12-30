@@ -92,6 +92,29 @@
   }
   return !added||save(all)?{ok:true,added}:{ok:false,error:'storage-unavailable'};
  }
+ function nativePlayerId(p){
+  try{
+   const m=p?.gmlpmap;if(m==null||typeof root.ds_map_find_value!=='function'||!root.ds_exists?.(m,1))return null;
+   const get=k=>root.ds_map_find_value(m,k);
+   const first=String(get('fname')||''),last=String(get('lname')||'');
+   if(!first||!last)return null;
+   return 'native:'+JSON.stringify([first,last,get('position'),get('randnum'),get('teamid')]);
+  }catch(_){return null;}
+ }
+ const nativeSeen=new Map();
+ function nativeProfile(p){
+  const id=nativePlayerId(p);if(!id)return null;
+  const get=k=>root.ds_map_find_value(p.gmlpmap,k);
+  const pos=({1:'QB',2:'RB',3:'TE',4:'WR',5:'OL',6:'DL',7:'LB',8:'DB',9:'DB'})[Number(get('position'))];
+  const skill=Number(get('skill')),speed=Number(get('speed')),strength=Number(get('strength'));
+  const rating=n=>Number.isFinite(n)&&n>=0&&n<=10?Math.min(99,Math.round(n*10)):0;
+  const signature=[skill,speed,strength,pos].join(':');
+  if(nativeSeen.get(id)!==signature){
+   const result=assignRosterAbilities([{id,name:String(get('fname'))+' '+String(get('lname')),position:pos,ratings:{accuracy:rating(skill),awareness:rating(skill),routeRunning:rating(speed),catching:rating(skill),speed:rating(speed),strength:rating(strength),blocking:rating(strength),passRush:rating(skill),runDefense:rating(strength),coverage:rating(skill)}}]);
+   if(result.ok)nativeSeen.set(id,signature);
+  }
+  return profileAbilities(id);
+ }
  function profileAbilities(playerId){
   if(playerId==null)return {abilities:[],gamebreaker:null};
   const abilities=list().filter(a=>a.playerId!=null&&String(a.playerId)===String(playerId));
@@ -137,13 +160,13 @@
   try{installed=!!api.hook('RBDefense.receiverRead','expansion/player-abilities',native=>function(){
    const read=native.apply(this,arguments);
    try{if(!api.online()&&read&&Number.isFinite(read.quality)){
-    const bonus=receiverBonus(read.player,list())+(!root.RBEPracticeMode?.active?.()&&!root.RBC27CareerStart?.practice?.()&&match?activeReceiverBonus(read.player?.id,match.id):0);
+    const bonus=receiverBonus({id:nativePlayerId(read.player)??read.player?.id},list())+(!root.RBEPracticeMode?.active?.()&&!root.RBC27CareerStart?.practice?.()&&match?activeReceiverBonus(nativePlayerId(read.player)??read.player?.id,match.id):0);
     if(bonus>0)return Object.assign({},read,{quality:read.quality+bonus});
    }}catch(_){}
    return read;
   });}catch(_){installed=false;}
   return installed;
  }
- root.RBUPlayerAbilities={abilities:()=>ABILITIES.slice(),tiers:()=>Object.keys(TIERS),validate,add,remove,list,clear,show,close,toggle,refresh,receiverBonus,tierLabel,assignRosterAbilities,profileAbilities,drawPlayerMarker,renderProfile,beginMatch,equipGamebreaker,gamebreakerState,recordGamebreakerEvent,endMatch,equipAssignedGamebreaker,activeReceiverBonus,gamebreakerSnapshot,gamebreakers:()=>Object.keys(GAMEBREAKERS),install,status:()=>installed?'receiver-read-connected':'waiting-for-engine'};
+ root.RBUPlayerAbilities={abilities:()=>ABILITIES.slice(),tiers:()=>Object.keys(TIERS),validate,add,remove,list,clear,show,close,toggle,refresh,receiverBonus,nativePlayerId,nativeProfile,tierLabel,assignRosterAbilities,profileAbilities,drawPlayerMarker,renderProfile,beginMatch,equipGamebreaker,gamebreakerState,recordGamebreakerEvent,endMatch,equipAssignedGamebreaker,activeReceiverBonus,gamebreakerSnapshot,gamebreakers:()=>Object.keys(GAMEBREAKERS),install,status:()=>installed?'receiver-read-connected':'waiting-for-engine'};
  if(!install()&&typeof root.setInterval==='function'){let tries=0;const timer=root.setInterval(()=>{if(install()||++tries>=80)root.clearInterval(timer);},250);}
 })(window);
