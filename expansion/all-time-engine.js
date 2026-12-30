@@ -22,7 +22,7 @@
  const sourceRatings={QB:[6,5,7,7],RB:[7,6,7,7],WR:[7,5,7,7],TE:[6,7,6,7],OL:[4,8,6,7],DL:[5,8,6,7],OLB:[6,7,6,7],MLB:[6,7,6,7],DB:[7,5,7,7],S:[7,6,7,7],K:[4,6,6,6],P:[4,6,6,6]};
  function storage(){try{const s=root.localStorage;if(s){const k='__rbe_alltime_probe';s.setItem(k,'1');s.removeItem(k);return s;}}catch(_){}return null;}
  function loadCustom(){const s=storage();if(!s)return memory.custom&&typeof memory.custom==='object'?memory.custom:(memory.custom={});try{const v=JSON.parse(s.getItem(CUSTOM_KEY)||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch(_){return {};}}
- function saveCustom(data){const s=storage();if(s){try{s.setItem(CUSTOM_KEY,JSON.stringify(data));return true;}catch(_){}}memory.custom=data;return false;}
+ function saveCustom(data){const s=storage();if(s){try{s.setItem(s,CUSTOM_KEY,JSON.stringify(data));return true;}catch(_){}}memory.custom=data;return false;}
  function clone(o){return JSON.parse(JSON.stringify(o));}
  function parseTeam(team){
   if(typeof team==='number'&&Number.isSafeInteger(team)&&team>=0)return {sport:'college',uid:team,key:'cfb:'+team};
@@ -108,7 +108,7 @@
    const authored=(root.RBUHistoricalPacks||[]).filter(p=>Number(p.teamUid)===ref.uid&&p.year!=='all-time');
    // Keep additional real candidates even when an authored season already exists.
    const imported=root.RBUImportedRosters?.available?root.RBUImportedRosters.available(ref.uid):[];
-   for(const pack of [...authored,...imported])if(Number.isInteger(pack.year)&&pack.year>=1998&&pack.year<=2026)packs.push(pack);
+   for(const pack of [...authored,...imported])if(Number.isInteger(pack.year)&&pack.year>=(Number.isSafeInteger(pack.teamUid)&&pack.teamUid>=900000&&pack.teamUid<900032?1967:1998)&&pack.year<=2026)packs.push(pack);
    packs.sort((a,b)=>a.year-b.year);
    for(const pack of packs){
     if(!teamName)teamName=pack.teamName||'';
@@ -134,7 +134,6 @@
       const ratings=bars&&bars.length>=4?{speed:bars[0],strength:bars[1],skill:bars[2],stamina:bars[3]}:null;
       const e=entryFromPlayer({id:p.rbHistoricalId,first,last:p.last||String(p.name||'').split(' ').pop(),pos:p.pos,age:p.age,origin:'historical',source,ratings},y,'position-estimate');
       if(!e)continue;const k=e.season+'|'+e.id;if(!bySeason.has(k))bySeason.set(k,e);
-     }
     }
    }
   }
@@ -162,7 +161,11 @@
   }
   const profiles=[];
   for(const p of byId.values()){
-   const entries=p.entries.slice().sort((a,b)=>a.season-b.season);
+   const bySeason=new Map();
+   for(const e of p.entries){
+    if(!bySeason.has(e.season)||performanceScore(e).score>performanceScore(bySeason.get(e.season)).score)bySeason.set(e.season,e);
+   }
+   const entries=[...bySeason.values()].sort((a,b)=>a.season-b.season);
    if(!entries.length)continue;
    let best=entries[0],bestScore=-Infinity;
    for(const e of entries){const s=performanceScore(e).score;if(s>bestScore||(s===bestScore&&e.season>best.season)){best=e;bestScore=s;}}
@@ -191,7 +194,6 @@
     (b.hasVerifiedPerformance&&a.hasVerifiedPerformance?(b.eraAdjustedScore??0)-(a.eraAdjustedScore??0):0)||
     b.eraCount-a.eraCount||b.bestScore-a.bestScore||b.seasonCount-a.seasonCount||b.lastSeason-a.lastSeason||a.id.localeCompare(b.id));
   else list.sort((a,b)=>b.bestScore-a.bestScore||b.bestEntry.season-a.bestEntry.season||a.id.localeCompare(b.id));
-  return list;
  }
  function missingFor(pool){
   const idsByPos={};for(const e of pool.entries){idsByPos[e.pos]=idsByPos[e.pos]||new Set();idsByPos[e.pos].add(e.id);}
@@ -203,7 +205,7 @@
   const opts={...(options||{}),name:options?.name||(team&&typeof team==='object'?team.name:undefined)};
   const pool=getPool(team,opts);const missing=missingFor(pool);
   if(!pool.entries.length)return {available:false,teamId:ref.key,teamUid:ref.sport==='college'?ref.uid:null,sport:ref.sport,name:pool.teamName||opts.name||ref.club||ref.key,seasons:[],poolPlayers:0,missingPositions:missing,reason:'No verified historical roster data is loaded for this team.',methods:{}};
-  const base={teamId:ref.key,teamUid:ref.sport==='college'?ref.uid:null,sport:ref.sport,name:pool.teamName||opts.name||('NFL '+ref.club),seasons:pool.seasons,poolPlayers:new Set(pool.entries.map(e=>e.id)).size,missingPositions:missing};
+  const base={teamId:ref.key,teamUid:ref.sport==='college'?ref.uid:null,sport:ref.sport,name:pool.teamName||opts.name||('NFL '+ref.club),seasons:pool.seasons,poolPlayers:new Set(pool.entries.map(e=>e.id)).size,missingPositions:missing,reason:'Verified historical player pool can fill all 24 slots.'};
   if(missing.length)return {...base,available:false,reason:'Not enough verified players for positions: '+missing.map(m=>m.pos+' '+m.available+'/'+m.required).join(', '),methods:{}};
   const methods={};for(const m of METHOD_LIST)methods[m.id]={available:true,label:m.label,description:m.description};
   return {...base,available:true,reason:'Verified historical player pool can fill all 24 slots.',methods};

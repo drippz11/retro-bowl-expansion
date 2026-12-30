@@ -67,7 +67,7 @@
   }
  }
  function validate(pack){
-  if(!pack||pack.version!==1||(pack.year!=='all-time'&&(!Number.isInteger(pack.year)||pack.year<1998||pack.year>2026))||!Number.isSafeInteger(pack.teamUid)||pack.teamUid<0||typeof pack.teamName!=='string'||!pack.teamName.trim()||!['historical','mixed','fictional'].includes(pack.coverage)||!Array.isArray(pack.players)||pack.players.length!==24)throw Error('Invalid roster pack (24 players required)');
+  if(!pack||pack.version!==1||(pack.year!=='all-time'&&(!Number.isInteger(pack.year)||pack.year<(Number.isSafeInteger(pack.teamUid)&&pack.teamUid>=900000&&pack.teamUid<900032?1967:1998)||pack.year>2026))||!Number.isSafeInteger(pack.teamUid)||pack.teamUid<0||typeof pack.teamName!=='string'||!pack.teamName.trim()||!['historical','mixed','fictional'].includes(pack.coverage)||!Array.isArray(pack.players)||pack.players.length!==24)throw Error('Invalid roster pack (24 players required)');
   const ids=new Set(),names=new Set();
   if(pack.year==='all-time'&&pack.coverage!=='historical')throw Error('All-time rosters require real historical players');
   const counts=Object.create(null);
@@ -142,4 +142,3 @@
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  if(root)root.RBUHistoricalExhibition=api;
 })(typeof window!=='undefined'?window:null);
-
