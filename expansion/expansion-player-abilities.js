@@ -76,6 +76,22 @@
  }
  function activeReceiverBonus(playerId,matchId){if(!match||match.id!==matchId)return 0;const s=gamebreakerState(playerId);return s?.active&&s.ability==='unstoppable'?1.5:0;}
  function gamebreakerSnapshot(){return match?{matchId:match.id,players:[...match.players.keys()].map(playerId=>({playerId,...gamebreakerState(playerId)}))}:null;}
+ function assignRosterAbilities(players){
+  if(!Array.isArray(players))return {ok:false,error:'invalid-roster'};
+  const all=load(),ids=new Set(all.map(a=>a.id));let added=0;
+  const skills={QB:{accuracy:'deep-accuracy',awareness:'pocket-awareness'},WR:{routeRunning:'route-running',catching:'contested-catching'},TE:{routeRunning:'route-running',catching:'contested-catching'},RB:{speed:'breakaway-speed',strength:'power-running'},OL:{blocking:'pass-protection'},DL:{passRush:'edge-rushing',runDefense:'run-stopping'},LB:{runDefense:'run-stopping',coverage:'coverage'},DB:{coverage:'coverage',catching:'ball-hawking'}};
+  for(const p of players){
+   if(!p||p.id==null||!String(p.id).trim()||!p.name||!p.ratings)continue;
+   for(const [skill,ability] of Object.entries(skills[String(p.position).toUpperCase()]||{})){
+    const rating=p.ratings[skill];if(typeof rating!=='number'||!Number.isFinite(rating)||rating<80||rating>99)continue;
+    if(all.some(a=>String(a.playerId)===String(p.id)&&a.ability===ability))continue;
+    const id='auto:'+JSON.stringify([String(p.id),ability]);if(ids.has(id))continue;
+    const tier=rating>=95?'platinum':rating>=90?'gold':rating>=85?'silver':'bronze';
+    const a=validate({id,name:p.name,playerId:p.id,ability,rating,tier});if(a){all.push(a);ids.add(id);added++;}
+   }
+  }
+  return !added||save(all)?{ok:true,added}:{ok:false,error:'storage-unavailable'};
+ }
  function profileAbilities(playerId){
   if(playerId==null)return {abilities:[],gamebreaker:null};
   const abilities=list().filter(a=>a.playerId!=null&&String(a.playerId)===String(playerId));
@@ -125,6 +141,6 @@
   });}catch(_){installed=false;}
   return installed;
  }
- root.RBUPlayerAbilities={abilities:()=>ABILITIES.slice(),tiers:()=>Object.keys(TIERS),validate,add,remove,list,clear,show,close,toggle,refresh,receiverBonus,profileAbilities,drawPlayerMarker,renderProfile,beginMatch,equipGamebreaker,gamebreakerState,recordGamebreakerEvent,endMatch,equipAssignedGamebreaker,activeReceiverBonus,gamebreakerSnapshot,gamebreakers:()=>Object.keys(GAMEBREAKERS),install,status:()=>installed?'receiver-read-connected':'waiting-for-engine'};
+ root.RBUPlayerAbilities={abilities:()=>ABILITIES.slice(),tiers:()=>Object.keys(TIERS),validate,add,remove,list,clear,show,close,toggle,refresh,receiverBonus,assignRosterAbilities,profileAbilities,drawPlayerMarker,renderProfile,beginMatch,equipGamebreaker,gamebreakerState,recordGamebreakerEvent,endMatch,equipAssignedGamebreaker,activeReceiverBonus,gamebreakerSnapshot,gamebreakers:()=>Object.keys(GAMEBREAKERS),install,status:()=>installed?'receiver-read-connected':'waiting-for-engine'};
  if(!install()&&typeof root.setInterval==='function'){let tries=0;const timer=root.setInterval(()=>{if(install()||++tries>=80)root.clearInterval(timer);},250);}
 })(window);
