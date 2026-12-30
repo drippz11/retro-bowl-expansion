@@ -6,7 +6,9 @@
  function counts(){
   const result=new Map();
   const add=(uid,y)=>{if(Number.isInteger(y)&&y>=2009&&y<2026){if(!result.has(y))result.set(y,new Set());result.get(y).add(Number(uid));}};
+  root.RBUImportedRosters?.ensureFbgmIndex?.();
   for(const [uid,rows] of Object.entries(root.RBUImportedRosterIndex||{}))for(const row of rows)add(uid,row[0]);
+  for(const [uid,rows] of Object.entries(root.RBUNFLFBGMRosterIndex||{}))for(const row of rows)add(uid,row[0]);
   for(const p of root.RBUHistoricalPacks||[])add(p.teamUid,p.year);
   return result;
  }
