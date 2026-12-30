@@ -113,7 +113,7 @@
   try{installed=!!api.hook('RBDefense.receiverRead','expansion/player-abilities',native=>function(){
    const read=native.apply(this,arguments);
    try{if(!api.online()&&read&&Number.isFinite(read.quality)){
-    const bonus=receiverBonus(read.player,list());
+    const bonus=receiverBonus(read.player,list())+(!root.RBEPracticeMode?.active?.()&&!root.RBC27CareerStart?.practice?.()&&match?activeReceiverBonus(read.player?.id,match.id):0);
     if(bonus>0)return Object.assign({},read,{quality:read.quality+bonus});
    }}catch(_){}
    return read;
