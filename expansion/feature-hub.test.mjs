@@ -55,7 +55,16 @@ test('standalone practice uses a temporary fixture and consumes exactly one sand
  assert.equal(api.beginSandbox(c),true);assert.equal(c.gmlscrimmage,-25);assert.equal(c.gmldown,1);assert.equal(c.gmlyards,10);assert.equal(c.rbExpansionSandbox,true);
  assert.equal(api.beginSandbox(c),false);assert.equal(api.sessions(),1);
  root.RBC27.controller=()=>c;assert.equal(api.active(),true);assert.equal(api.venueActive(),true);
- g.gmlexhibition=false;assert.equal(api.active(),false);assert.equal(api.venueActive(),false);
+ let formations=0,exits=0;
+ root.gml_Script_s_set_up_play=(controller,other,forced)=>{assert.equal(controller,c);assert.equal(forced,true);formations++;};
+ root.gml_Script_btn_response_quit_exhibition_confirm=(controller)=>{assert.equal(controller,c);exits++;g.gmlexhibition=false;};
+ const settings={down:3,distance:7,ballPosition:88,possession:1,quarter:4,minutes:3,seconds:10,scoreAway:21,scoreHome:14,timeouts:2};
+ root.RBUPracticeSettings={validateSettings:x=>x,get:()=>settings,set:()=>{}};
+ c.gmlrunning_play=true;assert.equal(api.applySituation(settings).ok,false);assert.equal(formations,0);
+ c.gmlrunning_play=false;assert.equal(api.applySituation(settings).ok,true);assert.equal(c.gmlscrimmage,38);assert.equal(c.gmldown,3);assert.equal(formations,1);
+ root.RBC27.online=()=>true;assert.equal(api.exitPractice().ok,false);assert.equal(exits,0);
+ root.RBC27.online=()=>false;assert.equal(api.exitPractice().ok,true);assert.equal(exits,1);
+ assert.equal(api.active(),false);assert.equal(api.venueActive(),false);
 });
 
 test('NFL roster archive opens from Explore Features and shows an all-time lineup',async()=>{
