@@ -1,3 +1,9 @@
+## V0.8.4 — Practice controls and historical practice
+
+- Practice now explains the existing team/season selectors and automatic Historic Moment start.
+- Exit Practice uses the native exhibition quit action; Close Menu leaves the match open. Input events no longer bubble to the game's hotkey handlers.
+- Applying a situation waits for a safe pre-snap state, rebuilds the native formation, and refuses mutation during live play. Automatic reset waits for the next formation. Native live-browser verification remains required.
+
 ## V0.8.3 — College football history and Historic Moments
 
 - Integrated the uploaded MIT-licensed Century of College Football archive: 68,312 unique observed games, 1924–2024, with a searchable matchup and conference browser. No player names or scores are present in this archive.

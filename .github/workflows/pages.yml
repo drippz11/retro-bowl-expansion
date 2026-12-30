@@ -15,7 +15,7 @@ concurrency:
   group: pages
   cancel-in-progress: false
 env:
-  EXPANSION_RELEASE: '0.8.3'
+  EXPANSION_RELEASE: '0.8.4'
 jobs:
   build:
     runs-on: ubuntu-latest
