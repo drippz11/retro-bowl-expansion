@@ -1,3 +1,11 @@
+## V0.8.3 — College football history and Historic Moments
+
+- Integrated the uploaded MIT-licensed Century of College Football archive: 68,312 unique observed games, 1924–2024, with a searchable matchup and conference browser. No player names or scores are present in this archive.
+- Conference realignment offers archive-year membership previews and queues safely mapped moves in Custom Rules; unsupported historical conferences or ambiguous schools block rather than guess. Native offseason scheduling still validates moves.
+- Added twelve school-sourced team-seasons covering all seven college Historic Moments, with a separate Tua Tagovailoa lineup for the 2018 championship. Verified school and NCAA season lineups take priority over general provider imports; shared historical resolver for Exhibition and supported Coach Mode openings and corrected all-time player source pools.
+- Play Moment verifies both native lineups, launches automatically and requests a native formation at the chosen situation. No silent current-roster fallback. Corrected Appalachian State and Georgia Rose Bowl start positions and the Alabama championship comeback scenario.
+- Rosters are 24-slot selections, not full game-day depth charts; ratings, ages, timeouts and some snap clocks are estimates. Full historical schedules in franchise/career, exact period rules/stadiums, live objective tracking, and complete historical rosters for every division and year remain unfinished. Real gameplay requires browser testing.
+
 ## V0.8.2 — Play clock and referee cutaway
 
 - Replaced the broken penalties overlay with a real modal dialog, with saved random flag frequency, play-clock controls and referee cutaway toggle. Failed opens retain the feature guide.

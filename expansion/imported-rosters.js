@@ -85,11 +85,11 @@
    const sources=[root.RBUImportedRosterIndex,root.RBUNFLFBGMRosterIndex];
    const knownYears2=new Set();
    for(const src of sources){
-    for(const [year,name,kind,players] of (src?.[uid]||[])){
+    for(const [year,name,kind,players,sourceURL] of (src?.[uid]||[])){
      if(knownYears2.has(year))continue;knownYears2.add(year);
      const isFbgm=src===root.RBUNFLFBGMRosterIndex||kind==='fbgm';
-     const source=isFbgm?'https://github.com/JenZiMiBruh/nfl-history-fbgm':(kind==='cfbd'?'https://github.com/sportsdataverse/cfbfastR-data/blob/46a492118e895fa9bd9540cb6233bf85cdfac41f/rosters/csv/cfb_rosters_'+year+'.csv':kind==='ncaa-history'?'https://github.com/sportsdataverse/sportsdataverse-data/releases/download/ncaa_mfb_rosters/ncaa_mfb_rosters_'+year+'.csv.gz':'https://github.com/Dharit13/NCAA_2025-26-Season-Dataset/tree/00548eb1acc3e7d0d459830b05a1e67d8a2c04c4/by_sport/football');
-     packs.push({version:1,year,teamUid:uid,teamName:name,coverage:'historical',imported:true,source,
+     const source=typeof sourceURL==='string'&&sourceURL.startsWith('https://')?sourceURL:isFbgm?'https://github.com/JenZiMiBruh/nfl-history-fbgm':(kind==='cfbd'?'https://github.com/sportsdataverse/cfbfastR-data/blob/46a492118e895fa9bd9540cb6233bf85cdfac41f/rosters/csv/cfb_rosters_'+year+'.csv':kind==='ncaa-history'?'https://github.com/sportsdataverse/sportsdataverse-data/releases/download/ncaa_mfb_rosters/ncaa_mfb_rosters_'+year+'.csv.gz':'https://github.com/Dharit13/NCAA_2025-26-Season-Dataset/tree/00548eb1acc3e7d0d459830b05a1e67d8a2c04c4/by_sport/football');
+     packs.push({version:1,year,teamUid:uid,teamName:name,coverage:'historical',imported:true,source,verification:kind==='official-moment'||kind==='official-school'?'official-season':kind==='ncaa-history'?'ncaa-season':'provider-season-only',
       ratingsMethod:isFbgm?'NFL historical roster from JenZiMiBruh/nfl-history-fbgm; ratings derived from career overall ratings.':'Source roster selection, not verified starters. Approximate ages; position-based gameplay ratings.',
       players:players.map((entry,i)=>normPlayer(entry,i,source))});
     }
@@ -98,6 +98,21 @@
   packs.sort((a,b)=>b.year-a.year);
   cache.set(uid,packs);return packs;
  }
- root.RBUImportedRosters={available,ensureFbgmIndex,onFbgmLoaded,clearCache:()=>cache.clear()};
+ function momentVariant(id,uid,year){
+  const row=root.RBUCollegeMomentVariants?.[id];
+  if(!row||row[0]!==uid||row[1]!==year)return null;
+  const [, ,teamName,source,players]=row;
+  return {version:1,teamUid:uid,year,teamName,source,coverage:'historical',imported:true,verification:'official-season',ratingsMethod:'Official season selection; estimated ratings and ages.',players:players.map((p,i)=>normPlayer(p,i,source))};
+ }
+ function collegePack(uid,year,scenarioId){
+  const imported=available(uid).find(p=>p.year===year);
+  const curated=(root.RBUHistoricalPacks||[]).find(p=>p.teamUid===uid&&p.year===year&&p.coverage==='historical');
+  for(const p of [momentVariant(scenarioId,uid,year),imported?.verification==='official-season'?imported:null,curated,imported]){
+   if(!p||p.coverage!=='historical')continue;
+   try{if(root.RBUHistoricalExhibition)root.RBUHistoricalExhibition.validate(p);return p;}catch(_){}
+  }
+  return null;
+ }
+ root.RBUImportedRosters={available,collegePack,momentVariant,ensureFbgmIndex,onFbgmLoaded,clearCache:()=>cache.clear()};
  if(typeof document!=='undefined')root.RBUNFLArchiveRosters?.ensureIndex?.();
 })(window);
