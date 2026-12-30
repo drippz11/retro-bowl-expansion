@@ -19,6 +19,7 @@
   if(!read||!cont||read.projectedSeparation==null||!Number.isFinite(Number(read.projectedSeparation)))return 0;
   const separation=Math.max(0,Number(read.projectedSeparation));
   const scale=clamp(Number.isFinite(Number(intelligence))?Number(intelligence):50,0,100)/100;
+  if(scale===0)return 0;
   const down=Number(cont.gmldown), yards=Math.max(1,Number(cont.gmlyards)||10);
   // Three game-world yards of separation give a comfortable passing window.
   // Squaring the deficit favors real separation rather than fixed risk bands.
