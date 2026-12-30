@@ -41,16 +41,31 @@
       for(const rp of roles){byPos[rp]=byPos[rp]||[];byPos[rp].push({id:'fbgm:'+pid,name,pos:rp,overall:overall||50});}
      }
      const used=new Set();const roster=[];
+     const allPlayers=players.map(p=>({id:'fbgm:'+p[0],name:p[1],pos:p[2],overall:p[3]||50}));
      for(const sp of slots){
       let pool=(byPos[sp]||[]).filter(c=>!used.has(c.id));
-      if(!pool.length) pool=(players.map(p=>({id:'fbgm:'+p[0],name:p[1],pos:sp,overall:p[3]||50}))).filter(c=>!used.has(c.id));
+      if(!pool.length) pool=allPlayers.filter(c=>!used.has(c.id)).map(c=>({id:c.id,name:c.name,pos:sp,overall:c.overall}));
       if(!pool.length){roster.push(null);continue;}
       pool.sort((a,b)=>b.overall-a.overall);
       const pick=pool[0];used.add(pick.id);
-      const name=pick.name;const parts=name.split(' ',1);
-      const first=parts[0];const last=parts[1]||'';
+      const name=String(pick.name||'').trim();
+      const parts=name.split(/\s+/);
+      const first=parts[0]||'Player';
+      const last=parts.slice(1).join(' ')||parts[0];
       const bars=deriveBars(sp,pick.overall);
       roster.push({id:pick.id,pos:sp,first,last,age:25,origin:'historical',source:'https://github.com/JenZiMiBruh/nfl-history-fbgm',ratings:{speed:bars[0],strength:bars[1],skill:bars[2],stamina:bars[3]}});
+     }
+     // Fill any null slots with remaining players instead of leaving gaps.
+     const remaining=allPlayers.filter(c=>!used.has(c.id));
+     for(let i=0;i<roster.length&&remaining.length;i++){
+      if(roster[i]!==null)continue;
+      const c=remaining.shift();used.add(c.id);
+      const name=String(c.name||'').trim();
+      const parts=name.split(/\s+/);
+      const first=parts[0]||'Player';
+      const last=parts.slice(1).join(' ')||parts[0];
+      const bars=deriveBars(slots[i],c.overall);
+      roster[i]={id:c.id,pos:slots[i],first,last,age:25,origin:'historical',source:'https://github.com/JenZiMiBruh/nfl-history-fbgm',ratings:{speed:bars[0],strength:bars[1],skill:bars[2],stamina:bars[3]}};
      }
      while(roster.length<24)roster.push(null);
      const pack={version:1,year:d.season,teamUid:uid,teamName:club,coverage:'historical',imported:true,source:'https://github.com/JenZiMiBruh/nfl-history-fbgm',ratingsMethod:'NFL roster archive; ratings derived from career overall.',players:roster.slice(0,24)};
