@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { execFileSync } from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 
 function load(root){
   runInNewContext(readFileSync(new URL('./historical-moments.js', import.meta.url), 'utf8'), { window: root });
@@ -116,6 +118,7 @@ test('college scenario team identities match the pinned native Teams_CO database
 
 import {menuDOM} from './menu-dom-fixture.mjs';
 test('moment setup from default exhibition to one-shot controller state',async()=>{
+ const fixture=JSON.parse(execFileSync('python3',[fileURLToPath(new URL('./test-college-moment-rosters.py',import.meta.url)),'--fixture'],{encoding:'utf8'}));
  for(const scenario of load({}).listCatalog()){
   const root=menuDOM(),fix={away_team:142,home_team:36},master={gmlteamlist:[]};
   const g={gmlexhibition:true,rbCollegeExhibition:true,gmlexh_fix:fix,gmlexh_roster_p0:[],gmlexh_roster_p1:[]};
@@ -146,25 +149,29 @@ test('moment setup from default exhibition to one-shot controller state',async()
   for(const name of ['nfl-history','imported-rosters','historical-exhibition','exhibition-year-ui'])
    runInNewContext(readFileSync(new URL('./'+name+'.js',import.meta.url),'utf8'),{window:root});
   const ui=root.RBUExhibitionYearUI,clubs=root.RBUNFLHistory.clubs();
+  root.RBUImportedRosterIndex=fixture.index;root.RBUCollegeMomentVariants=fixture.variants;
+  root.gml_Script_btn_click_Exhibition_Play=play;
   if(scenario.sport==='nfl'){
    root.RBUNFLRosterIndex={[scenario.year]:clubs.map(club=>Array.from({length:24},(_,i)=>[club+i,'First Last'+i,'Last'+i,35]))};
   }else for(const t of Object.values(scenario.teams))master.gmlteamlist.push({...t,name:t.name.replace('Appalachian','App')});
   assert.ok(ui.queueMoment(scenario));tick();play();assert.equal(started,0);
   await new Promise(resolve=>setImmediate(resolve));tick();
+  assert.equal(ui.momentStatus().phase,'ready',ui.momentStatus().message);
+  assert.equal(g.gmlexh_roster_p0.length,24);assert.equal(g.gmlexh_roster_p1.length,24);
   if(scenario.sport==='nfl'){
-   assert.equal(ui.momentStatus().phase,'ready',ui.momentStatus().message);
-   assert.equal(g.gmlexh_roster_p0.length,24);assert.equal(g.gmlexh_roster_p1.length,24);
    assert.equal(fix.away_team,900000+clubs.indexOf(scenario.teams.away.club));
    assert.equal(fix.home_team,900000+clubs.indexOf(scenario.teams.home.club));
   }else{
-   assert.equal(ui.momentStatus().phase,'missing',ui.momentStatus().message);
-   play();assert.equal(started,0);ui.acceptCurrent();
+   assert.equal(fix.away_team,scenario.teams.away.uid);
+   assert.equal(fix.home_team,scenario.teams.home.uid);
+   assert.ok(g.gmlexh_roster_p0.every(p=>p.rb_expansion_historical_key));
+   if(scenario.id==='college-2018-cfp-national-championship')assert.equal(g.gmlexh_roster_p1[0].fname+' '+g.gmlexh_roster_p1[0].lname,'Tua Tagovailoa');
   }
-  play();assert.equal(started,1);
+  tick();assert.equal(started,1);assert.equal(ui.momentStatus().phase,'launching');
   const c={gmlteam:[{uid:fix.away_team},{uid:fix.home_team}],gmlteam_score:[0,0]};
   assert.equal(ui.beginMoment(c),true);assert.equal(ui.beginMoment(c),false);
   assert.equal(c.gmlstate,2);assert.equal(c.gmlpossession,master.gmlplayerteamindex);
-  assert.ok(c.gmlminutes*60+c.gmlseconds>0);
+  assert.equal(c.gmlminutes*60+c.gmlseconds,scenario.clockSeconds);assert.equal(c.gmlscrimmage,scenario.fieldPosition-50);assert.equal(c.gmldown,scenario.down);assert.equal(c.gmlyards,scenario.distance);
   if(scenario.id==='nfl-super-bowl-xlii-giants-drive')assert.deepEqual([...c.gmlteam_score,c.gmlquarter,c.gmlminutes,c.gmlseconds,c.gmldown,c.gmlyards,c.gmlscrimmage],[10,14,4,2,39,1,10,-33]);
  }
 });

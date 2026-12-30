@@ -41,6 +41,9 @@ jobs:
       - run: python3 expansion/test-nfl-history-rosters.py
       - run: python3 expansion/test-historical-exhibition.py
       - run: python3 expansion/test-college-official.py
+      - run: python3 expansion/test-college-moment-rosters.py
+      - run: python3 expansion/test-cfb-century.py
+      - run: node --test expansion/cfb-century.test.mjs
       - run: python3 expansion/test-master-teams.py
       - run: node --test expansion/asset-registry.test.mjs
       - run: node --test expansion/cfp-rankings.test.mjs

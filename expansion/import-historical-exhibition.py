@@ -103,6 +103,7 @@ def slug(s):
 FULL_POSITIONS=[("OUTSIDE LINEBACKER","OLB"),("INSIDE LINEBACKER","ILB"),("MIDDLE LINEBACKER","MLB"),("DEFENSIVE TACKLE","DL"),("DEFENSIVE END","DL"),("DEFENSIVE LINEMAN","DL"),("DEFENSIVE LINE","DL"),("NOSE TACKLE","DL"),("OFFENSIVE TACKLE","OL"),("OFFENSIVE GUARD","OL"),("OFFENSIVE LINEMAN","OL"),("OFFENSIVE LINE","OL"),("RUNNING BACK","RB"),("WIDE RECEIVER","WR"),("TIGHT END","TE"),("QUARTERBACK","QB"),("FULLBACK","RB"),("HALFBACK","RB"),("CORNERBACK","DB"),("DEFENSIVE BACK","DB"),("FREE SAFETY","S"),("STRONG SAFETY","S"),("SAFETY","S"),("LINEBACKER","OLB"),("PLACEKICKER","K"),("PUNTER","P"),("KICKER","K"),("CENTER","OL"),("GUARD","OL"),("TACKLE","OL")]
 def pos(raw,group=""):
     raw=str(raw or "").upper().strip()
+    raw={"PK/P":"K/P","P/PK":"P/K","K/P":"K/P","P/K":"P/K"}.get(raw,raw)
     if raw in POSITIONS:return raw
     for name,code in FULL_POSITIONS:
         if name in raw:return code
@@ -129,25 +130,31 @@ def extract(rows,year,kind):
         cl=age(r.get("year") if kind=="cfbd" else r.get("class_standing"))
         out[school_key(school)].setdefault(ident,[kind+":"+ident,first,last,p,cl])
     return out
-def lineup(pool):
+def lineup(pool, preferred=(), preferred_slots=None):
     # Maximum bipartite assignment prevents scarce-position collisions.
     # Prefer actual recorded starts/appearances when available, not invented stats.
+    priority={slug(name):i for i,name in enumerate(preferred)}
     candidates={}
     for i,slot in enumerate(SLOTS):
         eligible=[r for r in pool.values() if r[3] in ALIASES[slot]]
-        eligible.sort(key=lambda r:(-int(r[5] if len(r)>5 else 0),-int(r[6] if len(r)>6 else 0),ALIASES[slot].index(r[3]),-r[4],r[2].casefold(),r[1].casefold(),r[0]))
+        eligible.sort(key=lambda r:(priority.get(slug(r[1]+r[2]),len(priority)),-int(r[5] if len(r)>5 else 0),-int(r[6] if len(r)>6 else 0),ALIASES[slot].index(r[3]),-r[4],r[2].casefold(),r[1].casefold(),r[0]))
         candidates[i]=eligible
-    owner={};chosen={}
+    owner={};chosen={};locked=set()
+    for pos,name in (preferred_slots or {}).items():
+        i=SLOTS.index(pos)
+        row=next((r for r in candidates[i] if slug(r[1]+r[2])==slug(name)),None)
+        if row is None or row[0] in owner:return None
+        owner[row[0]]=i;chosen[i]=row;locked.add(i)
     def assign(i,seen):
         for r in candidates[i]:
             pid=r[0]
             if pid in seen:continue
             seen.add(pid)
-            if pid not in owner or assign(owner[pid],seen):
+            if pid not in owner or (owner[pid] not in locked and assign(owner[pid],seen)):
                 owner[pid]=i;chosen[i]=r;return True
         return False
     for i in sorted(range(len(SLOTS)),key=lambda i:(len(candidates[i]),i)):
-        if not assign(i,set()):return None
+        if i not in locked and not assign(i,set()):return None
     return [[chosen[i][0],chosen[i][1],chosen[i][2],chosen[i][4]] for i in range(len(SLOTS))]
 def add_alltime_pool(target,uid,year,source,pool):
     # Keep all source-backed players, not just the 24 chosen for season play.
@@ -169,6 +176,24 @@ def write_alltime_pools(output,pools):
         rows=list(bucket.values())
         if rows:(folder/(str(uid)+".json")).write_text(json.dumps({"version":1,"teamUid":uid,"players":rows},ensure_ascii=True,separators=(",",":")),encoding="utf-8")
     print("All-time source candidate pools:",len(pools),"teams;",sum(len(b) for b in pools.values()),"player-season-position records")
+
+def moment_college_rows(path=None):
+    p=Path(path) if path else Path(__file__).with_name("data")/"college-moment-rosters.json"
+    if not p.exists():return []
+    data=json.loads(p.read_text(encoding="utf-8"))
+    if data.get("version")!=1 or not isinstance(data.get("seasons"),list):raise ValueError("Invalid official moment roster snapshot")
+    return data["seasons"]
+
+def replace_pool(alltime,uid,year,source,pool):
+    # Official/season-specific NCAA fields outrank the provider's prior-era
+    # roster index, which can incorrectly contain players from later years.
+    alltime[uid]={key:row for key,row in alltime[uid].items() if key[0]!=year}
+    add_alltime_pool(alltime,uid,year,source,pool)
+
+def put_lineup(index,counts,uid,record):
+    year=record[0]
+    if not any(r[0]==year for r in index[uid]):counts[year]+=1
+    index[uid]=[r for r in index[uid] if r[0]!=year]+[record]
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--game",required=True,type=Path);p.add_argument("--output",required=True,type=Path);p.add_argument("--start",type=int,default=2025);p.add_argument("--end",type=int,default=2004);a=p.parse_args()
@@ -194,10 +219,13 @@ def main():
             for key,pool in rosters.items():
                 if key not in teams:continue
                 uid,name=teams[key]
-                add_alltime_pool(alltime,uid,year,NCAA_HISTORY+"ncaa_mfb_rosters/ncaa_mfb_rosters_"+str(year)+".csv.gz",pool)
-                if any(r[0]==year for r in index[uid]):continue
+                source=NCAA_HISTORY+"ncaa_mfb_rosters/ncaa_mfb_rosters_"+str(year)+".csv.gz"
                 players=lineup(pool)
-                if players:index[uid].append([year,name,"ncaa-history",players]);counts[year]+=1
+                if players:
+                    replace_pool(alltime,uid,year,source,pool)
+                    put_lineup(index,counts,uid,[year,name,"ncaa-history",players,source])
+                else:
+                    add_alltime_pool(alltime,uid,year,source,pool)
     # Official school athletic roster archives (Division II and lower). The
     # compact cache is refreshed separately by import-college-official.py.
     official_details=[]
@@ -213,12 +241,14 @@ def main():
         pool,raw,missing=official_pool(season)
         add_alltime_pool(alltime,uid,year,source,pool)
         entry["players"]=raw;entry["validPositions"]=len(pool);entry["missingPositions"]=missing
-        if any(r[0]==year for r in index[uid]):
-            entry["complete"]=True;entry["note"]="Season already covered by CFBD/NCAA source";continue
+        existing=next((r for r in index[uid] if r[0]==year),None)
         players=lineup(pool)
-        if players:
-            index[uid].append([year,name,"official-school",players]);counts[year]+=1
+        if players and (not existing or existing[2]=="cfbd"):
+            replace_pool(alltime,uid,year,source,pool)
+            put_lineup(index,counts,uid,[year,name,"official-school",players,source])
             entry["complete"]=True;entry["note"]="Imported complete 24-slot lineup"
+        elif existing:
+            entry["complete"]=True;entry["note"]="Season already covered by higher-priority NCAA source"
         else:
             for slot in SLOTS:
                 if not any(r[3] in ALIASES[slot] for r in pool.values()):entry["missingSlots"].append(slot)
@@ -232,6 +262,21 @@ def main():
             if any(r[0]==2025 for r in index[uid]):continue
             players=lineup(pool)
             if players:index[uid].append([2025,name,"ncaa",players]);counts[2025]+=1
+    moment_coverage=[];moment_variants={}
+    for season in moment_college_rows():
+        year=season["year"];team=season["team"];source=season["source"];key=school_key(team)
+        if year not in years:continue
+        if key not in teams or int(teams[key][0])!=season["teamUid"]:raise ValueError("Historic native team mapping changed: "+team)
+        uid,name=teams[key];pool,raw,missing=official_pool(season)
+        players=lineup(pool,season.get("preferred",[]),season.get("preferredSlots"))
+        if not players:raise ValueError("Incomplete official moment roster: "+team+" "+str(year))
+        put_lineup(index,counts,uid,[year,name,"official-moment",players,source])
+        replace_pool(alltime,uid,year,source,pool)
+        moment_coverage.append({"year":year,"team":name,"uid":uid,"source":source,"eligiblePlayers":len(pool),"rawPlayers":raw,"positionUnmapped":missing})
+        if uid==138 and year==2017:
+            variant=lineup(pool,season.get("preferred",[]),{**season.get("preferredSlots",{}),"QB":"Tua Tagovailoa"})
+            if not variant or slug(variant[0][1]+variant[0][2])!="tuatagovailoa":raise ValueError("Missing official Tua QB variant")
+            moment_variants["college-2018-cfp-national-championship"]=[uid,year,name,source,variant]
     index={str(uid):sorted(rows,key=lambda r:-r[0]) for uid,rows in index.items() if rows}
     if not index or any(counts[y]==0 for y in years if y>=2020):raise SystemExit("Regression: recent season has no complete lineups")
     coverage={str(y):dict(Counter(divisions.get(int(uid),"Other") for uid,rows in index.items() if any(r[0]==y for r in rows))) for y in years}
@@ -241,13 +286,14 @@ def main():
         row=official_summary.setdefault(str(entry["year"]),{"seasons":0,"complete":0,"incomplete":0,"missingPositions":0})
         row["seasons"]+=1;row["complete" if entry["complete"] else "incomplete"]+=1;row["missingPositions"]+=entry["missingPositions"]
     manifest={"requestedYears":years,"nativeDivisionCounts":coverage,"nativeTeams":dict(Counter(divisions.values())),"supplementErrors":errors,
-        "officialCollegeSources":{"description":"Official school athletic roster archives (Sidearm pages) with verified season titles. Complete means a full 24-slot native lineup was imported or the season was already covered.","summary":official_summary,"seasons":official_details}}
+        "officialMomentRosters":moment_coverage,"officialCollegeSources":{"description":"Official school athletic roster archives (Sidearm pages) with verified season titles. Complete means a full 24-slot native lineup was imported or the season was already covered.","summary":official_summary,"seasons":official_details}}
     a.output.parent.mkdir(parents=True,exist_ok=True)
     a.output.with_name("historical-roster-coverage.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
     print("Historical roster division coverage (native alignment):",json.dumps(coverage,sort_keys=True))
     if errors:print("Supplement download issues:",json.dumps(errors))
     a.output.parent.mkdir(parents=True,exist_ok=True)
     a.output.write_text("window.RBUImportedRosterIndex="+json.dumps(index,ensure_ascii=True,separators=(",",":"))+";\n",encoding="utf-8")
+    a.output.with_name("expansion-college-moment-variants.js").write_text("window.RBUCollegeMomentVariants="+json.dumps(moment_variants,ensure_ascii=True,separators=(",",":"))+";\n",encoding="utf-8")
     write_alltime_pools(a.output.parent,alltime)
     print("Historical exhibition import:",sum(counts.values()),"lineups across",len(index),"native teams;",dict(sorted(counts.items())))
 if __name__=="__main__":main()

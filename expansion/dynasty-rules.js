@@ -101,7 +101,13 @@
  }
  function queueAlignmentPreset(id,api=root.RBC27Realignment){
   if(!active()||state().mode!=='custom')return {ok:false,reason:'Apply Custom Rules first.'};
-  const plan=alignmentPlan(id,api?.manualChoices?.());
+  return queuePlan(alignmentPlan(id,api?.manualChoices?.()),api);
+ }
+ function queueHistoricalPreset(year,conference,api=root.RBC27Realignment){
+  if(!active()||state().mode!=='custom')return {ok:false,reason:'Apply Custom Rules first.'};
+  return queuePlan(root.RBUCFBCentury?.historicalPlan?.(year,conference,api?.manualChoices?.())||{ok:false,reason:'History archive unavailable.'},api);
+ }
+ function queuePlan(plan,api){
   if(!plan.ok)return plan;
   if(!plan.moves.length)return {ok:true,count:0};
   const queued=[];
@@ -221,6 +227,8 @@ dialog.rbu-league-pixel ::-webkit-scrollbar-thumb{background:#53658f;border:2px 
   function conferences(){
    const choices=root.RBC27Realignment?.manualChoices?.();
    const p=section('CONFERENCE REALIGNMENT','Browse current membership and queue a school move for the next offseason. Choose a preset or move individual schools in Custom Rules.');
+   const archive=root.RBUCFBCentury;
+   if(archive?.years().length)button(p,'BROWSE HISTORICAL CONFERENCES',()=>archive.open({year:year('college')}));
    if(!choices?.teams?.length||!choices?.conferences?.length){add(p,'p','Conference moves are unavailable in this save.');return;}
    const presets=select(p,'Conference preset (next offseason)',[['','Choose preset'],...alignmentPresets.map(x=>[x.id,x.label])],'');
    const presetInfo=add(p,'p','Select a preset to preview moves.',{color:muted,lineHeight:'1.5'});
@@ -235,6 +243,22 @@ dialog.rbu-league-pixel ::-webkit-scrollbar-thumb{background:#53658f;border:2px 
     presetInfo.textContent=!presets.value?'Select a preset to preview moves.':!plan.ok?plan.reason:plan.moves.length?plan.moves.length+' moves: '+plan.moves.map(m=>m.name).join(', ')+'. Restores '+plan.memberCount+' members of the selected conference only.':'Conference already matches this preset.';
    }
    presets.addEventListener('change',previewPreset);previewPreset();
+   if(archive?.years().length){
+    const historicalYear=select(p,'Historical season',archive.years().map(y=>[y,String(y)]),archive.years().includes(year('college'))?year('college'):archive.years()[0]);
+    const historicalConference=select(p,'Historical conference',[], '');
+    const historicalInfo=add(p,'p','',{color:muted,lineHeight:'1.5'});
+    const queueHistorical=button(p,'QUEUE HISTORICAL ALIGNMENT',()=>{
+     const result=queueHistoricalPreset(Number(historicalYear.value),historicalConference.value);
+     show(2);status.textContent=result.ok?result.count+' historical school moves queued for the offseason.':result.reason;
+    },true);
+    function historicPreview(){
+     const y=Number(historicalYear.value),conf=historicalConference.value,plan=archive.historicalPlan(y,conf,root.RBC27Realignment?.manualChoices?.());
+     queueHistorical.disabled=!plan.ok||!plan.moves.length||state().mode!=='custom';
+     historicalInfo.textContent=conf?archive.members(y,conf).length+' observed members • '+(plan.ok?(plan.moves.length?plan.moves.map(m=>m.name).join(', '):'Already matches.'):plan.reason):'Choose a conference.';
+    }
+    function historicalOptions(){historicalConference.replaceChildren();for(const c of archive.conferences(Number(historicalYear.value))){const o=add(historicalConference,'option',c);o.value=c;}historicPreview();}
+    historicalYear.addEventListener('change',historicalOptions);historicalConference.addEventListener('change',historicPreview);historicalOptions();
+   }
    const sorted=choices.teams.slice().sort((a,b)=>a.name.localeCompare(b.name));
    const confs=choices.conferences.slice().sort((a,b)=>a.name.localeCompare(b.name));
    const name=id=>confs.find(c=>c.id===id)?.name||'Conference '+id;
@@ -301,5 +325,5 @@ dialog.rbu-league-pixel ::-webkit-scrollbar-thumb{background:#53658f;border:2px 
   timer=root.setInterval(()=>{if(!canOpen())close();},250);
   return true;
  }
- root.RBUDynastyRules={timeline,year,state,set,active,finishSetup,needsSetup:()=>setupPending,markSetup:()=>{setupPending=true;},nflOT,collegeEra,collegeOvertime,collegeOtPatChoice,collegeOtForcedTwo,collegeOtShootout,canOpen,open,close,alignmentPlan,queueAlignmentPreset};
+ root.RBUDynastyRules={timeline,year,state,set,active,finishSetup,needsSetup:()=>setupPending,markSetup:()=>{setupPending=true;},nflOT,collegeEra,collegeOvertime,collegeOtPatChoice,collegeOtForcedTwo,collegeOtShootout,canOpen,open,close,alignmentPlan,queueAlignmentPreset,queueHistoricalPreset};
 })(window);

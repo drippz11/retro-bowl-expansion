@@ -5,10 +5,8 @@
 (function(root){
  function counts(){
   const result=new Map();
-  const add=(uid,y)=>{if(Number.isInteger(y)&&y>=2009&&y<2026){if(!result.has(y))result.set(y,new Set());result.get(y).add(Number(uid));}};
-  root.RBUImportedRosters?.ensureFbgmIndex?.();
+  const add=(uid,y)=>{if(Number(uid)<900000&&Number.isInteger(y)&&y>=2009&&y<2026){if(!result.has(y))result.set(y,new Set());result.get(y).add(Number(uid));}};
   for(const [uid,rows] of Object.entries(root.RBUImportedRosterIndex||{}))for(const row of rows)add(uid,row[0]);
-  for(const [uid,rows] of Object.entries(root.RBUNFLFBGMRosterIndex||{}))for(const row of rows)add(uid,row[0]);
   for(const p of root.RBUHistoricalPacks||[])add(p.teamUid,p.year);
   return result;
  }
@@ -18,7 +16,7 @@
   if(!years().includes(year))return null;
   const curated=(root.RBUHistoricalPacks||[]).find(p=>p.teamUid===uid&&p.year===year&&p.coverage==='historical');
   const imported=root.RBUImportedRosters?.available(uid).find(p=>p.year===year);
-  const pack=curated||imported;
+  const pack=root.RBUImportedRosters?.collegePack?.(uid,year)||curated||imported;
   if(!pack||pack.coverage!=='historical')return null;
   try{return root.RBUHistoricalExhibition.validate(pack).players;}catch(_){return null;}
  }
