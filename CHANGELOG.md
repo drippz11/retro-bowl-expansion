@@ -1,3 +1,9 @@
+## V0.8.2 — Play clock and referee cutaway
+
+- Replaced the broken penalties overlay with a real modal dialog, with saved random flag frequency, play-clock controls and referee cutaway toggle. Failed opens retain the feature guide.
+- Added 40-second default / 25-second optional visible pre-snap clock for supported offline ordinary human-offense formations. Expiry enforces delay of game (five yards or half-distance), repeats the down and requests a forced native formation at the new spot, resetting to 25 seconds. The clock stops on snap, pauses with the native pause menu and avoids practice, historical scenarios, CFL and online games.
+- Added original pixel referee zoom-in and penalty explanation for dead-ball calls. Native gameplay/browser playtesting is still required.
+
 ## V0.8.1 — NFL historical data pack and dead-ball officiating
 
 - Added an attributed nflverse factual data snapshot: 6,771 schedule records and 6,401 actual draft picks from 2002–2026. Explore Features → NFL History Archive offers season/team filters and past scores; Franchise Central links to the archive. Historical results remain separate from save results.
