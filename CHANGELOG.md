@@ -1,3 +1,9 @@
+## Unreleased — live dead-ball penalties, phase 1
+
+- Wired false starts and defensive encroachment to the existing native `gameplay.beforeSnap` modifier: the snap has its adjusted line of scrimmage, down and distance before formation setup. Only live human-offense, offline ordinary plays are eligible; practice, Historic Moments, forced relineups and known CFL games remain unaffected.
+- Added original animated yellow flag and penalty announcement, adjustable frequency and on/off, Explore Features → Penalties, and in-memory broadcast-event logging. One outcome per unique formation, with half-distance and defensive first-down enforcement.
+- Added eight automated tests for enforcement, settings, scope, duplicate protection and flag display. Browser/native game tests remain required. Live-ball fouls, CPU simulated possession, accept/decline, actual referee sprites and season penalties statistics are not implemented in this phase.
+
 ## Historical NFL data import (fbgm)
 
 - Added `expansion/import-nfl-fbgm.py` to selectively import NFL seasons 2002-2026 from the JenZiMiBruh/nfl-history-fbgm reference: per-team 24-player rosters with ratings derived from career overall ratings, plus team uniform colors and logo eras.
