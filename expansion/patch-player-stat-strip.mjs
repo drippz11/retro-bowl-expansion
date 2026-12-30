@@ -48,4 +48,23 @@ s=s.replace(playerDraw,playerDraw+`
   } catch (_) {}
 `);
 
+
+const profileAnchor='  rb_dynasty_profile_draw(_inst,_other);';
+if(s.split(profileAnchor).length!==2)throw Error('Native full profile anchor changed');
+s=s.replace(profileAnchor,profileAnchor+`
+  try {
+    var rbApi=window.RBUPlayerAbilities;
+    var rbId=ds_map_exists(_inst.gmlpmap,'rb_ability_id')?ds_map_find_value(_inst.gmlpmap,'rb_ability_id'):null;
+    var rbProfile=rbId!=null?rbApi?.profileAbilities?.(rbId):null;
+    if(rbProfile?.abilities?.length){
+      var rbLabel=rbProfile.gamebreaker?'X-FACTOR: '+rbProfile.gamebreaker.ability.toUpperCase():rbProfile.abilities.some(a=>a.tier==='gold')?'SUPERSTAR':'ABILITIES';
+      draw_set_font(global.gmlfnt_small_flex);
+      draw_set_halign(1);draw_set_valign(1);
+      draw_set_color(rbProfile.gamebreaker?16777215:make_color_rgb(239,195,76));
+      draw_text((Number(display_get_gui_width())||480)/2,12,rbLabel);
+      draw_set_color(16777215);draw_set_halign(0);draw_set_valign(0);
+    }
+  } catch (_) {}
+`);
+
 writeFileSync(p,s);
