@@ -225,7 +225,7 @@ dialog.rbu-franchise-pixel *{box-sizing:border-box;font-family:RBUBoot,monospace
   const foot=h('footer',null,'fr-foot');shell.appendChild(foot);
   const msg=h('div','','fr-msg');msg.setAttribute('role','status');foot.appendChild(msg);
   const actions=h('div','fr-row');foot.appendChild(actions);
-  const tabs=['HOME','SCHEDULE','STANDINGS','ROSTER','DEPTH CHART','CONTRACTS','SALARY CAP','FRANCHISE SETUP'];
+  const tabs=['HOME','SCHEDULE','STANDINGS','ROSTER','DEPTH CHART','CONTRACTS','SALARY CAP','DYNASTY','FRANCHISE SETUP'];
   let active=Math.max(0,tabs.indexOf(String(startTab||'HOME').toUpperCase()));
   let posFilter='',searchTerm='';
   function close(){if(timer!==null){root.clearInterval(timer);timer=null;}const old=panel;panel=null;if(old&&old.open)old.close();old?.remove?.();}
@@ -392,7 +392,7 @@ dialog.rbu-franchise-pixel *{box-sizing:border-box;font-family:RBUBoot,monospace
    tabs.forEach((t,i)=>{if(!nav.querySelector('[data-tab="'+t+'"]')){const b=h('button',t);b.type='button';b.setAttribute('data-tab',t);b.onclick=()=>{msg.textContent='';render(tabs.indexOf(t));};nav.appendChild(b);}});
    nav.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===active)));
    current();
-   const tab=tabs[active];if(tab==='HOME')renderHome();else if(tab==='SCHEDULE')renderSchedule();else if(tab==='STANDINGS')renderStandings();else if(tab==='ROSTER')renderRoster();else if(tab==='DEPTH CHART')renderDepth();else if(tab==='CONTRACTS')renderContracts();else if(tab==='SALARY CAP')renderCap();else renderSetup();
+   const tab=tabs[active];if(tab==='HOME')renderHome();else if(tab==='SCHEDULE')renderSchedule();else if(tab==='STANDINGS')renderStandings();else if(tab==='ROSTER')renderRoster();else if(tab==='DEPTH CHART')renderDepth();else if(tab==='CONTRACTS')renderContracts();else if(tab==='SALARY CAP')renderCap();else if(tab==='DYNASTY'){if(!root.RBC27DynastyIntel?.renderInto||!root.RBC27DynastyIntel.renderInto(main))main.appendChild(h('p','Dynasty Intelligence is not available for this league yet. Load a Coach Mode NFL franchise and try again.','fr-warn'));}else renderSetup();
    const setup=h('button','FRANCHISE SETUP');setup.type='button';setup.onclick=()=>{msg.textContent='';render(tabs.indexOf('FRANCHISE SETUP'));};actions.appendChild(setup);
    const cont=h('button','CLOSE / CONTINUE','primary');cont.type='button';cont.onclick=close;actions.appendChild(cont);
   }

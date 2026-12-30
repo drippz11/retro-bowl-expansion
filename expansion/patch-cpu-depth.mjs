@@ -1,0 +1,13 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+const base=process.argv[2];if(!base)throw Error('Game directory required');
+const FILE='pb7bd4e3a3472db13b75d214aa17f53f420e711eb70e6bb3d8d9df99cff424289.js';
+const path=join(base,'js',FILE);
+let s=readFileSync(path,'utf8');
+if(s.includes('RBC27DynastyIntel&&typeof root.RBC27DynastyIntel.lineupFor'))throw Error('CPU depth patch already applied');
+const anchor="  function lineup(s,id=s.user){\n    const roster=s.teams[id],preferred=lineupChoices(s,id);";
+if(s.split(anchor).length!==2)throw Error('Lineup anchor changed in franchise core');
+const hook="  function lineup(s,id=s.user){\n    if(root&&root.RBC27DynastyIntel&&typeof root.RBC27DynastyIntel.lineupFor==='function'){\n      var rbuIntel=null;try{rbuIntel=root.RBC27DynastyIntel.lineupFor(s,id);}catch(_){}\n      if(Array.isArray(rbuIntel)&&rbuIntel.length)return rbuIntel;\n    }\n    const roster=s.teams[id],preferred=lineupChoices(s,id);";
+s=s.replace(anchor,()=>hook);
+writeFileSync(path,s);
+console.log('Patched franchise core for CPU depth intelligence.');

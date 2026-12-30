@@ -12,7 +12,7 @@ function setup(){
  const master={gmlco_mode:true,gmlqb_mode:0};
  const service=id=>({canOpen:()=>true,open:()=>{calls.push(id);return true;}});
  const root={document,global:{},getComputedStyle:()=>({display:'block',visibility:'visible',opacity:'1'}),room_get_name:()=>current,g_pBuiltIn:{get_current_room:()=>0},
-  RBC27:{master:()=>master,online:()=>online},RBC27CoachMode:{saved:()=>side?{side}:null},RBC27Career:{signedPlayer:()=>signed},RBUDynastyRules:service('rules'),RBURecruitingCentral:service('recruiting'),RBUNFLFranchise:service('franchise'),RBEWorldView:service('world')};
+  RBC27:{master:()=>master,online:()=>online},RBC27CoachMode:{saved:()=>side?{side}:null},RBC27Career:{signedPlayer:()=>signed},RBUDynastyRules:service('rules'),RBURecruitingCentral:service('recruiting'),RBUNFLFranchise:service('franchise'),RBC27DynastyIntel:service('dynasty'),RBEWorldView:service('world')};
  runInNewContext(read('coach-dashboard.js'),{window:root,console});
  return {root,master,document,nodes,calls,nav:root.RBECoachDashboard,room:v=>current=v,side:v=>side=v,online:v=>online=v,signed:v=>signed=v,modal:v=>modal=v};
 }
@@ -20,7 +20,7 @@ test('Coach Mode dashboard routes only relevant tools to college and NFL homes',
  const x=setup(),{nav}=x;
  assert.equal(nav.activeSide(),'college');assert.deepEqual(Array.from(nav.tools('college'),v=>v.id),['rules','recruiting','world']);
  x.side('nfl');assert.equal(nav.activeSide(),null);
- x.room('rm_franchise_hub');assert.equal(nav.activeSide(),'nfl');assert.deepEqual(Array.from(nav.tools('nfl'),v=>v.id),['rules','franchise','world']);
+ x.room('rm_franchise_hub');assert.equal(nav.activeSide(),'nfl');assert.deepEqual(Array.from(nav.tools('nfl'),v=>v.id),['rules','franchise','dynasty','world']);
  for(const room of ['rm_franchise_roster','rm_game','rm_options','rm_exhibition','rm_details']){x.room(room);assert.equal(nav.activeSide(),null);}
  x.room('rm_home');x.side('college');x.signed(true);assert.equal(nav.activeSide(),null);x.signed(false);
  x.master.gmlqb_mode=1;assert.equal(nav.activeSide(),null);x.master.gmlqb_mode=0;x.master.rbHS=true;assert.equal(nav.activeSide(),null);x.master.rbHS=false;

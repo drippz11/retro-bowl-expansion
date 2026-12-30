@@ -61,7 +61,8 @@ test('franchise views compute records, schedule, contracts, cap and depth from n
 });
 test('franchise dashboard has pixel Scorebug UI, real tabs and native options entry',()=>{
  const {F}=setup(),src=read('nfl-franchise.js'),patch=read('patch-broadcast-settings.mjs');
- for(const tab of ['HOME','SCHEDULE','STANDINGS','ROSTER','DEPTH CHART','CONTRACTS','SALARY CAP','FRANCHISE SETUP'])assert.match(src,new RegExp("'"+tab+"'"));
+ for(const tab of ['HOME','SCHEDULE','STANDINGS','ROSTER','DEPTH CHART','CONTRACTS','SALARY CAP','DYNASTY','FRANCHISE SETUP'])assert.match(src,new RegExp("'"+tab+"'"));
+ assert.match(src,/RBC27DynastyIntel\.renderInto\(main\)/);
  assert.match(src,/RBUBoot,monospace/);assert.match(src,/image-rendering:pixelated/);assert.match(src,/border-radius:0!important/);assert.match(src,/rbu-galaxy/);
  assert.match(src,/data-rbu-franchise','central'/);assert.match(src,/C\.toggleStarter\(s,p\.id,nr\)/);assert.match(src,/C\.bench\(s,p\.id,nr\)/);
  assert.doesNotMatch(patch,/slot: "NflFranchise"/);const nav=read("coach-dashboard.js");assert.match(nav,/RBUNFLFranchise\?\.open/);assert.match(nav,/RBUNFLFranchise\?\.canOpen/);

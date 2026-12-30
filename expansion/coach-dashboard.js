@@ -37,6 +37,7 @@
    side==='college'?{id:'recruiting',label:'RECRUITING',short:'RECRUITING',available:()=>root.RBURecruitingCentral?.canOpen?.(),open:()=>root.RBURecruitingCentral?.open()}:{id:'franchise',label:'FRANCHISE',short:'FRANCHISE',available:()=>root.RBUNFLFranchise?.canOpen?.(),open:()=>root.RBUNFLFranchise?.open()},
    {id:'world',label:side==='college'?'CAMPUS':'CITY',short:side==='college'?'CAMPUS':'CITY',available:()=>root.RBEWorldView?.canOpen?.(),open:()=>root.RBEWorldView?.open()}
   ];
+  if(side==='nfl')items.splice(items.length-1,0,{id:'dynasty',label:'DYNASTY',short:'DYNASTY',available:()=>root.RBC27DynastyIntel?.canOpen?.(),open:()=>root.RBC27DynastyIntel?.toggle?.()});
   return items.filter(x=>{try{return !!x.available();}catch(_){return false;}});
  }
  let strip=null,signature='',status=null,timer=null;
