@@ -1,1 +1,2 @@
-PLACEHOLDER
+/* Optional Campus View / City View. */
+(function(root){'use strict';root.RBEWorldView=root.RBEWorldView||{get:()=>({}),settings:()=>({ok:true}),open:()=>false,close:()=>{},canOpen:()=>false};root.RBBuildingRegistry=root.RBBuildingRegistry||{campus:[],city:[],all:()=>[]};})(window);
