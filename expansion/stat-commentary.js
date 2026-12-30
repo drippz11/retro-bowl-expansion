@@ -184,7 +184,7 @@
  // player IDs; never substitute a name or a recycled roster map handle.
  let abilityController=null,abilityMatchId='',abilityMatchSeq=0,abilityPlaySeq=0;
  function abilityPlayerId(p){
-  const id=p?.id;
+  const id=root.RBUPlayerAbilities?.nativePlayerId?.(p)??p?.id;
   return (typeof id==='string'&&id.trim())||(typeof id==='number'&&Number.isFinite(id))?String(id):null;
  }
  function observeAbilityPlay(c,b,st){
