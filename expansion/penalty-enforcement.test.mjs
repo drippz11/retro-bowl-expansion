@@ -75,3 +75,59 @@ test('visible flag and announcement produced by an enforced foul, and can be hid
  assert.equal(notice.children[1].children[0].textContent,'FLAG ON THE PLAY');
  assert.match(notice.children[1].children[1].textContent,/False start/);
 });
+
+
+function timedBoot(options={}){
+ let clock=0,reforms=0,paused=false;const ball={gmlstate:0};
+ const {root,c,api,settings,records}=boot({controller:{gmlkicking:0,...options.controller},root:{performance:{now:()=>clock},RBDefense:{ball:()=>ball},gml_Script_s_is_paused_or_just_unpaused:()=>paused,...options.root}});
+ root.gml_Script_s_set_up_play=(cont,other,force)=>{assert.equal(cont,c);assert.equal(force,true);reforms++;api.beforeSnap(false,{cont,other,force},()=>0);};
+ settings.set({frequency:0,clockSeconds:25});
+ const tick=ms=>{clock+=ms;return api.tick(clock);};
+ const wait=seconds=>{for(let i=0;i<seconds;i++)tick(1000);};
+ return {root,c,api,settings,records,ball,tick,wait,paused:v=>paused=v,reforms:()=>reforms};
+}
+test('delay of game is deterministic, moves the live line back, repeats the down and reforms exactly once',()=>{
+ const {api,c,tick,wait,reforms,records}=timedBoot();
+ api.beforeSnap(false,{cont:c,other:c},()=>0);
+ assert.equal(tick(0),25);wait(24);assert.equal(api.clockStatus(c),1);assert.equal(reforms(),0);
+ wait(1);assert.equal(reforms(),1);assert.equal(c.gmlscrimmage,-30);assert.equal(c.gmlyards,15);assert.equal(c.gmldown,2);
+ assert.equal(c.gmlseconds,30);assert.equal(records.at(-1).kind,'penalty');assert.match(records.at(-1).detail,/Delay of game/);
+ assert.equal(api.clockStatus(c),25);wait(2);assert.equal(reforms(),1);
+});
+test('clock pauses in native pause, stops on snap and ignores play-call relineups',()=>{
+ const {api,c,tick,wait,ball,paused,reforms}=timedBoot();
+ api.beforeSnap(false,{cont:c},()=>0);tick(0);wait(5);
+ assert.equal(api.clockStatus(c),20);
+ api.beforeSnap(false,{cont:c,force:true},()=>0);wait(1);assert.equal(api.clockStatus(c),19);
+ paused(true);wait(20);assert.equal(api.clockStatus(c),19);
+ paused(false);tick(0);ball.gmlstate=3;wait(30);assert.equal(reforms(),0);
+ c.gmldown=3;ball.gmlstate=0;api.beforeSnap(false,{cont:c},()=>0);assert.equal(tick(0),25);
+});
+test('disabled play clock and unsupported contexts never enforce a delay penalty',()=>{
+ const {api,c,settings,tick,wait,reforms}=timedBoot();
+ settings.set({playClock:false});api.beforeSnap(false,{cont:c},()=>0);assert.equal(tick(0),null);wait(30);assert.equal(reforms(),0);
+ settings.set({playClock:true});c.rbExpansionSandbox=true;api.beforeSnap(false,{cont:c},()=>0);wait(30);assert.equal(reforms(),0);
+ assert.equal(api.chance('delay-of-game',{enabled:true,frequency:100}),0);
+});
+test('delay of game uses half distance at the goal line',()=>{
+ const {api}=boot(),e=api.enforce('delay-of-game',{spot:-48,down:3,distance:5,possession:0});
+ assert.equal(e.spot,-49);assert.equal(e.distance,6);assert.equal(e.down,3);assert.equal(e.halfDistance,true);
+});
+test('original referee cutaway is drawn and respects the independent settings toggle',()=>{
+ const ids=new Map(),draws=[];
+ function element(tag){
+  const e={tag,children:[],style:{},appendChild(child){this.children.push(child);if(child.id)ids.set(child.id,child);},setAttribute(){},remove(){if(this.id)ids.delete(this.id);}};
+  if(tag==='canvas')e.getContext=()=>({fillStyle:'',fillRect(...a){draws.push(a);}});
+  return e;
+ }
+ const document={head:element('head'),body:element('body'),createElement:element,createTextNode:text=>({textContent:text}),getElementById:id=>ids.get(id)};
+ const {api,c,settings,tick,wait}=timedBoot({root:{document,setTimeout:()=>1,clearTimeout:()=>{}}});
+ api.beforeSnap(false,{cont:c},()=>0);tick(0);wait(25);
+ const notice=ids.get('rbe-live-penalty');
+ assert.ok(notice.children.some(e=>e.className==='ref-shot'&&e.children[0].tag==='canvas'));
+ assert.ok(draws.length>25);
+ assert.match(notice.children.find(e=>e.className==='call').children[1].textContent,/Delay of game/);
+ settings.set({refereeCloseup:false,frequency:50});
+ c.gmldown=3;c.gmlseconds=13;api.beforeSnap(false,{cont:c},()=>0);
+ assert.ok(!ids.get('rbe-live-penalty').children.some(e=>e.className==='ref-shot'));
+});

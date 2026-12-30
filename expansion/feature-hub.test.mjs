@@ -91,3 +91,22 @@ test('penalty settings are reachable from Explore Features',()=>{
  hub.guide();body.find(e=>e.textContent==='OPEN PENALTIES').click();
  assert.equal(opened,1);assert.equal(body.children.length,0);
 });
+
+test('real penalty settings dialog opens from the modal feature guide and closes cleanly',()=>{
+ const {root,hub,body}=setup();run('expansion-penalty-system.js',root);
+ hub.guide();body.find(e=>e.textContent==='OPEN PENALTIES').click();
+ const dialog=body.find(e=>e.id==='rbps-overlay');
+ assert.ok(dialog);assert.equal(dialog.tagName,'dialog');assert.equal(dialog.open,true);
+ assert.equal(body.find(e=>e.className==='rbe-feature-hub'),null);
+ assert.ok(dialog.find(e=>e.textContent==='Play clock enabled'));
+ assert.ok(dialog.find(e=>e.textContent==='Referee close-up'));
+ dialog.find(e=>e.textContent==='CLOSE').click();
+ assert.equal(body.children.length,0);
+});
+
+test('failed penalty opening leaves the feature guide visible with retry feedback',()=>{
+ const {root,hub,body}=setup();root.RBUPenaltySystem={show:()=>false};
+ hub.guide();body.find(e=>e.textContent==='OPEN PENALTIES').click();
+ assert.ok(body.find(e=>e.textContent==='Could not open penalty settings. Please retry.'));
+ assert.ok(body.find(e=>e.className==='rbe-feature-hub').open);
+});
