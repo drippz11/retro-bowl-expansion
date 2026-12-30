@@ -22,4 +22,30 @@ const hook=`
     } catch (rbuPresentationError) {}
 `;
 s=s.slice(0,pos+anchor.length)+hook+s.slice(pos+anchor.length);
+
+const playerDraw='function gml_Object_obj_player_Draw_0(_inst, _other) {';
+if(s.split(playerDraw).length!==2)throw Error('Native player draw anchor changed');
+s=s.replace(playerDraw,playerDraw+`
+  try {
+    if (_inst.gmlpmap && window.RBC27 && !window.RBC27.online()) {
+      var rbAbility=window.RBUPlayerAbilities?.profileAbilities?.(_inst.id);
+      var rbX=rbAbility?.gamebreaker, rbStar=rbAbility?.abilities?.some(a=>a.tier==='gold');
+      if(rbX||rbStar){
+        var ax=_inst.x, ay=_inst.y+4, ac=rbX?(rbX.active?255:16777215):make_color_rgb(239,195,76);
+        draw_set_alpha(1);
+        if(rbX){
+          draw_line_width_color(ax-4,ay-4,ax+4,ay+4,2,ac,ac);
+          draw_line_width_color(ax+4,ay-4,ax-4,ay+4,2,ac,ac);
+        }else{
+          for(var j=0;j<5;j++){
+            var a=-Math.PI/2+j*2*Math.PI/5,b=a+Math.PI/5,c=a+2*Math.PI/5;
+            draw_line_width_color(ax+5*Math.cos(a),ay+5*Math.sin(a),ax+2*Math.cos(b),ay+2*Math.sin(b),2,ac,ac);
+            draw_line_width_color(ax+2*Math.cos(b),ay+2*Math.sin(b),ax+5*Math.cos(c),ay+5*Math.sin(c),2,ac,ac);
+          }
+        }
+      }
+    }
+  } catch (_) {}
+`);
+
 writeFileSync(p,s);
