@@ -69,5 +69,19 @@ replaceOnce(
       const id=onClock(s),roster=s.teams[id];
       if(!roster)return;
       if(id===s.user)return;`,'auto-hook');
+// 5) Scaled shared-cap draft reserve also covers compensatory picks owned by
+//    the club, so extra rookie salaries are never left unreserved.
+replaceOnce(
+`      if(t.owner===id)due+=remaining(t.club,t.round);
+      if(t.club===id)due-=remaining(t.club,t.round);
+    }
+    return due;
+  }`,
+`      if(t.owner===id)due+=remaining(t.club,t.round);
+      if(t.club===id)due-=remaining(t.club,t.round);
+    }
+    try{var rbuExtra=root&&root.RBC27DynastyIntel&&root.RBC27DynastyIntel.draftReserveExtra;if(typeof rbuExtra==='function')due+=Number(rbuExtra(s,id))||0;}catch(_){}
+    return due;
+  }`,'draftReserve');
 writeFileSync(path,s);
 console.log('Patched franchise core for front-office draft clock and live draft-day trades.');

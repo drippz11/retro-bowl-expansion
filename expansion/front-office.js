@@ -79,11 +79,6 @@
    const p=s.market[idx];
    if(!p||p.retired||Number(p.years)<=0||!psEligible(p))return {ok:false,reason:'not-eligible'};
    if(anywhere(s,p.id)>=0)return {ok:false,reason:'already-rostered'};
-   if(!opts||!opts.force){
-    const active=activeRoster(s.teams[club]||[]);
-    // Practice-squad players do not take an active roster spot or count on the native payroll.
-    if(active.some(q=>q.id===p.id))return {ok:false,reason:'already-rostered'};
-   }
    s.market.splice(idx,1);
    p.rbPracticeSquad=true;p.rbPSClub=club;p.rbPSYear=Number(s.year)||1;p.rbPSSalary=psSalary(p);
    p.salary=1;p.years=2;p.rbLastClub=club;
@@ -148,9 +143,9 @@
    let signed=0;
    for(let club=0;club<32;club++){
     if(club===Number(s.user))continue;
-    const list=psOf(I,club),rng=rngFor(s,'ps:'+Number(s.year)+':'+Number(s.week)+':'+phase+':'+club);
+    const existing=I.practiceSquad[club],rng=rngFor(s,'ps:'+Number(s.year)+':'+Number(s.week)+':'+phase+':'+club);
     const target=2+Math.floor(rng()*3);
-    let have=psClean(list).length;
+    let have=Array.isArray(existing)?psClean(existing).length:0;
     if(have>=target)continue;
     const pendingId=s.rbMarketOffer?.id;
     const pool=(s.market||[]).filter(p=>p&&p.id!==pendingId&&!p.retired&&Number(p.years)>0&&psEligible(p))
@@ -198,7 +193,7 @@
     for(const p of list){
      p.age=(Number(p.age)||23)+1;p.rbPSCareerYears=(Number(p.rbPSCareerYears)||0)+1;
      if(p.retired||p.age>=27||p.rbPSCareerYears>=2){
-      p.rbPracticeSquad=false;p.years=2;p.salary=Math.max(1,round((Number(p.ovr)||60)*0.10));p.rbLastClub=club;
+      p.rbPracticeSquad=false;p.rbFromPracticeSquad=true;p.years=2;p.salary=Math.max(1,round((Number(p.ovr)||60)*0.10));p.rbLastClub=club;
       delete p.rbPSClub;delete p.rbPSYear;delete p.rbPSSalary;
       I.practiceSquad[key]=keep;toMarket(s,p);released++;
       addTx(I,{year,week:0,type:'practice',club,player:p.id,text:'PRACTICE SQUAD: '+clubName(s,club)+' did not retain '+p.name+' ('+p.pos+', '+p.age+'); he returned to free agency.'});
@@ -233,15 +228,18 @@
   }
   function placeOnWaivers(s,club,player,reason){
    if(!s||!player||!Number.isInteger(club)||club<0||club>31)return null;
-   const I=ensure(s),roster=s.teams[club];
+   const I=ensure(s);
+   if(I.waiverWire.some(w=>w&&w.player&&w.player.id===player.id))return null;
+   const roster=s.teams[club];
    if(Array.isArray(roster)){const i=roster.indexOf(player);if(i>=0)roster.splice(i,1);else{const j=roster.findIndex(q=>q&&q.id===player.id);if(j>=0)roster.splice(j,1);}}
    marketRemove(s,player.id);
-   if(I.waiverWire.some(w=>w&&w.player&&w.player.id===player.id))return null;
    const copy=Object.assign({},player);
-   copy.years=Math.max(1,Number(copy.years)||1);copy.salary=Math.max(1,Number(copy.salary)||1);copy.rbLastClub=club;
-   delete copy.rbPracticeSquad;delete copy.rbPSClub;delete copy.rbPSYear;delete copy.rbPSSalary;
+   copy.years=Math.max(1,Number(copy.years)||1);copy.salary=Math.max(1,Number(copy.salary)||1);copy.rbLastClub=club;copy.rbWasWaived=true;
+   delete copy.rbPracticeSquad;delete copy.rbPSClub;delete copy.rbPSYear;delete copy.rbPSSalary;delete copy.rbWaiverClaim;
    const entry={player:copy,fromClub:club,year:Number(s.year)||1,week:Number(s.week)||0,phase:String(s.phase||''),claimKey:syncKey(s),reason:String(reason||'released')};
-   I.waiverWire.unshift(entry);while(I.waiverWire.length>WAIVER_MAX)I.waiverWire.pop();
+   I.waiverWire.unshift(entry);
+   // Overflow clears the oldest pending entry to free agency instead of deleting a player record.
+   while(I.waiverWire.length>WAIVER_MAX){const extra=I.waiverWire.pop();if(extra&&extra.player){const p=extra.player;p.rbWasWaived=true;p.rbLastClub=extra.fromClub;toMarket(s,p);count(I,'waiversUnclaimed');}}
    I.faOrigins[copy.id]=club;count(I,'waiversPlaced');
    addTx(I,{year:s.year,week:s.week,type:'waiver',club,player:copy.id,text:'WAIVERS: '+clubName(s,club)+' placed '+copy.name+' ('+copy.pos+', '+copy.ovr+' OVR) on waivers ('+entry.reason+').'});
    delete I.depth[club];
@@ -274,7 +272,7 @@
    }
    p.years=Math.max(1,Number(p.years)||1);p.salary=Math.max(1,Number(p.salary)||1);
    p.rbWaiverClaimYear=Number(s.year)||1;p.rbWaiverClaimWeek=Number(s.week)||0;p.rbWaiverClaim=true;p.rbLastClub=club;
-   p.rbPracticeSquad=undefined;delete p.rbPracticeSquad;
+   delete p.rbWasWaived;delete p.rbPracticeSquad;delete p.rbPSClub;delete p.rbPSYear;delete p.rbPSSalary;
    roster.push(p);delete I.depth[club];
    I.faOrigins[p.id]=club;count(I,'waiverClaims');
    addTx(I,{year:s.year,week:s.week,type:'claim',club,to:null,player:p.id,text:'WAIVER CLAIM: '+clubName(s,club)+' claimed '+p.name+' ('+p.pos+', '+p.ovr+' OVR) from waivers after '+clubName(s,entry.fromClub)+' released him.'});
@@ -308,6 +306,7 @@
    const I=ensure(s),user=Number(s.user),idx=I.waiverWire.findIndex(w=>w&&w.player&&w.player.id===playerId);
    if(idx<0)return {ok:false,reason:'not-on-waivers'};
    const entry=I.waiverWire[idx],order=waiverOrder(s);
+   if(entry.fromClub===user)return {ok:false,reason:'own-club'};
    for(const club of order){
     if(club===user)break;
     if(club===Number(s.user)||club===entry.fromClub)continue;
@@ -353,11 +352,14 @@
   }
   function executeFreeAgencySigning(s,club,player,contract){
    if(!s||!Number.isInteger(club)||club<0||club>31||!player||player.id==null)return {ok:false,reason:'bad-arguments'};
+   if(player.retired)return {ok:false,reason:'retired'};
    const I=ensure(s);
    const years=Math.max(1,Math.min(4,Number(contract&&contract.years)||termYears(player)));
-   const salary=Math.max(1,round(Number(contract&&contract.salary)||faSalary(s,player,years)));
+   const minSalary=faSalary(s,player,years);
+   const salary=Math.max(1,round(Number(contract&&contract.salary)||minSalary));
+   if(salary<minSalary)return {ok:false,reason:'below-minimum'};
    const terms={years,salary};
-   let from=null,expiring=false;
+   let from=null,expiring=false,compEligible=false;
    const sourceTeam=anywhere(s,player.id);
    if(sourceTeam>=0){
     const roster=s.teams[sourceTeam],found=roster&&roster.find(q=>q&&q.id===player.id);
@@ -365,13 +367,18 @@
     else if(!found||found.retired||Number(found.years)>0)return {ok:false,reason:'player-under-contract'};
     from=sourceTeam;expiring=true;
    }else if(sourceTeam===-2){
+    if(player.retired||Number(player.years)<=0)return {ok:false,reason:'expired-free-agent'};
     from=originOf(s,I,player);
+    // Only genuine expiring free agents earn compensatory picks for a lost club.
+    // Waived, cut and practice-squad players carry ineligibility flags.
+    compEligible=from!=null&&!player.rbWasWaived&&!player.rbWasCut&&!player.rbFromPracticeSquad&&!player.rbWaiverClaim;
    }else{
     // A practice-squad or waiver player cannot be signed as a free agent.
     for(const key of Object.keys(I.practiceSquad||{}))if((I.practiceSquad[key]||[]).some(q=>q&&q.id===player.id))return {ok:false,reason:'on-practice-squad'};
     if(I.waiverWire.some(w=>w&&w.player&&w.player.id===player.id))return {ok:false,reason:'on-waivers'};
     return {ok:false,reason:'unavailable'};
    }
+   if(expiring&&from!=null&&from!==club)compEligible=true;
    const active=activeRoster(s.teams[club]||[]),incoming=Object.assign({},player,{years,salary});
    let cut=null;
    if(contract&&contract.releaseId!=null){
@@ -388,11 +395,12 @@
    if(cut)placeOnWaivers(s,club,cut,'FREE AGENCY');
    const signed=Object.assign({},player,terms,{rbLastClub:club,rbSignedViaFA:true,rbFaLogged:true,rbSignedYear:Number(s.year)||1,rbSignedWeek:Number(s.week)||0});
    delete signed.rbPracticeSquad;delete signed.rbPSClub;delete signed.rbPSYear;delete signed.rbPSSalary;
+   delete signed.rbWasWaived;delete signed.rbWasCut;delete signed.rbFromPracticeSquad;delete signed.rbWaiverClaim;
    s.teams[club].push(signed);
    delete I.depth[club];
    I.faOrigins[signed.id]=club;
    logFa(s,I,signed,from,club,years,salary,from!=null&&from!==club?'move':'retain');
-   if(from!=null&&from!==club)recordFaMove(s,I,signed,from,club,terms,'fa');
+   if(compEligible&&from!=null&&from!==club)recordFaMove(s,I,signed,from,club,terms,'fa');
    count(I,'faSignings');
    addTx(I,{year:s.year,week:s.week,type:'fa',club,to:null,player:signed.id,text:'FREE AGENCY: '+clubName(s,club)+' signed '+signed.name+' ('+signed.pos+', '+signed.ovr+' OVR) to a '+years+'-year $'+salary+'M contract'+(from!=null&&from!==club?' after leaving '+clubName(s,from):'')+'.'});
    return {ok:true,player:signed,from,years,salary};
@@ -467,7 +475,10 @@
    // compensatory picks to the club that lost them.
    for(const p of s.market||[]){
     const b=oldBase[p.id];
-    if(b&&Number.isInteger(Number(b.club))&&p.rbLastClub==null){p.rbLastClub=Number(b.club);I.faOrigins[p.id]=Number(b.club);}
+    if(!b||!Number.isInteger(Number(b.club)))continue;
+    if(p.rbWasWaived||p.rbWasCut||p.rbFromPracticeSquad)continue;
+    if(p.rbLastClub==null)p.rbLastClub=Number(b.club);
+    I.faOrigins[p.id]=Number(b.club);
    }
    const traded=new Set();
    for(const t of Array.isArray(s.rbTrades)?s.rbTrades:[])for(const x of [].concat(t&&t.give||[],t&&t.get||[]))if(x&&x.id!=null)traded.add(x.id);
@@ -635,10 +646,13 @@
   }
 
   // ---- composite draft schedule, compensatory picks and draft-day trades ----
+  let schedS=null,schedKey='',schedValue=null;
   function draftSchedule(s){
    if(!s||!Array.isArray(s.order)||s.order.length!==32)return null;
    const I=s[KEY],year=Number(s.year)||1;
    const comps=(I&&Array.isArray(I.compPicks)?I.compPicks:[]).filter(c=>c&&Number(c.year)===year&&c.awarded&&Number(c.round)>=1&&Number(c.round)<=7);
+   const key=year+'/'+String(s.phase||'')+'/'+s.order.join(',')+'/'+(Array.isArray(s.rbPickTrades)?s.rbPickTrades.map(t=>t&&(t.year+':'+t.round+':'+t.club+':'+t.owner)).join('|'):'')+'/'+comps.map(c=>c.round+':'+c.club+':'+c.ovr+':'+c.playerId).join('|');
+   if(schedS===s&&schedKey===key)return schedValue;
    const slots=[];
    for(let r=1;r<=7;r++){
     for(let k=0;k<32;k++){
@@ -648,6 +662,7 @@
     const rows=comps.filter(c=>Number(c.round)===r).sort((a,b)=>Number(a.club)-Number(b.club)||(Number(b.ovr)||0)-(Number(a.ovr)||0)||a.playerId-b.playerId);
     for(const c of rows){const club=Number(c.club);if(club>=0&&club<32)slots.push({round:r,club,owner:club,slot:32,type:'comp',playerId:c.playerId,reason:c.reason});}
    }
+   schedS=s;schedKey=key;schedValue=slots;
    return slots;
   }
   function draftPickCount(s){
@@ -660,6 +675,19 @@
    const slot=slots[Number(i)];return slot&&Number.isInteger(slot.owner)?slot.owner:null;
   }
   function draftRoundFor(s,i){const slots=draftSchedule(s);const slot=slots&&slots[Number(i)];return slot?slot.round:0;}
+  function draftReserveExtra(s,club){
+   if(!s)return 0;
+   const I=ensure(s),year=Number(s.year)||1,target=club==null?Number(s.user):Number(club),C=core();
+   const comps=(I.compPicks||[]).filter(c=>c&&c.awarded&&Number(c.year)===year&&Number(c.club)===target);
+   if(!comps.length)return 0;
+   let total=0;
+   for(const c of comps){
+    let wage=1;
+    try{const slot=Math.min(223,Math.max(0,(Number(c.round)-1)*32+31));const v=C&&typeof C.pickSalary==='function'?Number(C.pickSalary(s,slot)):NaN;if(Number.isFinite(v)&&v>=0)wage=v;}catch(_){}
+    total+=wage;
+   }
+   return round(total*100)/100;
+  }
   function ownedPick(s,club,year,round,afterSlot){
    const slots=Number(year)===Number(s.year)&&Number(s.phase)==='draft'?draftSchedule(s):null;
    for(let orig=0;orig<32;orig++){
@@ -774,7 +802,6 @@
     const future=[];
     function addFuture(fp){if(fp&&!future.some(x=>x.year===fp.year&&x.round===fp.round&&x.club===fp.club))future.push(fp);}
     if(slot.round<=1){addFuture(f1);addFuture(f3);addFuture(f4);}
-    else if(slot.round===2){addFuture(f2);addFuture(f4);}
     else {addFuture(f2);addFuture(f4);}
     if(!future.length)continue;
     const currentValue=draftPickValue(s,slot.round,slot.slot,year);
@@ -786,7 +813,7 @@
     if(total<currentValue*1.04)continue;
     // Do not let a buyer mortgage an absurd surplus for a late-round pick.
     if(total>currentValue*2.6+150&&chosen.length>1){chosen=chosen.slice(0,1);total=swapValue+draftPickValue(s,chosen[0].round,chosen[0].club%32,chosen[0].year);if(total<currentValue*1.04)continue;}
-    buyers.push({buyer,buyerPick,futurePicks:chosen,swapIndex:bIdx,total});
+    buyers.push({buyer,buyerPick,futurePicks:chosen,total});
    }
    if(!buyers.length)return null;
    buyers.sort((a,b)=>b.total-a.total||a.buyer-b.buyer);
@@ -828,7 +855,7 @@
   return {PS_LIMIT,waiverOrder,placeOnWaivers,processWaivers,claimWaiver,signPracticeSquad,promotePracticeSquad,demoteToPracticeSquad,
    manageCpuPracticeSquads,promotePracticeSquadPlayers,agePracticeSquads,trimMarket,executeFreeAgencySigning,maybeCpuFreeAgency,
    reconcileNativeFreeAgents,computeCompPicks,fifthYearOptions,exerciseFifthYearOption,manageFifthYearOptions,applyTransitionTag,
-   manageCpuTags,draftSchedule,draftPickCount,draftClock,draftRoundFor,draftPickValue,ownedPick,setPickOwner,executeDraftTrade,
+   manageCpuTags,draftSchedule,draftPickCount,draftClock,draftRoundFor,draftReserveExtra,draftPickValue,ownedPick,setPickOwner,executeDraftTrade,
    draftDayCpuTrades,beforeDraftPick,annotateDraftClass,frontOfficeReport,faSalary,fifthYearSalary};
  }
  root.RBC27FrontOfficeCore={attach,version:1};

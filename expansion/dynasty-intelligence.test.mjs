@@ -170,7 +170,7 @@ test('embedded dashboard renders all tabs in a container and uses textContent on
 test('deployment builds patch CPU depth, loads the module before franchise UI and runs the 20-season simulation',()=>{
  const wf=readFileSync(new URL('../.github/workflows/pages.yml',import.meta.url),'utf8'),patch=read('patch-cpu-depth.mjs'),foPatch=read('patch-front-office.mjs');
  assert.match(patch,/RBC27DynastyIntel\.lineupFor/);assert.match(patch,/already applied/);
- assert.match(foPatch,/RBC27DynastyIntel\.draftClock/);assert.match(foPatch,/RBC27DynastyIntel\.beforeDraftPick/);assert.match(foPatch,/already applied/);
+ assert.match(foPatch,/RBC27DynastyIntel\.draftClock/);assert.match(foPatch,/RBC27DynastyIntel\.beforeDraftPick/);assert.match(foPatch,/RBC27DynastyIntel\.draftReserveExtra/);assert.match(foPatch,/already applied/);
  assert.match(wf,/node expansion\/patch-cpu-depth\.mjs site\/retro-bowl-ultimate\/game/);
  assert.match(wf,/node expansion\/patch-front-office\.mjs site\/retro-bowl-ultimate\/game/);
  assert.match(wf,/cp expansion\/front-office\.js site\/retro-bowl-ultimate\/game\/js\/expansion-front-office\.js/);
@@ -367,4 +367,53 @@ test('compensatory picks are added to the draft schedule without disturbing regu
  assert.equal(I.draftClock(state,96),7);assert.equal(I.draftRoundFor(state,96),3);assert.equal(I.draftClock(state,97),state.order[0],'round four starts after the round-three compensatory pick');
  assert.equal(I.draftClock(state,161),9);assert.equal(I.draftRoundFor(state,161),5);assert.equal(I.draftRoundFor(state,225),7);
  assert.equal(I.draftSchedule(state).filter(s=>s.type==='comp').length,2);
+});
+
+test('front-office integrity rejects invalid free agents, protects waivers and counts only true free-agent losses',()=>{
+ const x=setup(),{I,league}=x;const state=league;state.phase='season';state.week=4;const Ist=I.ensure(state);
+ Ist.compLedger=[];Ist.compPicks=[];
+ // Retired, expired and below-minimum market players cannot be signed through the public API.
+ for(const bad of [{id:87010,name:'Retired QB',pos:'QB',age:30,ovr:80,salary:5,years:2,retired:true},{id:87011,name:'Expired QB',pos:'QB',age:28,ovr:80,salary:5,years:0,retired:false}])state.market.push(bad);
+ assert.equal(I.executeFreeAgencySigning(state,0,state.market.find(p=>p.id===87010),{years:2,salary:8}).reason,'retired');
+ assert.equal(I.executeFreeAgencySigning(state,0,state.market.find(p=>p.id===87011),{years:2,salary:8}).reason,'expired-free-agent');
+ const low={id:87012,name:'Underpaid Star',pos:'QB',age:26,ovr:92,salary:8,years:2,retired:false,rbLastClub:1};state.market.push(low);
+ assert.equal(I.executeFreeAgencySigning(state,0,low,{years:3,salary:2}).reason,'below-minimum');
+ assert.ok(state.market.some(p=>p.id===87012)&&!state.teams[0].some(p=>p.id===87012));
+ assert.equal(Ist.compLedger.length,0);
+ // A waived player who clears and signs elsewhere does not earn his old club a compensatory pick.
+ const cut=state.teams[1].find(p=>p.pos==='WR'&&p.id!==87010);cut.id=87002;cut.ovr=86;cut.age=25;cut.years=2;cut.salary=6;
+ assert.ok(I.placeOnWaivers(state,1,cut,'CUT TEST'));
+ state.teams.forEach(r=>r.filter(p=>p.pos==='WR').forEach(p=>{if(p.id!==cut.id)p.ovr=99;}));
+ state.week=5;assert.equal(I.processWaivers(state),0);
+ const cleared=state.market.find(p=>p.id===87002);assert.ok(cleared&&cleared.rbWasWaived,'unclaimed waived player reaches the market with a waiver flag');
+ assert.ok(I.executeFreeAgencySigning(state,0,cleared,{years:2,salary:10}).ok);
+ assert.ok(!Ist.compLedger.some(e=>e.playerId===87002),'waived player is not a compensatory-pick loss');
+ assert.ok(!state.teams[0].some(p=>p.id===87010||p.id===87011));
+ // A practice-squad release is not a compensatory-pick loss either.
+ state.market.push({id:87003,name:'PS Eligible WR',pos:'WR',age:23,ovr:72,salary:2,years:2,retired:false});
+ assert.ok(I.signPracticeSquad(state,2,87003).ok);
+ I.ensure(state).practiceSquad[2].find(p=>p.id===87003).rbPSCareerYears=1;
+ assert.ok(I.agePracticeSquads(state)>=1);
+ const psFree=state.market.find(p=>p.id===87003);assert.ok(psFree&&psFree.rbFromPracticeSquad===true);
+ assert.ok(I.executeFreeAgencySigning(state,0,psFree,{years:2,salary:8}).ok);
+ assert.ok(!Ist.compLedger.some(e=>e.playerId===87003),'practice-squad release is not a compensatory-pick loss');
+ // A user cannot claim his own waived player even when first in waiver order.
+ state.order=Array.from({length:32},(_,i)=>i===0?0:i);
+ const own=state.teams[0].find(p=>p.pos==='TE');own.id=87004;own.years=2;own.salary=2;
+ assert.ok(I.placeOnWaivers(state,0,own,'OWN TEST'));
+ assert.equal(I.claimWaiver(state,87004).reason,'own-club');assert.ok(Ist.waiverWire.some(w=>w.player.id===87004));
+ // Duplicate placement attempts never remove a player who is already on the wire.
+ const dupPlayer={id:87005,name:'Duplicate Wire WR',pos:'WR',age:24,ovr:74,salary:2,years:2,retired:false};
+ state.teams[8].push(dupPlayer);assert.ok(I.placeOnWaivers(state,8,dupPlayer,'FIRST'));
+ const wireCopy=Ist.waiverWire.find(w=>w.player.id===87005).player;state.teams[8].push(wireCopy);
+ assert.equal(I.placeOnWaivers(state,8,wireCopy,'SECOND'),null);
+ assert.ok(state.teams[8].some(p=>p.id===87005),'duplicate request leaves roster untouched');assert.ok(Ist.waiverWire.some(w=>w.player.id===87005));
+ // Waiver overflow clears the oldest entry to the market instead of deleting the player record.
+ Ist.waiverWire=[];const overflow=[];
+ for(let i=0;i<41;i++){const p={id:88000+i,name:'Overflow '+i,pos:'WR',age:25,ovr:60,salary:1,years:2,retired:false};state.teams[8].push(p);overflow.push(p);assert.ok(I.placeOnWaivers(state,8,p,'OVERFLOW'));}
+ assert.equal(Ist.waiverWire.length,40);assert.ok(state.market.some(p=>p.id===88000),'oldest waived player moved to market');
+ for(const p of overflow)assert.ok(Ist.waiverWire.some(w=>w.player.id===p.id)||state.market.some(m=>m.id===p.id),'no overflow player disappears');
+ // Compensatory picks increase the scaled draft reserve for the owning club only.
+ Ist.compPicks=[{year:state.year,round:3,club:7,playerId:1,ovr:82,awarded:true}];
+ assert.ok(I.draftReserveExtra(state,7)>0);assert.equal(I.draftReserveExtra(state,8),0);
 });

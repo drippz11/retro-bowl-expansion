@@ -23,6 +23,7 @@ test('20-season native franchise simulation keeps schedules, rosters, cap, draft
  const coreCode=readFileSync(corePath,'utf8');
  assert.ok(coreCode.includes('RBC27DynastyIntel.lineupFor'),'Build must run patch-cpu-depth.mjs before the simulation test');
  assert.ok(coreCode.includes('RBC27DynastyIntel.beforeDraftPick'),'Build must run patch-front-office.mjs before the simulation test');
+ assert.ok(coreCode.includes('RBC27DynastyIntel.draftReserveExtra'),'Build must run the current patch-front-office.mjs before the simulation test');
  const mods={};let S=null;
  const root={console,setInterval,clearInterval,Date,Math,JSON,RBC27:{online:()=>false,modifiers:name=>mods[name]||(mods[name]={add:(owner,fn)=>{mods[name].fn=fn;}})},RBC27ProLeague:{state:()=>S,team:i=>'Club '+(i+1),code:i=>'T'+(i+1)}};
  root.window=root;createContext(root);runInContext(coreCode,root);

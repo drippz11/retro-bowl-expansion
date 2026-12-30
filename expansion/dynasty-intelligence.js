@@ -233,15 +233,19 @@
      const target=active.slice().sort((a,b)=>(Number(b.salary)||0)-(Number(a.salary)||0)||(Number(a.ovr)||0)-(Number(b.ovr)||0))[0];
      if(!target||Number(target.salary)<=1)break;
      const beforePay=C.payroll(active),idx=roster.indexOf(target);if(idx<0)break;
-     roster.splice(idx,1);marketSafe(s,target);
+     if(FO)FO.placeOnWaivers(s,club,target,'CAP SWAP');else{roster.splice(idx,1);marketSafe(s,target);}
      const base=activeRoster(roster),work=base.slice();
      try{C.fill(s,work);}catch(_){}
      const added=work.slice(base.length).filter(p=>p&&!p.retired);
-     if(!added.length){roster.splice(idx,0,target);const mi=(s.market||[]).findIndex(q=>q&&q.id===target.id);if(mi>=0)s.market.splice(mi,1);break;}
+     function restoreTarget(){
+      if(FO){I.waiverWire=(I.waiverWire||[]).filter(w=>!(w&&w.player&&w.player.id===target.id&&Number(w.fromClub)===Number(club)));roster.splice(idx,0,target);delete I.depth[club];}
+      else{roster.splice(idx,0,target);const mi=(s.market||[]).findIndex(q=>q&&q.id===target.id);if(mi>=0)s.market.splice(mi,1);}
+     }
+     if(!added.length){restoreTarget();break;}
      for(const p of added)roster.push(p);
      if(C.payroll(activeRoster(roster))>=beforePay-0.001){
       for(const p of added){const j=roster.indexOf(p);if(j>=0)roster.splice(j,1);}
-      roster.splice(idx,0,target);const mi=(s.market||[]).findIndex(q=>q&&q.id===target.id);if(mi>=0)s.market.splice(mi,1);break;
+      restoreTarget();break;
      }
      out.capCuts++;
      addTx(I,{year:s.year,week:s.week,type:'release',club,player:target.id,text:'CAP SWAP: '+clubName(s,club)+' replaced '+target.name+' ($'+(target.salary||0)+'M) with a minimum-salary '+target.pos+' to get under the cap.'});
@@ -849,10 +853,10 @@
  function foCall(name,fallback){return function(){const F=FO||initFrontOffice();if(!F||typeof F[name]!=='function')return fallback===undefined?null:fallback;return F[name].apply(null,arguments);};}
  const api={KEY,ensure,sync:syncState,afterWeek,install,canOpen,open,close,toggle,renderInto:container=>openInternal(container),news,transactions,hof,records,hotSeats,identities,evaluateTeam,evaluateAll,computeRankings,lineupFor,planCpuDepth,repairRosters,maybeCpuTrade,tradeCandidates,executeCpuTrade,manageCpuTags,staffNames,coachFor,status:()=>'connected',
   placeOnWaivers:foCall('placeOnWaivers'),processWaivers:foCall('processWaivers'),claimWaiver:foCall('claimWaiver'),waiverOrder:foCall('waiverOrder'),
-  signPracticeSquad:foCall('signPracticeSquad'),promotePracticeSquad:foCall('promotePracticeSquad'),demoteToPracticeSquad:foCall('demoteToPracticeSquad'),manageCpuPracticeSquads:foCall('manageCpuPracticeSquads'),promotePracticeSquadPlayers:foCall('promotePracticeSquadPlayers'),
+  signPracticeSquad:foCall('signPracticeSquad'),promotePracticeSquad:foCall('promotePracticeSquad'),demoteToPracticeSquad:foCall('demoteToPracticeSquad'),manageCpuPracticeSquads:foCall('manageCpuPracticeSquads'),promotePracticeSquadPlayers:foCall('promotePracticeSquadPlayers'),agePracticeSquads:foCall('agePracticeSquads'),trimMarket:foCall('trimMarket'),
   executeFreeAgencySigning:foCall('executeFreeAgencySigning'),maybeCpuFreeAgency:foCall('maybeCpuFreeAgency'),computeCompPicks:foCall('computeCompPicks'),
   fifthYearOptions:foCall('fifthYearOptions'),exerciseFifthYearOption:foCall('exerciseFifthYearOption'),applyTransitionTag:foCall('applyTransitionTag'),
-  draftSchedule:foCall('draftSchedule'),draftPickCount:foCall('draftPickCount',224),draftClock:foCall('draftClock'),draftRoundFor:foCall('draftRoundFor'),beforeDraftPick:foCall('beforeDraftPick'),draftDayCpuTrades:foCall('draftDayCpuTrades'),executeDraftTrade:foCall('executeDraftTrade'),
+  draftSchedule:foCall('draftSchedule'),draftPickCount:foCall('draftPickCount',224),draftClock:foCall('draftClock'),draftRoundFor:foCall('draftRoundFor'),draftReserveExtra:foCall('draftReserveExtra',0),beforeDraftPick:foCall('beforeDraftPick'),draftDayCpuTrades:foCall('draftDayCpuTrades'),executeDraftTrade:foCall('executeDraftTrade'),
   frontOfficeReport:()=>{const s=leagueSt(),F=FO||initFrontOffice();return s&&F?F.frontOfficeReport(s):null;}};
  root.RBC27DynastyIntel=api;root.RBUDynastyIntel=api;
  try{install();}catch(_){}
