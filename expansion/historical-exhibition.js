@@ -18,7 +18,14 @@
    used.add(key);
    Object.assign(players[i],{skin:face.skin,face_y:face.face_y,face_x:face.face_x,face_set:1});
    const id=root.RBC27FaceScans?.rosterId?.(pack.teamUid,players[i].name);
-   if(id && pack.players[i].origin==='historical')players[i].rb_facescan_id=id;
+   if(id && pack.players[i].origin==='historical'){
+    players[i].rb_facescan_id=id;
+    const raw=pack.players[i];
+    root.RBUFaceScans?.register?.(id,{name:players[i].name,first:raw.first,last:raw.last,pos:raw.pos,skin:face.skin,
+     year:raw.selectedSeason??raw.season??(Number.isInteger(pack.year)?pack.year:undefined),
+     teamUid:pack.teamUid,sport:pack.teamUid>=900000&&pack.teamUid<900032?'nfl':'cfb',
+     source:raw.source||pack.source||''});
+   }
   }
   const missing=[];
   const sourcedSkin=i=>pack.players[i].origin==='historical'?root.RBUAppearance?.historicalSkin?.(players[i].name,pack.players[i].pos,pack.players[i].selectedSeason??pack.players[i].season??pack.year):undefined;
