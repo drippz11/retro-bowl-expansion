@@ -15,7 +15,7 @@
  function add(a){const v=validate(a);if(!v)return {ok:false,error:'invalid-ability'};const all=load();if(all.some(x=>x.id===v.id))return {ok:false,error:'duplicate-id'};all.push(v);if(!save(all))return {ok:false,error:'storage-unavailable'};return {ok:true,ability:clone(v)};}
  function remove(id){const all=load();const next=all.filter(x=>x.id!==String(id));if(next.length===all.length)return {ok:false,error:'not-found'};if(!save(next))return {ok:false,error:'storage-unavailable'};return {ok:true};}
  function clear(){save([]);return {ok:true};}
- const CSS='#rbpa-overlay{position:fixed;inset:0;z-index:99967;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.85);font-family:"Press Start 2P",monospace;color:#fff}#rbpa-overlay.rbpa-open{display:flex}.rbpa-panel{background:#2e1a1a;border:3px solid #ff6600;padding:16px;max-width:90vw;max-height:80vh;overflow:auto;border-radius:4px}.rbpa-title{color:#ff6600;font-size:14px;margin-bottom:10px;text-align:center}.rbpa-row{padding:6px 0;border-bottom:1px solid #333;font-size:10px}.rbpa-btn{background:#ff6600;color:#fff;border:none;padding:6px 12px;margin:4px;cursor:pointer;font-family:inherit;font-size:9px;border-radius:2px}';
+ const CSS='#rbpa-overlay{position:fixed;inset:0;z-index:99967;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.85);font-family:"Press Start 2P",monospace;color:#fff}#rbpa-overlay.rbpa-open{display:flex}.rbpa-panel{background:#151922;border:3px solid #e8edf5;padding:16px;max-width:90vw;max-height:80vh;overflow:auto;border-radius:4px}.rbpa-title{color:#f3f5fa;font-size:14px;margin-bottom:10px;text-align:center}.rbpa-row{padding:6px 0;border-bottom:1px solid #333;font-size:10px}.rbpa-btn{background:#c82435;color:#fff;border:none;padding:6px 12px;margin:4px;cursor:pointer;font-family:inherit;font-size:9px;border-radius:2px}';
  function injectCSS(){if(root.document&&root.document.getElementById('rbpa-css'))return;const st=root.document.createElement('style');st.id='rbpa-css';st.textContent=CSS;root.document.head.appendChild(st);}
  function buildUI(){injectCSS();if(root.document.getElementById('rbpa-overlay'))return root.document.getElementById('rbpa-overlay');const o=root.document.createElement('div');o.id='rbpa-overlay';o.innerHTML='<div class="rbpa-panel"><div class="rbpa-title">PLAYER ABILITIES</div><div id="rbpa-body"></div><button class="rbpa-btn" id="rbpa-close">CLOSE</button></div>';root.document.body.appendChild(o);o.querySelector('#rbpa-close').addEventListener('click',close);return o;}
  function refresh(){const o=buildUI(),body=o.querySelector('#rbpa-body');body.replaceChildren();const items=list();for(const a of items){const row=root.document.createElement('div');row.className='rbpa-row';row.textContent=a.name+' — '+a.ability+(a.rating?' ('+a.rating+')':'');body.appendChild(row);}if(!items.length)body.textContent='No abilities yet.';}
@@ -84,10 +84,14 @@
   ctx.save();
   try{
    ctx.translate(Math.round(x),Math.round(y));ctx.scale(scale,scale);
-   ctx.fillStyle='#171923';ctx.fillRect(-3,-1,7,3);ctx.fillRect(-1,-3,3,7);
-   ctx.fillStyle=state.active?'#ffcf46':'#a9b6ca';
-   ctx.fillRect(-2,0,5,1);ctx.fillRect(-1,-1,3,3);ctx.fillRect(0,-2,1,5);
-   ctx.fillStyle='#fff';ctx.fillRect(0,-1,1,1);
+   // Original pixel interpretation of a superstar field indicator.
+   ctx.strokeStyle='#171923';ctx.lineWidth=3;
+   ctx.beginPath();ctx.ellipse(0,0,9,4,0,0,Math.PI*2);ctx.stroke();
+   ctx.strokeStyle=state.active?'#ff343f':'#e5e9f0';ctx.lineWidth=1.5;ctx.stroke();
+   ctx.fillStyle=state.active?'#ff343f':'#e5e9f0';
+   for(let i=-2;i<=2;i++){ctx.fillRect(i-1,i-1,2,2);ctx.fillRect(i-1,-i-1,2,2);}
+   const target=GAMEBREAKERS[state.ability].target;
+   for(let i=0;i<target;i++){ctx.fillStyle=i<state.progress?'#ff343f':'#505660';ctx.fillRect(i*4-target*2,6,3,2);}
    return true;
   }finally{ctx.restore();}
  }
