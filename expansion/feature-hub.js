@@ -69,6 +69,12 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
   const g=add(s,'div',null,'fh-grid');for(const [name,desc,tag,row] of features){const c=card(g,name,desc,tag);btn(c,row==='moments'?'BROWSE MOMENTS':name==='PRACTICE MODE'?'OPEN PRACTICE':name==='TROPHY ROOM'?'OPEN TROPHY ROOM':'OPEN '+name,()=>{if(row==='moments'){close();history();}else if(name==='PRACTICE MODE'){close();root.RBEPracticeMode?.open?.();}else if(name==='TROPHY ROOM'){close();root.RBUTrophyRoom?.open?.();}else native(row);},true);}
   return true;
  }
+ function cancelPreview(){root.RBUExhibitionYearUI?.cancelMoment?.();preview=null;previewBar?.remove();previewBar=null;}
+ function prepareMoment(sc){
+  if(!root.RBUExhibitionYearUI?.queueMoment?.(sc))return false;
+  preview={title:sc.title,situation:sc.custom?'':sc.score.away+'–'+sc.score.home+' • Q'+sc.quarter};
+  return true;
+ }
  function history(){
   const api=moments(),s=screen('HISTORIC MOMENTS','EXTRAS / FOOTBALL ARCHIVE');if(!s)return false;
   add(s,'p','Choose a moment, then press Play Game. Season selections use 24 players per team. Custom scenarios open Exhibition setup. Custom snap settings are not yet wired into gameplay.');
@@ -87,9 +93,9 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
     const situation=sc.custom?'':sc.score.away+'–'+sc.score.home+' • Q'+sc.quarter+' '+clock+' • '+sc.down+' & '+sc.distance+' • '+spot;
     if(situation)add(c,'div',situation,'fh-stat');
     btn(c,sc.custom||!ui?'OPEN EXHIBITION SETUP':'PLAY MOMENT',()=>{
-     if(!ui?.queueMoment?.(sc)){status.textContent='Moment setup unavailable. Reload the game.';return;}
-     preview={title:sc.title,situation};
-     if(!native(3)){preview=null;ui.cancelMoment();status.textContent='Exhibition is not available yet.';}
+     if(!prepareMoment(sc)){status.textContent='Moment setup unavailable. Reload the game.';return;}
+     preview.situation=situation;
+     if(!native(3)){cancelPreview();status.textContent='Exhibition is not available yet.';}
     },true);
    }
   }
@@ -159,6 +165,6 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
    }
   }else if(previewBar){previewBar.remove();previewBar=null;if(!root.global?.gmlexhibition)preview=null;}
  }
- root.RBEFeatureHub={guide,history,setup,overview,update,close};
+ root.RBEFeatureHub={guide,history,setup,overview,update,close,prepareMoment,cancelPreview};
  if(doc?.body&&root.setInterval){update();const timer=root.setInterval(update,250);root.addEventListener?.('pagehide',()=>{root.clearInterval?.(timer);close();});}
 })(window);

@@ -111,6 +111,7 @@
 
  function tick(){
   if(booting())return;
+  if(!state.enabled||root.document?.hidden){stopAmbient();return;}
   try{
    if(root.RBC27?.online?.()||root.RBC27CareerStart?.practice?.() || root.RBEPracticeMode?.active?.() || root.sessionStorage?.getItem?.('rbe_practice_mode') === '1'){stopAmbient();return;}
    const c=root.RBC27?.controller?.();

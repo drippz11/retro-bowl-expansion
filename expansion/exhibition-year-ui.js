@@ -201,7 +201,7 @@
   cancelMoment();
   const scenario=sc.custom?sc:root.RBUHistoricalMoments?.getCatalogScenario(sc.id);
   if(!scenario)return false;
-  request={scenario,custom:!!sc.custom,message:'Loading matchup…',phase:'pending'};
+  request={scenario,custom:!!sc.custom,message:'Loading matchup…',phase:'pending',deadline:Date.now()+30000};
   return true;
  }
  function collegeId(t){
@@ -239,8 +239,8 @@
     if(ids.includes(-1)||ids[0]===ids[1])throw Error('Unknown NFL matchup');
     job.ids=ids.map(id=>900000+id);
     if(!hs?.startHistoricPro)throw Error('Reload to update Pro Exhibition');
-    await hs.startHistoricPro(job.ids,()=>request===job&&session===job.session);
-    if(request!==job)return;
+    await hs.startHistoricPro(job.ids,()=>request===job&&job.phase==='loading'&&session===job.session);
+    if(request!==job||job.phase!=='loading'||job.session!==session)return;
    }else{
     const ids=teams.map(collegeId);
     if(hs?.active?.()||ids.includes(null)||ids[0]===ids[1])throw Error('College matchup unavailable');
@@ -276,8 +276,15 @@
   const job=request,g=root.global;
   if(job?.phase!=='ready'||job.custom||!g?.gmlexhibition||!g.rbCollegeExhibition||R.online()||
      job.session!==(g.rbCollegeExhibitionSnapshot||g.gmlexh_fix)||
-     !job.ids.every((id,i)=>years[i]===job.years[i]&&Number(root.ds_map_find_value(c.gmlteam[i],'uid'))===id))return false;
+     !c?.gmlteam||!job.ids.every((id,i)=>years[i]===job.years[i]&&Number(root.ds_map_find_value(c.gmlteam[i],'uid'))===id))return false;
   const sc=job.scenario;
+  // Never partially initialize the controller from an incomplete scenario.
+  if(!Array.isArray(c.gmlteam_score)||c.gmlteam_score.length<2||
+     ![0,1].includes(sc.offense)||!Number.isInteger(sc.clockSeconds)||
+     !Number.isInteger(sc.down)||!Number.isInteger(sc.distance)||
+     !Number.isInteger(sc.fieldPosition)||!Number.isInteger(sc.timeouts?.away)||!Number.isInteger(sc.timeouts?.home)){
+   fail(job,Error('Historic situation could not be initialized'));return false;
+  }
   cancelMoment();
   c.gmlteam_score[0]=sc.score.away;c.gmlteam_score[1]=sc.score.home;
   c.gmlquarter=sc.quarter;c.gmlminutes=Math.floor(sc.clockSeconds/60);c.gmlseconds=sc.clockSeconds%60;
@@ -312,7 +319,8 @@
   }
   if(active){
    const job=request;
-   if(job?.phase==='pending')prepare(job);
+   if(job&&['pending','loading','lineups'].includes(job.phase)&&Date.now()>job.deadline)fail(job,Error('Matchup setup timed out. Try again'));
+   else if(job?.phase==='pending')prepare(job);
    else if(job?.phase==='lineups')finish(job);
    else if(job?.years&&!matches(job))fail(job,Error('Teams or seasons changed'));
    const key=[uid(0),uid(1),...years].join(':');if(key!==last){last=key;refresh();}

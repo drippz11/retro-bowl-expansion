@@ -7,7 +7,7 @@
  const doc=root.document;
  const STORAGE_KEY='rbe_practice_sessions';
  const PRACTICE_FLAG='rbe_practice_mode';
- let panel=null,sessions=0,pauseButton=null,pauseDialog=null,repeatTimer=null,lastState=0,originalSituation=null,sandboxJob=null,practiceActive=false;
+ let panel=null,sessions=0,pauseButton=null,pauseDialog=null,repeatTimer=null,lastState=0,originalSituation=null,sandboxJob=null,practiceActive=false,practicePending=0,practiceFixture=null,indoorPending=false;
  try{sessions=Number(root.localStorage?.getItem(STORAGE_KEY)||0)||0;}catch(_){sessions=0;}
  function storage(){try{const s=root.localStorage;if(s){const k='__rbe_practice_probe';s.setItem(k,'1');s.removeItem(k);return s;}}catch(_){}return null;}
  function css(){if(doc.getElementById('rbe-practice-css'))return;const st=doc.createElement('style');st.id='rbe-practice-css';st.textContent=`
@@ -28,11 +28,11 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
 .rbe-practice-dialog input,.rbe-practice-dialog select{width:100%;padding:6px;border:1px solid #64748b;background:#11182a;color:#fff}
 `;doc.head.appendChild(st);}
  function close(){if(!panel)return;const old=panel;panel=null;try{if(old.open)old.close();}catch(_){}old.remove?.();}
- function native(row){const menu=doc.getElementById('rbm');const target=menu?.querySelector('[data-row=\\\"'+row+'\\\"]');if(!target)return false;close();target.click();return true;}
+ function native(row){try{const menu=doc.getElementById('rbm');const target=menu?.querySelector('[data-row="'+row+'"]');if(!target||target.disabled)return false;target.click();close();return true;}catch(_){return false;}}
 
  function fixture(){const g=root.global;return g?.gmlexhibition&&g.rbCollegeExhibition?(g.rbCollegeExhibitionSnapshot||g.gmlexh_fix):null;}
  function sandboxActive(){try{return !!fixture()&&!root.RBC27?.online?.()&&!!root.RBC27?.controller?.()?.rbExpansionSandbox;}catch(_){return false;}}
- function active(){return sandboxActive()||practiceActive||(root.sessionStorage?.getItem?.(PRACTICE_FLAG)==='1');}
+ function active(){return sandboxActive()||practiceActive;}
  function venueActive(){return active()||!!(sandboxJob?.phase==='launching'&&sandboxJob.fixture===fixture());}
  function launchSandbox(){
   if(fixture()||root.RBC27?.online?.())return false;
@@ -71,7 +71,7 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
   sessions++;try{storage()?.setItem(STORAGE_KEY,String(sessions));}catch(_){}
   return true;
  }
- function launchPractice(){practiceActive=true;try{root.sessionStorage?.setItem?.(PRACTICE_FLAG,'1');}catch(_){}sessions+=1;try{storage()?.setItem(STORAGE_KEY,String(sessions));}catch(_){}}
+ function launchPractice(indoor=false){practicePending=Date.now()+15000;indoorPending=indoor;practiceFixture=fixture()||null;practiceActive=!!practiceFixture||indoor;sessions+=1;try{storage()?.setItem(STORAGE_KEY,String(sessions));}catch(_){}}
  function applySituation(input){
   if(!active()||root.RBC27?.online?.()||(!root.global?.gmlexhibition&&!root.global?.gmlgamepractice&&!sandboxActive()))return {ok:false,error:'practice-not-active'};
   const api=root.RBUPracticeSettings; if(!api)return {ok:false,error:'settings-unavailable'};
@@ -138,7 +138,7 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
   d.querySelector('#rbe-pm-apply').onclick=()=>report(applySituation(read()));
   d.querySelector('#rbe-pm-repeat').onclick=()=>report(repeatPlay());
   d.querySelector('#rbe-pm-reset').onclick=()=>report(resetPractice());
-  d.querySelector('#rbe-pm-exit').onclick=()=>{practiceActive=false;try{root.sessionStorage?.removeItem?.(PRACTICE_FLAG);}catch(_){}closePauseDialog();removePauseButton();};
+  d.querySelector('#rbe-pm-exit').onclick=()=>{endSession();};
  }
  function closePauseDialog(){if(pauseDialog){pauseDialog.remove();pauseDialog=null;}}
  function ensurePauseButton(){
@@ -163,7 +163,7 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
   const p=doc.createElement('p');p.textContent='Practice uses the existing Retro Bowl exhibition engine. Exhibition games do not change franchise records, stats or schedules, so you can experiment freely.';shell.appendChild(p);
   const note=doc.createElement('div');note.className='note';note.textContent='Practice sessions so far: '+sessions+'. Down, distance, field position, score and time can be changed from the practice menu during the game.';shell.appendChild(note);
   const row=doc.createElement('div');row.style.cssText='display:flex;gap:10px;flex-wrap:wrap;margin-top:8px';shell.appendChild(row);
-  const free=doc.createElement('button');free.className='primary';free.textContent='FREE PRACTICE (EXHIBITION)';free.onclick=()=>{launchPractice();const ok=native(3);if(ok){close();}else{note.textContent='Exhibition is not available right now.';}};
+  const free=doc.createElement('button');free.className='primary';free.textContent='FREE PRACTICE (EXHIBITION)';free.onclick=()=>{root.RBUExhibitionYearUI?.cancelMoment?.();if(native(3)){launchPractice();}else{note.textContent='Exhibition is not available right now. Return to the main menu and try again.';}};
   row.appendChild(free);
   const sandbox=doc.createElement('button');sandbox.textContent='FREE PLAY SANDBOX (INDOOR)';sandbox.onclick=()=>{
    let ok=false;
@@ -172,13 +172,16 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
     if(!m)throw Error('No master instance');
     if(!root.global)throw Error('No global');
     if(typeof root.gml_Script_s_set_up_uniforms_training!=='function')throw Error('No training setup');
+    const prev=root.global.gmlgamepractice;
     root.global.gmlgamepractice=4;
+    try{
     root.gml_Script_s_set_up_uniforms_training(m,m);
     root.room_goto(root.YYASSET_REF(0x03000011));
+    }catch(e){root.global.gmlgamepractice=prev;throw e;}
     ok=true;
    }catch(e){ok=false;note.textContent='Practice room failed: '+String(e&&e.message?e.message:e);}
    if(!ok){note.textContent='Practice room is not available right now.'+(note.textContent?' '+note.textContent:'');return;}
-   launchPractice();
+   launchPractice(true);
    close();
   };row.appendChild(sandbox);
   const dismiss=doc.createElement('button');dismiss.textContent='CLOSE';dismiss.onclick=close;row.appendChild(dismiss);
@@ -189,7 +192,7 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
     const list=doc.createElement('div');list.style.cssText='display:grid;gap:8px';shell.appendChild(list);
     scenarios.forEach(sc=>{
       const b=doc.createElement('button');b.textContent=sc.title+' ('+sc.year+')';
-      b.onclick=()=>{try{root.sessionStorage?.setItem?.('rbe_pending_moment',JSON.stringify(sc));}catch(_){}launchPractice();const ok=native(3);if(ok){close();}else{note.textContent='Exhibition is not available right now.';}};
+      b.onclick=()=>{const hub=root.RBEFeatureHub;if(!hub?.prepareMoment?.(sc)){note.textContent='Historic setup is unavailable.';return;}if(native(3)){launchPractice();}else{hub.cancelPreview();note.textContent='Exhibition is not available right now.';}};
       list.appendChild(b);
     });
   }
@@ -199,19 +202,27 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
   doc.body.appendChild(d);try{d.showModal();}catch(_){close();return false;}
   return true;
  }
+ function endSession(){practiceActive=false;practicePending=0;practiceFixture=null;indoorPending=false;originalSituation=null;lastState=0;if(repeatTimer){root.clearTimeout?.(repeatTimer);repeatTimer=null;}try{root.sessionStorage?.removeItem?.(PRACTICE_FLAG);}catch(_){}removePauseButton();}
  function update(){
-  const roomName=(()=>{try{return root.room_get_name(root.g_pBuiltIn.get_current_room())||'';}catch(_){return '';}})();
-  if(roomName!=='rm_exhibition'){practiceActive=false;try{root.sessionStorage?.removeItem?.(PRACTICE_FLAG);}catch(_){}removePauseButton();return;}
-  if(practiceActive||sandboxActive()||root.sessionStorage?.getItem?.(PRACTICE_FLAG)==='1'){practiceActive=true;ensurePauseButton();}
-  else removePauseButton();
+  try{
+   const fix=fixture(),indoors=indoorPending&&Number(root.global?.gmlgamepractice)===4;
+   if(root.RBC27?.online?.()){endSession();return;}
+   if(practicePending&&fix&&!indoorPending){practiceFixture=fix;practiceActive=true;practicePending=0;}
+   if(indoorPending&&!indoors){endSession();return;}
+   if(practicePending&&Date.now()>practicePending){practicePending=0;if(!practiceActive&&!indoors){endSession();return;}}
+   if(practiceActive&&!indoors&&(!practiceFixture||fix!==practiceFixture)){endSession();return;}
+   if(!practiceActive&&!sandboxActive()){removePauseButton();return;}
+   if(root.RBC27?.controller?.()&&root.RBUPracticeSettings)ensurePauseButton();else removePauseButton();
   const c=root.RBC27?.controller?.();
   if(c&&active()){
    const state=Number(c.gmlstate);
    const settings=root.RBUPracticeSettings.get();
-   if(settings.autoReset&&lastState===2&&state!==2&&state!==undefined){if(repeatTimer)clearTimeout(repeatTimer);repeatTimer=setTimeout(()=>{if(root.RBEPracticeMode.active)applySituation(originalSituation||settings);},900);}
+   if(settings.autoReset&&lastState===2&&state!==2&&state!==undefined){if(repeatTimer)clearTimeout(repeatTimer);repeatTimer=setTimeout(()=>{if(active())applySituation(originalSituation||settings);},900);}
    lastState=state;
   }
+  }catch(_){removePauseButton();}
  }
  root.RBEPracticeMode={open,close,canOpen:()=>!!doc?.body,sessions:()=>sessions,active,venueActive,launchSandbox,beginSandbox,applySituation,repeatPlay,resetPractice,activeState:()=>practiceActive};
+ try{root.sessionStorage?.removeItem?.(PRACTICE_FLAG);}catch(_){}
  if(typeof root.setInterval==='function'){root.setInterval(tickSandbox,200);if(doc?.body){update();root.setInterval(update,250);}}
 })(window);

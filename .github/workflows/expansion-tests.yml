@@ -58,3 +58,5 @@ jobs:
       - run: node --test expansion/show-archive.test.mjs
       - run: node --test expansion/storyline-central.test.mjs
       - run: node --test expansion/television-schedule.test.mjs
+
+      - run: node --test expansion/community-fixes.test.mjs

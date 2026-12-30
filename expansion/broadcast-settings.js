@@ -4,11 +4,11 @@
  if(root.RBUBroadcastSettings)return;
  const KEY='rbu-broadcast-settings-v1';
  const choices=[['native','Automatic / season-appropriate network'],['abc','ABC College'],['nbc','NBC College'],['espn','ESPN College'],['fox','FOX College'],['cbs','CBS College'],['cw','CW'],['tnt','TNT'],['usa','USA'],['flosports','FloSports'],['swactv','SWAC TV'],['cfp','College Playoff'],['nflespn','NFL Monday Night'],['nflfox','NFL FOX'],['nflnbc','NFL Sunday Night'],['nfltnf','NFL Thursday Night'],['nflnetflix','NFL Holiday Football'],['classic-1990s','1990s-inspired'],['classic-2000s','2000s-inspired'],['classic-2010s','2010s-inspired'],['sec-style','SEC-inspired'],['big-ten-style','Big Ten-inspired'],['acc-style','ACC-inspired']];
- const defaults={style:'native',presentation:true,analyst:true,crowd:true,crowdVolume:65};
- function validate(v){return {style:choices.some(c=>c[0]===v?.style)?v.style:defaults.style,presentation:typeof v?.presentation==='boolean'?v.presentation:true,analyst:typeof v?.analyst==='boolean'?v.analyst:true,crowd:typeof v?.crowd==='boolean'?v.crowd:true,crowdVolume:Number.isFinite(v?.crowdVolume)?Math.max(0,Math.min(100,Math.round(v.crowdVolume))):defaults.crowdVolume};}
+ const defaults={style:'native',presentation:true,analyst:true,crowd:true,crowdVolume:65,lowLag:false};
+ function validate(v){return {lowLag:v?.lowLag===true,style:choices.some(c=>c[0]===v?.style)?v.style:defaults.style,presentation:typeof v?.presentation==='boolean'?v.presentation:true,analyst:typeof v?.analyst==='boolean'?v.analyst:true,crowd:typeof v?.crowd==='boolean'?v.crowd:true,crowdVolume:Number.isFinite(v?.crowdVolume)?Math.max(0,Math.min(100,Math.round(v.crowdVolume))):defaults.crowdVolume};}
  let state=defaults,dialog=null;
  try{state=validate(JSON.parse(root.localStorage.getItem(KEY)));}catch(_){}
- function apply(){root.RBUClassicBroadcast?.setStyle(state.style);root.RBUBroadcastPresentation?.setEnabled(state.presentation);root.RBUPregame?.setEnabled(state.presentation);root.RBUStatCommentary?.setEnabled(state.analyst);root.RBUStadiumAtmosphere?.setEnabled(state.crowd);root.RBUStadiumAtmosphere?.setVolume(state.crowdVolume);}
+ function apply(){root.RBUClassicBroadcast?.setStyle(state.style);root.RBUBroadcastPresentation?.setEnabled(state.presentation&&!state.lowLag);root.RBUPregame?.setEnabled(state.presentation&&!state.lowLag);root.RBUStatCommentary?.setEnabled(state.analyst&&!state.lowLag);root.RBUStadiumAtmosphere?.setEnabled(state.crowd&&!state.lowLag);root.RBUStadiumAtmosphere?.setVolume(state.crowdVolume);}
  function change(patch){state=validate({...state,...patch});try{root.localStorage.setItem(KEY,JSON.stringify(state));root.localStorage.setItem('rbu-stadium-atmosphere-v1',JSON.stringify({enabled:state.crowd,volume:state.crowdVolume}));}catch(_){}apply();}
  function node(tag,text,style){const e=root.document.createElement(tag);if(text!==null)e.textContent=text;if(style)Object.assign(e.style,style);return e;}
  function close(){if(dialog){dialog.close();dialog.remove();dialog=null;}}
@@ -28,6 +28,9 @@
   picker.setAttribute('aria-label','Broadcast package');
   choices.forEach(([value,text])=>{const option=node('option',text);option.value=value;picker.appendChild(option);});picker.value=state.style;
   picker.addEventListener('change',()=>change({style:picker.value}));label.appendChild(picker);d.appendChild(label);
+  const perf=node('label',null,{display:'flex',gap:'10px',alignItems:'center',padding:'12px 0',fontSize:'12px'});
+  const fast=node('input',null,{width:'18px',height:'18px'});fast.type='checkbox';fast.checked=state.lowLag;fast.addEventListener('change',()=>change({lowLag:fast.checked}));perf.append(fast,node('span','LOW LAG MODE'));d.appendChild(perf);
+  d.appendChild(node('p','Reduces extra scoring graphics, pregame intros, statistical analysis and dynamic crowd effects. Your normal settings return when switched off.',{fontSize:'11px',lineHeight:'1.5',color:'#ddd'}));
   for(const [key,text] of [['presentation','Pregame intros & scoring graphics'],['analyst','Extra statistical analysis']]){
    const row=node('label',null,{display:'flex',gap:'10px',alignItems:'center',padding:'10px 0',fontSize:'12px'});
    const input=node('input',null,{width:'18px',height:'18px',accentColor:'#a8d5ae'});input.type='checkbox';input.checked=state[key];input.addEventListener('change',()=>change({[key]:input.checked}));row.append(input,node('span',text));d.appendChild(row);
@@ -58,7 +61,7 @@
   for(const type of ['keydown','keyup','keypress'])d.addEventListener(type,e=>e.stopPropagation());
   root.document.body.appendChild(d);d.showModal();
  }
- root.RBUBroadcastSettings={open,close,notify,get:()=>({...state}),apply};
+ root.RBUBroadcastSettings={open,close,notify,get:()=>({...state}),apply,setLowLag:v=>change({lowLag:!!v})};
  apply();
 })(window);
 
