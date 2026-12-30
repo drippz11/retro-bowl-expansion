@@ -195,6 +195,7 @@
   if(st!==6||eventState===6||!abilityPlaySeq||!carrierSnapshot||carrierSnapshot.playerId==null||carrierSnapshot.down<1||carrierSnapshot.down>4)return;
   const yards=Math.round((Number(b.gmlxdead??b.x)-carrierSnapshot.los)*carrierSnapshot.direction/20);
   if(!Number.isFinite(yards)||yards<-100||yards>100)return;
+  api.equipAssignedGamebreaker(carrierSnapshot.playerId);
   api.recordGamebreakerEvent({matchId:abilityMatchId,playId:String(abilityPlaySeq),playerId:carrierSnapshot.playerId,kind:carrierSnapshot.kind==='catch'?'reception':yards<0?'tackle-for-loss':'rush',yards});
  }
  function nativeEvent(c,b,st,prev,holder,S){
