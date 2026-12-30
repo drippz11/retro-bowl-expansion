@@ -1,1 +1,218 @@
-PLACEHOLDER2
+name: Build Retro Bowl Expansion
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '17 10 * * *'
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+env:
+  EXPANSION_RELEASE: '0.8.0'
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Retrieve upstream game
+        run: |
+          UPSTREAM_SHA=8ebdbef6a03ec1cfa385483e28391208429b2c66
+          git init site
+          git -C site remote add origin https://github.com/jaxsonbunch/retro-bowl-modded.git
+          git -C site fetch --depth 1 origin "$UPSTREAM_SHA"
+          git -C site checkout --detach FETCH_HEAD
+          test "$(git -C site rev-parse HEAD)" = "$UPSTREAM_SHA"
+          echo "Upstream game revision: $UPSTREAM_SHA"
+          rm -rf site/.git site/.github
+          test -f site/retro-bowl-ultimate/game/index.html
+          node expansion/patch-presentation.mjs site/retro-bowl-ultimate/game
+          node expansion/patch-commentary.mjs site/retro-bowl-ultimate/game
+          node --check site/retro-bowl-ultimate/game/js/commentary.js
+          node --check expansion/stat-commentary.js
+          cp expansion/stat-commentary.js site/retro-bowl-ultimate/game/js/expansion-stat-commentary.js
+          node --check expansion/broadcast-event-data.js
+          cp expansion/broadcast-event-data.js site/retro-bowl-ultimate/game/js/expansion-broadcast-event-data.js
+          node expansion/patch-branding.mjs site/retro-bowl-ultimate/game
+          node expansion/patch-credits.mjs site/retro-bowl-ultimate/game
+          node --check site/retro-bowl-ultimate/game/js/p329993fb1ce421f00434744ed2381676a36778cd404391f3b210a54ed88d538b.js
+          node --check expansion/broadcast-presentation.js
+          node --test expansion/stats-voices.test.mjs
+          node --test expansion/college-presentation.test.mjs
+          node --check expansion/pregame.js
+          node expansion/patch-broadcast-settings.mjs site/retro-bowl-ultimate/game
+          node expansion/patch-difficulty-default.mjs site/retro-bowl-ultimate/game
+          node --check site/retro-bowl-ultimate/game/js/p4cb33e51cdc912fe29c0f99323ded7ba93eb1d1754cabf1c5a79df75d0e432dd.js
+          node --check site/retro-bowl-ultimate/game/js/pdc8d152e984f876c2244089c26c62ee91ab90c091928a7b68ec3bf76bda0e9ae.js
+          node --check expansion/broadcast-settings.js
+          cp expansion/broadcast-settings.js site/retro-bowl-ultimate/game/js/expansion-broadcast-settings.js
+          node --check expansion/asset-packs.js
+          node --test expansion/asset-packs.test.mjs
+          cp expansion/asset-packs.js site/retro-bowl-ultimate/game/js/expansion-asset-packs.js
+          node --check expansion/playbook-system.js
+          node --test expansion/playbook-system.test.mjs
+          cp expansion/playbook-system.js site/retro-bowl-ultimate/game/js/expansion-playbook-system.js
+          node expansion/patch-playbook-system.mjs site/retro-bowl-ultimate/game
+          node --check site/retro-bowl-ultimate/game/js/p797e7dd6b3258113143cb5c05b855c3a5586fbffad568d4c4b0789d99ab3fc98.js
+          python3 expansion/import-ncaa-stats.py --output site/retro-bowl-ultimate/game/js/expansion-ncaa-stats.js
+          cp expansion/pregame.js site/retro-bowl-ultimate/game/js/expansion-pregame.js
+          cp expansion/broadcast-presentation.js site/retro-bowl-ultimate/game/js/expansion-broadcast-presentation.js
+          node --check expansion/coach-eras.js
+          cp expansion/coach-eras.js site/retro-bowl-ultimate/game/js/expansion-coach-eras.js
+          node expansion/patch-coach-year.mjs site/retro-bowl-ultimate/game
+          node expansion/patch-matchup-defaults.mjs site/retro-bowl-ultimate/game
+          node --check site/retro-bowl-ultimate/game/js/p28b146f828aff5bc7fb6fd9a49491f451bb77e839768452da7b57d550ba393c3.js
+          node --check site/retro-bowl-ultimate/game/js/p9f66610cae812eb58c6a2ffda78a0a3134ddf1d4b8b92fdb29a7f13b21829457.js
+          node --check site/retro-bowl-ultimate/game/js/p9a0289798ef882515d346a1879af006db8bb28842b11994b0e8d2028eeef5aef.js
+          node expansion/patch-historical-exhibition.mjs site/retro-bowl-ultimate/game
+          node expansion/patch-coach-roster-preview.mjs site/retro-bowl-ultimate/game
+          node expansion/patch-historical-nfl.mjs site/retro-bowl-ultimate/game
+          node expansion/patch-college-overtime.mjs site/retro-bowl-ultimate/game
+          node --test expansion/historical-postseason.test.mjs
+          node expansion/patch-historical-postseason.mjs site/retro-bowl-ultimate/game
+          node --check site/retro-bowl-ultimate/game/js/pc29b5af3c46522429bb0aaab42edb406895c54961b76309f06328619ef74803c.js
+          node --check site/retro-bowl-ultimate/game/js/pdc8d152e984f876c2244089c26c62ee91ab90c091928a7b68ec3bf76bda0e9ae.js
+          node --check expansion/historical-postseason.js
+          node --check expansion/historical-moments.js
+          cp expansion/historical-moments.js site/retro-bowl-ultimate/game/js/expansion-historical-moments.js
+          node --check expansion/historical-moments-ui.js
+          cp expansion/historical-moments-ui.js site/retro-bowl-ultimate/game/js/expansion-historical-moments-ui.js
+          cp expansion/historical-postseason.js site/retro-bowl-ultimate/game/js/expansion-historical-postseason.js
+          node --check site/retro-bowl-ultimate/game/js/p6a43e3911f8509d1fd90433c1816063df6e14acbfa738ae958f5acc4163b00b7.js
+          node --check site/retro-bowl-ultimate/game/js/pd45ea7930cdc9cef9ac908f7eea0e422edebd2f85460103c6ae95e823b630e2e.js
+          python3 expansion/test-nfl-history-rosters.py
+          python3 expansion/test-historical-exhibition.py
+          python3 expansion/test-college-official.py
+          python3 expansion/import-nfl-history.py --output site/retro-bowl-ultimate/game/js --start 2025 --end 2002
+          rm -rf /tmp/nfl-history-fbgm
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/JenZiMiBruh/nfl-history-fbgm.git /tmp/nfl-history-fbgm
+          git -C /tmp/nfl-history-fbgm sparse-checkout set site/data
+          python3 expansion/import-nfl-fbgm.py --fbgm /tmp/nfl-history-fbgm --output site/retro-bowl-ultimate/game/js --start 2026 --end 2002
+          node --check site/retro-bowl-ultimate/game/js/expansion-nfl-fbgm-roster-index.js
+          python3 expansion/import-conference-history.py --output site/retro-bowl-ultimate/game/js/historical-conferences.json
+          python3 expansion/test-master-teams.py
+          python3 expansion/import-master-teams.py --game site/retro-bowl-ultimate/game --conferences site/retro-bowl-ultimate/game/js/historical-conferences.json --nfl site/retro-bowl-ultimate/game/js/expansion-nfl-roster-index.js --output site/retro-bowl-ultimate/game/js/master-teams.json
+          node --check expansion/nfl-history.js
+          node --test expansion/appearance.test.mjs
+          node --test expansion/all-time-engine.test.mjs
+          node --check expansion/dynasty-rules.js
+          node --test expansion/dynasty-rules.test.mjs
+          node --check expansion/nfl-franchise.js
+          node --test expansion/nfl-franchise.test.mjs
+          cp expansion/nfl-franchise.js site/retro-bowl-ultimate/game/js/expansion-nfl-franchise.js
+          node --check expansion/coach-dashboard.js
+          node --test expansion/coach-dashboard.test.mjs
+          cp expansion/coach-dashboard.js site/retro-bowl-ultimate/game/js/expansion-coach-dashboard.js
+          node --check expansion/feature-hub.js
+          node --test expansion/feature-hub.test.mjs
+          cp expansion/feature-hub.js site/retro-bowl-ultimate/game/js/expansion-feature-hub.js
+          cp expansion/world-view.js site/retro-bowl-ultimate/game/js/expansion-world-view.js
+          node --check expansion/practice-mode.js
+          node --check expansion/practice-settings.js
+          cp expansion/practice-mode.js site/retro-bowl-ultimate/game/js/expansion-practice-mode.js
+          cp expansion/practice-settings.js site/retro-bowl-ultimate/game/js/expansion-practice-settings.js
+          node --check expansion/trophy-room.js
+          cp expansion/trophy-room.js site/retro-bowl-ultimate/game/js/expansion-trophy-room.js
+          node --check expansion/stadium-preview.js
+          cp expansion/stadium-preview.js site/retro-bowl-ultimate/game/js/expansion-stadium-preview.js
+          node --check logos.js
+          cp logos.js site/retro-bowl-ultimate/game/js/expansion-logos.js
+          cp expansion/recruiting-central.js site/retro-bowl-ultimate/game/js/expansion-recruiting-central.js
+          node --check expansion/career-settings.js
+          node --test expansion/career-settings.test.mjs
+          cp expansion/career-settings.js site/retro-bowl-ultimate/game/js/expansion-career-settings.js
+          cp expansion/nfl-history.js site/retro-bowl-ultimate/game/js/expansion-nfl-history.js
+          node --check expansion/all-time-engine.js
+          cp expansion/all-time-engine.js site/retro-bowl-ultimate/game/js/expansion-all-time-engine.js
+          cp expansion/dynasty-rules.js site/retro-bowl-ultimate/game/js/expansion-dynasty-rules.js
+          node --check expansion/coach-roster-preview.js
+          RBU_GAME_DIR=site/retro-bowl-ultimate/game node --test expansion/coach-roster-preview.test.mjs
+          cp expansion/coach-roster-preview.js site/retro-bowl-ultimate/game/js/expansion-coach-roster-preview.js
+          node --check site/retro-bowl-ultimate/game/js/pe0e54eff250a5d42da8022798f1ddd9adffde582fcc2f844d3fb23cce2d2032d.js
+          node --check site/retro-bowl-ultimate/game/js/p07af9e07400ad52ea81b5c0255052cfc7fc3543e63ecc153c5e2d85898be5d15.js
+          node --check expansion/appearance.js
+          node --test expansion/appearance.test.mjs
+          cp expansion/appearance.js site/retro-bowl-ultimate/game/js/expansion-appearance.js
+          node --check expansion/historical-rosters.js
+          node --check expansion/historical-exhibition.js
+          RBU_GAME_DIR=site/retro-bowl-ultimate/game node --test expansion/historical-loader.test.mjs
+          cp expansion/historical-rosters.js site/retro-bowl-ultimate/game/js/expansion-historical-rosters.js
+          python3 expansion/import-historical-exhibition.py --game site/retro-bowl-ultimate/game --output site/retro-bowl-ultimate/game/js/expansion-imported-roster-index.js --start 2025 --end 2004
+          node expansion/verify-imported-rosters.mjs site/retro-bowl-ultimate/game/js/expansion-imported-roster-index.js
+          cp expansion/imported-rosters.js site/retro-bowl-ultimate/game/js/expansion-imported-rosters.js
+          cp expansion/historical-exhibition.js site/retro-bowl-ultimate/game/js/expansion-historical-exhibition.js
+          python3 expansion/test-1998-archive.py
+          python3 expansion/import-1998-archive.py --game site/retro-bowl-ultimate/game --output site/retro-bowl-ultimate/game/js
+          cp expansion/archive-1998-runtime.js site/retro-bowl-ultimate/game/js/expansion-archive-1998-runtime.js
+          node --check expansion/build-historical-dashboard.mjs
+          node expansion/build-historical-dashboard.mjs --game site/retro-bowl-ultimate/game --master site/retro-bowl-ultimate/game/js/master-teams.json --college-index site/retro-bowl-ultimate/game/js/expansion-imported-roster-index.js --nfl-index site/retro-bowl-ultimate/game/js/expansion-nfl-roster-index.js --output site/retro-bowl-ultimate/game/js/historical-status.json
+          cp expansion/historical-coverage.html site/historical-coverage.html
+          node --check expansion/exhibition-year-ui.js
+          cp expansion/exhibition-year-ui.js site/retro-bowl-ultimate/game/js/expansion-exhibition-year-ui.js
+          node --check expansion/nfl-archive-rosters.js
+          cp expansion/nfl-archive-rosters.js site/retro-bowl-ultimate/game/js/expansion-nfl-archive-rosters.js
+          node --check site/retro-bowl-ultimate/game/js/menu.js
+          node --check site/retro-bowl-ultimate/game/host.js
+          node expansion/patch-player-stat-strip.mjs site/retro-bowl-ultimate/game
+          node expansion/patch-native-version.mjs site/retro-bowl-ultimate/game
+          node --check site/retro-bowl-ultimate/game/js/p797e7dd6b3258113143cb5c05b855c3a5586fbffad568d4c4b0789d99ab3fc98.js
+          node --check expansion/player-stat-strip.js
+          cp expansion/player-stat-strip.js site/retro-bowl-ultimate/game/js/expansion-player-stat-strip.js
+          node --check expansion/classic-broadcast.js
+          node --check expansion/stadium-atmosphere.js
+          node --check expansion/galaxy-options.js
+          node --test expansion/expansion.test.mjs
+          node --test expansion/native-version.test.mjs
+          cp expansion/classic-broadcast.js site/retro-bowl-ultimate/game/js/expansion-classic-broadcast.js
+          cp expansion/stadium-atmosphere.js site/retro-bowl-ultimate/game/js/expansion-stadium-atmosphere.js
+          node --check expansion/galaxy-options.js
+          cp expansion/galaxy-options.js site/retro-bowl-ultimate/game/js/expansion-galaxy-options.js
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("site/retro-bowl-ultimate/game/index.html")
+          html = p.read_text(encoding="utf-8")
+          if html.count("</body>") != 1:
+              raise SystemExit("Unexpected game HTML: refusing to patch")
+          html = html.replace("</body>", '<script src="js/expansion-classic-broadcast.js"></script><script src="js/expansion-appearance.js"></script><script src="js/expansion-historical-rosters.js"></script><script src="js/expansion-imported-roster-index.js"></script><script src="js/expansion-imported-rosters.js"></script><script src="js/expansion-historical-exhibition.js"></script><script src="js/expansion-archive-1998.js"></script><script src="js/expansion-archive-1998-runtime.js"></script><script src="js/expansion-exhibition-year-ui.js"></script><script src="js/expansion-nfl-archive-rosters.js"></script><script src="js/expansion-broadcast-presentation.js"></script><script src="js/expansion-stat-commentary.js"></script><script src="js/expansion-broadcast-event-data.js"></script><script src="js/expansion-ncaa-stats.js"></script><script src="js/expansion-pregame.js"></script><script src="js/expansion-coach-eras.js"></script><script src="js/expansion-historical-postseason.js"></script><script src="js/expansion-historical-moments.js"></script><script src="js/expansion-historical-moments-ui.js"></script><script src="js/expansion-coach-roster-preview.js"></script><script src="js/expansion-nfl-roster-index.js"></script><script src="js/expansion-nfl-history.js"></script><script src="js/expansion-all-time-engine.js"></script><script src="js/expansion-dynasty-rules.js"></script><script src="js/expansion-nfl-franchise.js"></script><script src="js/expansion-world-view.js"></script><script src="js/expansion-practice-mode.js"></script><script src="js/expansion-practice-settings.js"></script><script src="js/expansion-trophy-room.js"></script><script src="js/expansion-stadium-preview.js"></script><script src="js/expansion-logos.js"></script><script src="js/expansion-recruiting-central.js"></script><script src="js/expansion-career-settings.js"></script><script src="js/expansion-asset-packs.js"></script><script src="js/expansion-playbook-system.js"></script><script src="js/expansion-stadium-atmosphere.js"></script><script src="js/expansion-broadcast-settings.js"></script><script src="js/expansion-galaxy-options.js"></script><script src="js/expansion-coach-dashboard.js"></script><script src="js/expansion-feature-hub.js"></script><script src="js/expansion-player-stat-strip.js"></script><script src="js/expansion-cfl-mode.js"></script><script src="js/expansion-kickfix.js"></script><script src="js/expansion-realign.js"></script><script src="js/expansion-stadium.js"></script><script src="js/expansion-ryan-playbook.js"></script><script src="js/expansion-qb-scramble.js"></script><script src="js/expansion-pocket-blocking.js"></script><script src="js/expansion-joystick.js"></script>\n</body>', 1)
+          p.write_text(html, encoding="utf-8")
+          PY
+          for module in kickfix realign stadium; do
+            node --check "expansion/$module.js"
+            cp "expansion/$module.js" "site/retro-bowl-ultimate/game/js/expansion-$module.js"
+          done
+          node --check expansion/cfl-mode.js
+          cp expansion/cfl-mode.js site/retro-bowl-ultimate/game/js/expansion-cfl-mode.js
+          node --check expansion/ryan-playbook.js
+          cp expansion/ryan-playbook.js site/retro-bowl-ultimate/game/js/expansion-ryan-playbook.js
+          node --check expansion/qb-scramble.js
+          cp expansion/qb-scramble.js site/retro-bowl-ultimate/game/js/expansion-qb-scramble.js
+          node --check expansion/pocket-blocking.js
+          cp expansion/pocket-blocking.js site/retro-bowl-ultimate/game/js/expansion-pocket-blocking.js
+          node --check expansion/joystick.js
+          cp expansion/joystick.js site/retro-bowl-ultimate/game/js/expansion-joystick.js
+          cp expansion/host.html site/index.html
+          node expansion/stamp-release.mjs site "$GITHUB_SHA"
+          touch site/.nojekyll
+      - uses: actions/configure-pages@v5
+        if: github.event_name != 'pull_request'
+      - uses: actions/upload-pages-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          path: site
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
