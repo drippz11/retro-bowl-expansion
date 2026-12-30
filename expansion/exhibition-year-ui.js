@@ -12,7 +12,7 @@
  const nativeTeam=i=>{try{const m=R.master(),id=fixtureId(i);if(!m||typeof m!=='object'||!Number.isSafeInteger(id)||id<0)return null;const t=root.gml_Script_s_get_team_by_id(m,m,id);return root.ds_exists(t,1)?t:null;}catch(_){return null;}};
  const uid=i=>{try{const t=nativeTeam(i);return t==null?fixtureId(i):Number(root.ds_map_find_value(t,'uid'));}catch(_){return fixtureId(i);}};
  const teamName=i=>{try{const t=nativeTeam(i);return t==null?'':String(root.ds_map_find_value(t,'name')||'');}catch(_){return '';}};
- function allTime(i,method){const team=uid(i),A=root.RBUAllTime,name=teamName(i);const p=A?.available?.(team,method||methods[i],name?{name}:undefined);if(!p)return null;try{api.validate(p);return p;}catch(_){return null;}}
+ function allTime(i,method){const team=uid(i),A=root.RBUAllTime,name=teamName(i);const generated=A?.available?.(team,method||methods[i],name?{name}:undefined);const authored=(root.RBUHistoricalPacks||[]).find(p=>p.teamUid===team&&p.year==='all-time'&&p.coverage==='historical');for(const p of [generated,authored]){if(!p)continue;try{api.validate(p);return p;}catch(_){}}return null;}
  function regular(i){const team=uid(i),authored=(root.RBUHistoricalPacks||[]).filter(p=>p.teamUid===team&&p.year!=='all-time'),known=new Set(authored.map(p=>p.year));return [...authored,...(root.RBUImportedRosters?.available(team)||[]).filter(p=>!known.has(p.year))].sort((a,b)=>b.year-a.year);}
  function available(i){const list=regular(i).slice(),ap=allTime(i);if(ap)list.push(ap);return list;}
  const pack=(i,y=years[i])=>y==='all-time'?allTime(i,methods[i]):regular(i).find(p=>p.year===y);

@@ -234,6 +234,11 @@ test('year picker resolves the real team UID and shows only available historical
  const ui=root.RBUExhibitionYearUI;
  assert.deepEqual(Array.from(ui.available(0),p=>p.year),[2022,2021,2017,'all-time']);
  assert.deepEqual(Array.from(ui.available(1),p=>p.year),[2020]);assert.equal(ui.ready(),true);
+ // An invalid or fictional authored all-time pack must not appear as an option.
+ const ga=root.RBUHistoricalPacks.find(p=>p.teamUid===142&&p.year==='all-time');
+ const originalPacks=root.RBUHistoricalPacks;
+ root.RBUHistoricalPacks=originalPacks.map(p=>p===ga?{...p,coverage:'mixed'}:p);
+ assert.deepEqual(Array.from(ui.available(0),p=>p.year),[2022,2021,2017]);root.RBUHistoricalPacks=originalPacks;
  assert.equal(ui.loadSelected().ok,true);
  // A leftover historical map from a previous choice cannot be silently called current.
  away[0].rb_expansion_historical_key=123;assert.equal(ui.loadSelected().ok,false);
