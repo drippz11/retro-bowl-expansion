@@ -1,0 +1,25 @@
+/* Player Abilities. Original abilities based on All-Pro Football 2K8, Madden, College Football.
+   Data only; no engine mutation. */
+(function(root){
+ 'use strict';
+ if(root.RBUPlayerAbilities)return;
+ const KEY='rb_expansion_player_abilities_v1';
+ function storage(){try{const s=root.localStorage;if(s){const k='__rbe_pa_probe';s.setItem(k,'1');s.removeItem(k);return s;}}catch(_){}return null;}
+ function load(){const s=storage();if(!s)return [];try{const v=JSON.parse(s.getItem(KEY)||'[]');return Array.isArray(v)?v:[];}catch(_){return [];}}
+ function save(list){const s=storage();if(!s)return false;try{s.setItem(KEY,JSON.stringify(list));return true;}catch(_){return false;}}
+ function clone(x){return JSON.parse(JSON.stringify(x));}
+ const ABILITIES=['deep-accuracy','pocket-awareness','route-running','contested-catching','breakaway-speed','power-running','pass-protection','edge-rushing','run-stopping','coverage','ball-hawking','leadership','clutch'];
+ function validate(a){if(!a||typeof a!=='object'||Array.isArray(a))return null;const id=String(a.id||'').trim();const name=String(a.name||'').trim();if(!id||!name)return null;const ability=String(a.ability||'').trim();if(!ABILITIES.includes(ability))return null;const out={id,name,ability,createdAt:Number(a.createdAt)||Date.now()};if(a.playerId!=null)out.playerId=String(a.playerId);if(a.rating!=null)out.rating=Number(a.rating);return out;}
+ function list(ability){const all=load().map(clone);return ability?all.filter(x=>x.ability===ability):all;}
+ function add(a){const v=validate(a);if(!v)return {ok:false,error:'invalid-ability'};const all=load();if(all.some(x=>x.id===v.id))return {ok:false,error:'duplicate-id'};all.push(v);if(!save(all))return {ok:false,error:'storage-unavailable'};return {ok:true,ability:clone(v)};}
+ function remove(id){const all=load();const next=all.filter(x=>x.id!==String(id));if(next.length===all.length)return {ok:false,error:'not-found'};if(!save(next))return {ok:false,error:'storage-unavailable'};return {ok:true};}
+ function clear(){save([]);return {ok:true};}
+ const CSS='rbpa-overlay{position:fixed;inset:0;z-index:99967;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.85);font-family:"Press Start 2P",monospace;color:#fff}rbpa-overlay.rbpa-open{display:flex}rbpa-panel{background:#2e1a1a;border:3px solid #ff6600;padding:16px;max-width:90vw;max-height:80vh;overflow:auto;border-radius:4px}rbpa-title{color:#ff6600;font-size:14px;margin-bottom:10px;text-align:center}rbpa-row{padding:6px 0;border-bottom:1px solid #333;font-size:10px}rbpa-btn{background:#ff6600;color:#fff;border:none;padding:6px 12px;margin:4px;cursor:pointer;font-family:inherit;font-size:9px;border-radius:2px}';
+ function injectCSS(){if(root.document&&root.document.getElementById('rbpa-css'))return;const st=root.document.createElement('style');st.id='rbpa-css';st.textContent=CSS;root.document.head.appendChild(st);}
+ function buildUI(){injectCSS();if(root.document.getElementById('rbpa-overlay'))return root.document.getElementById('rbpa-overlay');const o=root.document.createElement('div');o.id='rbpa-overlay';o.innerHTML='<div class="rbpa-panel"><div class="rbpa-title">PLAYER ABILITIES</div><div id="rbpa-body"></div><button class="rbpa-btn" id="rbpa-close">CLOSE</button></div>';root.document.body.appendChild(o);o.querySelector('#rbpa-close').addEventListener('click',close);return o;}
+ function refresh(){const o=buildUI();const body=o.querySelector('#rbpa-body');const items=list();body.innerHTML=items.length?items.map(s=>'<div class="rbpa-row"><b>'+s.name+'</b> '+s.ability+(s.rating?' ('+s.rating+')':'')+'</div>').join(''):'<div class="rbpa-row">No abilities yet.</div>';}
+ function show(){buildUI();refresh();root.document.getElementById('rbpa-overlay').classList.add('rbpa-open');}
+ function close(){const o=root.document.getElementById('rbpa-overlay');if(o)o.classList.remove('rbpa-open');}
+ function toggle(){const o=root.document.getElementById('rbpa-overlay');if(o&&o.classList.contains('rbpa-open'))close();else show();}
+ root.RBUPlayerAbilities={abilities:()=>ABILITIES.slice(),validate,add,remove,list,clear,show,close,toggle,refresh};
+})(window);
