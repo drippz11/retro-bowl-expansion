@@ -1,7 +1,7 @@
 // Virtual stick feeds the same heading and force fields as the native controller.
 (function (root) {
   'use strict';
-  if (!('ontouchstart' in root) && !root.navigator.maxTouchPoints) return;
+  if (!root.document || !root.PointerEvent) return;
   const document = root.document;
   const base = document.createElement('div');
   const knob = document.createElement('div');
@@ -83,6 +83,17 @@
     return true;
   }
 
+  // QB Scramble can offer control independently of the optional defense runtime.
+  root.RBUJoystick = {
+    offerQB(player) {
+      if (size === 'off' || root.global?.gmlgamepad || root.RBC27?.online?.()) return null;
+      const key = 'qb:' + player.id;
+      if (target !== key) { reset(); target = key; }
+      activeUntil = Date.now() + 180;
+      return pointerId === null ? null : {x, y};
+    }
+  };
+
   function offense(player) {
     const api = root.RBC27;
     const cont = api.controller();
@@ -92,6 +103,7 @@
         ![5, 9].includes(Number(ball.gmlstate)) || ball.gmlholder != player.id ||
         Number(cont.gmlpossession) !== Number(cont.gmlhuman_team) ||
         !api.modifiers('control.localPlayer').apply(true, {player, cont})) return;
+    if (target === 'qb:' + player.id && Date.now() < activeUntil) return;
     if (!offer(player, cont, 'carrier')) return;
     if (player.gmlmy_route != null && root.path_exists(player.gmlmy_route)) {
       root.path_delete(player.gmlmy_route);
