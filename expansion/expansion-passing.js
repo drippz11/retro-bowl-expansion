@@ -8,8 +8,8 @@
  function save(v){const s=storage();if(!s)return false;try{s.setItem(KEY,JSON.stringify(v));return true;}catch(_){return false;}}
  function clone(x){return JSON.parse(JSON.stringify(x));}
  function get(){const old=load();return Object.assign({enabled:true,accuracy:true,armStrength:true,decisionMaking:true},old||{});}
- function set(v){if(!v||typeof v!=='object')return {ok:false,error:'invalid'};const merged=get();for(const key of ['enabled','accuracy','armStrength','decisionMaking'])if(typeof v[key]==='boolean')merged[key]=v[key];if(!save(merged))return {ok:false,error:'storage-unavailable'};return {ok:true,settings:clone(merged)};}
- function clear(){const s=storage();if(s)s.removeItem(KEY);return {ok:true};}
+ function set(v){if(!v||typeof v!=='object')return {ok:false,error:'invalid'};const merged=get();for(const key of ['enabled','accuracy','armStrength','decisionMaking'])if(typeof v[key]==='boolean')merged[key]=v[key];if(!save(merged))return {ok:false,error:'storage-unavailable'};cachedOptions=null;return {ok:true,settings:clone(merged)};}
+ function clear(){const s=storage();if(s)s.removeItem(KEY);cachedOptions=null;return {ok:true};}
  function completionChance(qbRating,receiverRating,defenseRating){const base=0.5;const diff=(qbRating+receiverRating-defenseRating*2)/200;return Math.max(0.1,Math.min(0.95,base+diff*0.3));}
  // Expansion's own CPU read-ranking layer. Uses native projected separation
  // and down/distance; it does not change throw eligibility, release deadlines,
@@ -32,8 +32,20 @@
   if(down>=3&&Number.isFinite(depth)&&depth>=yards&&read.open&&!read.dangerous)bonus=5*(1-crowd);
   return scale*clamp(bonus-cost,-36,5);
  }
+ let cachedOptions=null, cachedAt=0;
+ function decisionOptions(){
+  const now=Date.now();
+  if(!cachedOptions||now-cachedAt>=500){
+   const cfg=get();
+   let slider=50;
+   try{slider=root.RBUGameplaySliders?.get?.()?.['cpu-intelligence']??50;}catch(_){}
+   cachedOptions={enabled:cfg.enabled&&cfg.decisionMaking,intelligence:slider};
+   cachedAt=now;
+  }
+  return cachedOptions;
+ }
  function enabledFor(cont){
-  if(!cont||!get().enabled||!get().decisionMaking)return false;
+  if(!cont||!decisionOptions().enabled)return false;
   const a=root.RBC27, realism=root.RBC27Realism;
   if(typeof a?.online!=='function'||typeof realism?.active!=='function')return false;
   try{
@@ -53,8 +65,7 @@
    const native=previous.apply(this,arguments);
    if(!Number.isFinite(native)||!enabledFor(cont))return native;
    try{
-    const slider=root.RBUGameplaySliders?.get?.()?.['cpu-intelligence']??50;
-    return native+scoreAdjustment(read,cont,slider);
+    return native+scoreAdjustment(read,cont,decisionOptions().intelligence);
    }catch(_){return native;}
   };
   d.passReadScore=wrapped;
