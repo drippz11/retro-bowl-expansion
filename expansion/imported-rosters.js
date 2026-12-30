@@ -3,19 +3,24 @@
  const slots=['QB','RB','WR','WR','WR','TE','OL','OL','OL','OL','OL','DL','DL','DL','DL','OLB','OLB','MLB','DB','DB','S','S','K','P'];
  const ratings={QB:[6,5,7,7],RB:[7,6,7,7],WR:[7,5,7,7],TE:[6,7,6,7],OL:[4,8,6,7],DL:[5,8,6,7],OLB:[6,7,6,7],MLB:[6,7,6,7],DB:[7,5,7,7],S:[7,6,7,7],K:[4,6,6,6],P:[4,6,6,6]};
  const cache=new Map();
- let fbgmAttempted=false;
+ let fbgmState='idle';
+ let fbgmCallbacks=[];
+ function onFbgmLoaded(cb){ if(typeof cb==='function'){ if(fbgmState==='ready')try{cb();}catch(_){} else fbgmCallbacks.push(cb);} }
  function ensureFbgmIndex(){
-  if(root.RBUNFLFBGMRosterIndex||fbgmAttempted)return;
-  fbgmAttempted=true;
-  if(typeof XMLHttpRequest==='undefined')return;
-  try{
-   const xhr=new XMLHttpRequest();
-   xhr.open('GET','js/expansion-nfl-fbgm-roster-index.js',false);
-   xhr.send();
-   if(xhr.status===200||xhr.status===0){
-    (0,eval)(xhr.responseText);
-   }
-  }catch(_){}
+  if(root.RBUNFLFBGMRosterIndex){ fbgmState='ready'; return Promise.resolve(); }
+  if(fbgmState==='loading') return new Promise(res=>fbgmCallbacks.push(()=>{res();}));
+  if(fbgmState==='ready'||fbgmState==='failed') return Promise.resolve();
+  fbgmState='loading';
+  return new Promise((resolve)=>{
+   if(typeof document==='undefined'){ fbgmState='failed'; resolve(); return; }
+   const sc=document.createElement('script');
+   sc.src='js/expansion-nfl-fbgm-roster-index.js';
+   sc.async=true;
+   const finish=()=>{ if(root.RBUNFLFBGMRosterIndex) fbgmState='ready'; else fbgmState='failed'; cache.clear(); const cbs=fbgmCallbacks.splice(0); cbs.forEach(cb=>{try{cb();}catch(_){}}); resolve(); };
+   sc.onload=finish;
+   sc.onerror=finish;
+   (document.head||document.documentElement).appendChild(sc);
+  });
  }
  function normPlayer(entry,i,source){
   let id,first,last,age,prov;
@@ -89,5 +94,5 @@
   packs.sort((a,b)=>b.year-a.year);
   cache.set(uid,packs);return packs;
  }
- root.RBUImportedRosters={available,ensureFbgmIndex};
+ root.RBUImportedRosters={available,ensureFbgmIndex,onFbgmLoaded};
 })(window);
