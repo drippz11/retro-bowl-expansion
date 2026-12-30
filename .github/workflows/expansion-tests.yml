@@ -60,3 +60,4 @@ jobs:
       - run: node --test expansion/television-schedule.test.mjs
 
       - run: node --test expansion/community-fixes.test.mjs
+      - run: node --test expansion/gameplay-integration.test.mjs
