@@ -3,6 +3,20 @@
  const slots=['QB','RB','WR','WR','WR','TE','OL','OL','OL','OL','OL','DL','DL','DL','DL','OLB','OLB','MLB','DB','DB','S','S','K','P'];
  const ratings={QB:[6,5,7,7],RB:[7,6,7,7],WR:[7,5,7,7],TE:[6,7,6,7],OL:[4,8,6,7],DL:[5,8,6,7],OLB:[6,7,6,7],MLB:[6,7,6,7],DB:[7,5,7,7],S:[7,6,7,7],K:[4,6,6,6],P:[4,6,6,6]};
  const cache=new Map();
+ let fbgmAttempted=false;
+ function ensureFbgmIndex(){
+  if(root.RBUNFLFBGMRosterIndex||fbgmAttempted)return;
+  fbgmAttempted=true;
+  if(typeof XMLHttpRequest==='undefined')return;
+  try{
+   const xhr=new XMLHttpRequest();
+   xhr.open('GET','js/expansion-nfl-fbgm-roster-index.js',false);
+   xhr.send();
+   if(xhr.status===200||xhr.status===0){
+    (0,eval)(xhr.responseText);
+   }
+  }catch(_){}
+ }
  function normPlayer(entry,i,source){
   let id,first,last,age,prov;
   if(Array.isArray(entry)){id=entry[0];first=entry[1];last=entry[2];age=entry[3];prov=entry[4];}
@@ -18,15 +32,35 @@
   if(!source)source='https://github.com/JenZiMiBruh/nfl-history-fbgm';
   return {id,pos,first,last,age,origin:'historical',source,ratings:{speed,strength,skill,stamina}};
  }
+ function fbgmPacksFor(uid,club){
+  ensureFbgmIndex();
+  const src=root.RBUNFLFBGMRosterIndex;
+  if(!src||!src[uid])return [];
+  const out=[];
+  for(const [year,name,kind,players] of src[uid]){
+   const isFbgm=kind==='fbgm';
+   const source='https://github.com/JenZiMiBruh/nfl-history-fbgm';
+   out.push({version:1,year,teamUid:uid,teamName:name||club,coverage:'historical',imported:true,source,
+    ratingsMethod: isFbgm?'NFL historical roster from JenZiMiBruh/nfl-history-fbgm; ratings derived from career overall ratings.':'Source roster selection.',
+    players:(players||[]).map((entry,i)=>normPlayer(entry,i,source))});
+  }
+  return out;
+ }
  function available(uid){
   if(uid==null)return [];uid=Number(uid);if(!Number.isSafeInteger(uid))return [];
   if(cache.has(uid))return cache.get(uid);
   const club=root.RBUNFLHistory?.clubs?.()[uid-900000];
+  const packs=[];
+  const knownYears=new Set();
   if(club){
-   const packs=[];
+   // Prefer fbgm (better ratings) when present.
+   for(const p of fbgmPacksFor(uid,club)){if(knownYears.has(p.year))continue;knownYears.add(p.year);packs.push(p);}
+   // nflverse fallback for years not covered by fbgm.
    for(const [key,teams] of Object.entries({...root.RBENFLPartial,...root.RBUNFLRosterIndex})){
     const rows=teams?.[uid-900000],year=Number(key);
-    if(!Array.isArray(rows)||rows.length!==slots.length||!Number.isInteger(year)||year<2002||year>2025)continue;
+    if(!Array.isArray(rows)||rows.length!==slots.length||!Number.isInteger(year)||year<2002||year>2026)continue;
+    if(knownYears.has(year))continue;
+    knownYears.add(year);
     const source='https://github.com/nflverse/nflverse-data/releases/download/weekly_rosters/roster_weekly_'+year+'.csv.gz';
     const players=rows.map(([id,full,surname,age],i)=>{
      const last=full.endsWith(' '+surname)?surname:full.split(' ').slice(1).join(' ');
@@ -37,24 +71,23 @@
     packs.push({version:1,teamUid:uid,teamName:club,year,coverage:'historical',imported:true,source,players,
      ratingsMethod:'NFL weekly roster selection. Estimated ratings. Game-day starters may differ.'});
    }
-   if(packs.length)cache.set(uid,packs);
-   return packs;
   }
-  const sources=[root.RBUImportedRosterIndex,root.RBUNFLFBGMRosterIndex];
-  const packs=[];
-  const knownYears=new Set();
-  for(const src of sources){
-   for(const [year,name,kind,players] of (src?.[uid]||[])){
-    if(knownYears.has(year))continue;
-    knownYears.add(year);
-    const isFbgm = src===root.RBUNFLFBGMRosterIndex || kind==='fbgm';
-    const source = isFbgm ? 'https://github.com/JenZiMiBruh/nfl-history-fbgm' : (kind==='cfbd'?'https://github.com/sportsdataverse/cfbfastR-data/blob/46a492118e895fa9bd9540cb6233bf85cdfac41f/rosters/csv/cfb_rosters_'+year+'.csv':kind==='ncaa-history'?'https://github.com/sportsdataverse/sportsdataverse-data/releases/download/ncaa_mfb_rosters/ncaa_mfb_rosters_'+year+'.csv.gz':'https://github.com/Dharit13/NCAA_2025-26-Season-Dataset/tree/00548eb1acc3e7d0d459830b05a1e67d8a2c04c4/by_sport/football');
-    packs.push({version:1,year,teamUid:uid,teamName:name,coverage:'historical',imported:true,source,
-     ratingsMethod: isFbgm ? 'NFL historical roster from JenZiMiBruh/nfl-history-fbgm; ratings derived from career overall ratings.' : 'Source roster selection, not verified starters. Approximate ages; position-based gameplay ratings.',
-     players:players.map((entry,i)=>normPlayer(entry,i,source))});
+  if(!club){
+   const sources=[root.RBUImportedRosterIndex,root.RBUNFLFBGMRosterIndex];
+   const knownYears2=new Set();
+   for(const src of sources){
+    for(const [year,name,kind,players] of (src?.[uid]||[])){
+     if(knownYears2.has(year))continue;knownYears2.add(year);
+     const isFbgm=src===root.RBUNFLFBGMRosterIndex||kind==='fbgm';
+     const source=isFbgm?'https://github.com/JenZiMiBruh/nfl-history-fbgm':(kind==='cfbd'?'https://github.com/sportsdataverse/cfbfastR-data/blob/46a492118e895fa9bd9540cb6233bf85cdfac41f/rosters/csv/cfb_rosters_'+year+'.csv':kind==='ncaa-history'?'https://github.com/sportsdataverse/sportsdataverse-data/releases/download/ncaa_mfb_rosters/ncaa_mfb_rosters_'+year+'.csv.gz':'https://github.com/Dharit13/NCAA_2025-26-Season-Dataset/tree/00548eb1acc3e7d0d459830b05a1e67d8a2c04c4/by_sport/football');
+     packs.push({version:1,year,teamUid:uid,teamName:name,coverage:'historical',imported:true,source,
+      ratingsMethod:isFbgm?'NFL historical roster from JenZiMiBruh/nfl-history-fbgm; ratings derived from career overall ratings.':'Source roster selection, not verified starters. Approximate ages; position-based gameplay ratings.',
+      players:players.map((entry,i)=>normPlayer(entry,i,source))});
+    }
    }
   }
+  packs.sort((a,b)=>b.year-a.year);
   cache.set(uid,packs);return packs;
  }
- root.RBUImportedRosters={available};
+ root.RBUImportedRosters={available,ensureFbgmIndex};
 })(window);
