@@ -5,7 +5,7 @@ const p=join(base,'js/p797e7dd6b3258113143cb5c05b855c3a5586fbffad568d4c4b0789d99
 let s=readFileSync(p,'utf8');
 const a="  var stats=RBDefense.formatHudStats(player.gmlpmap);";
 if(s.split(a).length!==2)throw Error('Native stat HUD anchor changed');
-s=s.replace(a,a+"\n  if(typeof window!=='undefined' && window.RBUPlayerStats?.capture(controller,player,name,stats,!!cpuSide))return;\n  try { var ability=window.RBUPlayerAbilities?.profileAbilities?.(player.id); if(ability?.gamebreaker) name += ' [X '+(ability.gamebreaker.active?'ACTIVE':ability.gamebreaker.progress+'/'+ability.gamebreaker.target)+']'; else if(ability?.abilities?.some(a=>a.tier==='gold')) name += ' [SUPERSTAR]'; } catch (_) {}");
+s=s.replace(a,a+"\n  if(typeof window!=='undefined' && window.RBUPlayerStats?.capture(controller,player,name,stats,!!cpuSide))return;\n  try { var ability=window.RBUPlayerAbilities?.nativeProfile?.(player); if(ability?.gamebreaker) name += ' [X '+(ability.gamebreaker.active?'ACTIVE':ability.gamebreaker.progress+'/'+ability.gamebreaker.target)+']'; else if(ability?.abilities?.some(a=>a.tier==='gold')) name += ' [SUPERSTAR]'; } catch (_) {}");
 // Preserve the native message instance, alarm, logging and match progression.
 // Only suppress drawing once our synchronous replacement actually renders.
 const marker='function gml_Script_s_create_match_message(';
@@ -28,7 +28,7 @@ if(s.split(playerDraw).length!==2)throw Error('Native player draw anchor changed
 s=s.replace(playerDraw,playerDraw+`
   try {
     if (_inst.gmlpmap && window.RBC27 && !window.RBC27.online()) {
-      var rbAbility=window.RBUPlayerAbilities?.profileAbilities?.(_inst.id);
+      var rbAbility=window.RBUPlayerAbilities?.nativeProfile?.(_inst);
       var rbX=rbAbility?.gamebreaker, rbStar=rbAbility?.abilities?.some(a=>a.tier==='gold');
       if(rbX||rbStar){
         var ax=_inst.x, ay=_inst.y+4, ac=rbX?(rbX.active?255:16777215):make_color_rgb(239,195,76);
@@ -55,7 +55,7 @@ s=s.replace(profileAnchor,profileAnchor+`
   try {
     var rbApi=window.RBUPlayerAbilities;
     var rbId=ds_map_exists(_inst.gmlpmap,'rb_ability_id')?ds_map_find_value(_inst.gmlpmap,'rb_ability_id'):null;
-    var rbProfile=rbId!=null?rbApi?.profileAbilities?.(rbId):null;
+    var rbProfile=rbApi?.nativeProfile?.(_inst);
     if(rbProfile?.abilities?.length){
       var rbLabel=rbProfile.gamebreaker?'X-FACTOR: '+rbProfile.gamebreaker.ability.toUpperCase():rbProfile.abilities.some(a=>a.tier==='gold')?'SUPERSTAR':'ABILITIES';
       draw_set_font(global.gmlfnt_small_flex);
