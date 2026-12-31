@@ -34,8 +34,10 @@
   if(!side)return [];
   const items=[
    {id:'rules',label:'RULES',short:'RULES',available:()=>root.RBUDynastyRules?.canOpen?.(),open:()=>root.RBUDynastyRules?.open()},
-   side==='college'?{id:'recruiting',label:'RECRUITING',short:'RECRUITING',available:()=>root.RBURecruitingCentral?.canOpen?.(),open:()=>root.RBURecruitingCentral?.open()}:{id:'franchise',label:'FRANCHISE',short:'FRANCHISE',available:()=>root.RBUNFLFranchise?.canOpen?.(),open:()=>root.RBUNFLFranchise?.open()},
+   side==='college'?{id:'recruiting',label:'RECRUITING',short:'RECRUIT',available:()=>root.RBURecruitingCentral?.canOpen?.(),open:()=>root.RBURecruitingCentral?.open()}:{id:'franchise',label:'FRANCHISE',short:'FRANCHISE',available:()=>root.RBUNFLFranchise?.canOpen?.(),open:()=>root.RBUNFLFranchise?.open()},
    side==='college'?{id:'staff',label:'STAFF',short:'STAFF',available:()=>root.RBUCoachingStaff?.canOpen?.(),open:()=>root.RBUCoachingStaff?.open()}:null,
+   side==='college'?{id:'gameday',label:'COLLEGE GAMEDAY',short:'GAMEDAY',available:()=>!!root.RBUCollegeGameDay?.show,open:()=>root.RBUCollegeGameDay.show()}:null,
+   {id:'xfactors',label:'X-FACTORS',short:'X-FACTORS',available:()=>!!root.RBUAbilityEditor?.show,open:()=>root.RBUAbilityEditor.show()},
    {id:'world',label:side==='college'?'CAMPUS':'CITY',short:side==='college'?'CAMPUS':'CITY',available:()=>root.RBEWorldView?.canOpen?.(),open:()=>root.RBEWorldView?.open()}
   ].filter(Boolean);
   if(side==='nfl')items.splice(items.length-1,0,{id:'dynasty',label:'DYNASTY',short:'DYNASTY',available:()=>root.RBC27DynastyIntel?.canOpen?.(),open:()=>root.RBC27DynastyIntel?.toggle?.()});
@@ -46,7 +48,7 @@
   const css=doc.createElement('style');css.id='rbe-coach-dashboard-css';css.textContent=`
 #rbe-coach-dashboard{position:fixed;z-index:30;display:flex;align-items:center;justify-content:center;gap:clamp(4px,1vw,12px);transform:translateX(-50%);pointer-events:none;box-sizing:border-box;font-family:RBUBoot,monospace}
 #rbe-coach-dashboard[hidden]{display:none!important}
-#rbe-coach-dashboard button{pointer-events:auto;flex:0 1 auto;min-width:0;max-width:33%;min-height:0;height:100%;box-sizing:border-box;padding:0 clamp(6px,1vw,16px);font:var(--coach-font,11px) RBUBoot,monospace!important;line-height:1.15;white-space:nowrap;border:2px solid #ffffff;border-radius:0!important;background:#1f2a44;color:#ffffff;box-shadow:inset 2px 2px #7f8ea8,inset -2px -2px #0a0f1c,2px 2px 0 #555555;cursor:pointer;touch-action:manipulation;clip-path:polygon(0 0,calc(100% - 6px) 0,100% 6px,100% 100%,6px 100%,0 calc(100% - 6px))}
+#rbe-coach-dashboard button{pointer-events:auto;flex:0 0 auto;min-height:0;height:100%;box-sizing:border-box;padding:0 clamp(6px,1vw,16px);font:var(--coach-font,11px) RBUBoot,monospace!important;line-height:1.15;white-space:nowrap;border:2px solid #ffffff;border-radius:0!important;background:#1f2a44;color:#ffffff;box-shadow:inset 2px 2px #7f8ea8,inset -2px -2px #0a0f1c,2px 2px 0 #555555;cursor:pointer;touch-action:pan-x;clip-path:polygon(0 0,calc(100% - 6px) 0,100% 6px,100% 100%,6px 100%,0 calc(100% - 6px))}
 #rbe-coach-dashboard button:hover,#rbe-coach-dashboard button:focus-visible{background:#2f3f66;color:#ffdc8a;outline:2px solid #ffffff;outline-offset:1px;transform:translateY(-1px)}
 #rbe-coach-dashboard button:active{transform:translateY(1px);box-shadow:inset 2px 2px #0a0f1c,inset -2px -2px #7f8ea8,1px 1px 0 #555555}
 #rbe-coach-dashboard .coach-short{display:none}
@@ -81,13 +83,18 @@
   const items=tools(side);if(!items.length){hide();return;}
   if(!strip)install();
   render(items,side);
+  strip.style.pointerEvents='auto';
+  strip.style.overflowX='auto';
+  strip.style.justifyContent='safe center';
+  strip.style.scrollbarWidth='none';
   strip.style.left=(rect.left+rect.width/2)+'px';
   strip.style.top=(rect.top+rect.height*.09)+'px';
-  strip.style.width=Math.floor(Math.min(rect.width*.69,720))+'px';
-  strip.style.height=Math.floor(Math.min(38,rect.height*.045))+'px';
-  strip.style['--coach-font']=Math.floor(Math.max(7,Math.min(14,rect.height*.017)))+'px';
+  strip.style.width=Math.floor(Math.min(rect.width*.96,940))+'px';
+  strip.style.height=Math.floor(Math.min(38,Math.max(root.navigator?.maxTouchPoints?28:0,rect.height*.045)))+'px';
+  strip.style['--coach-font']=Math.floor(Math.max(10,Math.min(14,rect.height*.017)))+'px';
   strip.hidden=false;
  }
  root.RBECoachDashboard={coachSide,activeSide,tools,update};
  if(doc?.body&&root.setInterval){update();timer=root.setInterval(update,250);root.addEventListener?.('pagehide',()=>{root.clearInterval?.(timer);hide();});}
 })(window);
+

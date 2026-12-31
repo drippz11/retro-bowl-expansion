@@ -57,19 +57,19 @@ dialog#rbgcd-overlay[open]{display:block}
 .rbgcd-note{color:#ffe2b7;font-size:10px;line-height:1.5;margin-top:10px}
 `;
  function injectCSS(){if(root.document&&root.document.getElementById('rbgcd-css'))return;const st=root.document.createElement('style');st.id='rbgcd-css';st.textContent=CSS;root.document.head.appendChild(st);}
- let matchup=null,headgearPick=null;
+ let matchup=null,headgearPick=null,pickKey='';
  function clean(value,max){return value==null?'':String(value).trim().slice(0,max||160);}
- function readField(map,key){try{return map&&root.ds_map_exists&&root.ds_map_exists(map,key)?root.ds_map_find_value(map,key):null;}catch(_){return null;}}
- function toNumber(value){const n=Number(value);return Number.isFinite(n)?n:null;}
+ function readField(map,key){try{return map!=null&&root.ds_map_exists&&root.ds_map_exists(map,key)?root.ds_map_find_value(map,key):null;}catch(_){return null;}}
+ function toNumber(value){if(value==null||value==='')return null;const n=Number(value);return Number.isFinite(n)?n:null;}
  function listSize(list){try{const n=Number(root.ds_list_size?.(list));return Number.isFinite(n)?n:0;}catch(_){return 0;}}
  function teamByField(master,id){
-  const teams=master&&master.gmlteamlist;if(!teams)return null;
+  const teams=master&&master.gmlteamlist;if(teams==null)return null;
   let indexed=null;
   try{
    const n=listSize(teams);
    for(let i=0;i<n;i++){
     const t=root.ds_list_find_value(teams,i);
-    if(!t)continue;
+    if(t==null)continue;
     if(toNumber(readField(t,'uid'))===id)return t;
     if(i===id&&!indexed)indexed=t;
    }
@@ -82,15 +82,15 @@ dialog#rbgcd-overlay[open]{display:block}
    const master=root.RBC27?.master?.();
    if(!master||root.global?.gmlexhibition||root.global?.rbCollegeExhibition)return null;
    const schedule=master.gmlschedule,teams=master.gmlteamlist;
-   if(!schedule||!teams||!root.ds_exists?.(schedule,2))return null;
-   const myId=toNumber(readField(master,'gmlmyteam_id'));
+   if(schedule==null||teams==null||!root.ds_exists?.(schedule,2))return null;
+   const myId=toNumber(master.gmlmyteam_id);
    if(myId===null||myId<0)return null;
-   const currentWeek=toNumber(readField(master,'gmlweek'))||1;
+   const currentWeek=toNumber(master.gmlweek)||1;
    const myTeam=teamByField(master,myId),myLabel=teamLabel(myTeam,'Your Team');
    let best=null;
    for(let i=0;i<listSize(schedule);i++){
     const fixture=root.ds_list_find_value(schedule,i);
-    if(!fixture)continue;
+    if(fixture==null)continue;
     const rawAway=toNumber(readField(fixture,'away_team')),rawHome=toNumber(readField(fixture,'home_team'));
     if(rawAway===null||rawHome===null||rawAway===rawHome)continue;
     const awayTeam=teamByField(master,rawAway),homeTeam=teamByField(master,rawHome);
@@ -122,6 +122,7 @@ dialog#rbgcd-overlay[open]{display:block}
   return true;
  }
  function currentMatchup(){
+  if(root.RBECoachDashboard?.coachSide?.()==='college')return nativeMatchup();
   const live=root.RBEStadiumPreview?.readState?.();
   if(live&&live.home&&live.away){
    return {home:clean(live.home,120),away:clean(live.away,120),stadium:clean(live.stadium,160)||null,weather:clean(live.weather,120)||null,broadcast:clean(live.broadcast,120)||null,homeRank:null,awayRank:null,stakes:null,source:'exhibition'};
@@ -169,6 +170,8 @@ dialog#rbgcd-overlay[open]{display:block}
   const o=buildUI(),body=o.querySelector('#rbgcd-body'),d=root.document;if(!body)return o;body.replaceChildren();
   const row=(title,value)=>{const e=d.createElement('div');e.className='rbgcd-row';const b=d.createElement('b');b.textContent=title;const v=d.createElement('div');v.className='rbgcd-value';v.textContent=value==null||value===''?'Not available':String(value);e.append(b,v);body.appendChild(e);return e;};
   const m=currentMatchup();
+  const nextKey=JSON.stringify([m?.source,m?.away,m?.home,m?.stakes,root.RBC27?.master?.()?.gmlyear]);
+  if(nextKey!==pickKey){headgearPick=null;pickKey=nextKey;}
   if(m){
    const away=(m.awayRank?'#'+m.awayRank+' ':'')+m.away;
    const home=(m.homeRank?'#'+m.homeRank+' ':'')+m.home;
@@ -209,3 +212,4 @@ dialog#rbgcd-overlay[open]{display:block}
  function toggle(){const o=buildUI();if(o.open)close();else return show();}
  root.RBUCollegeGameDay={segments:()=>SEGMENTS.slice(),setMatchup,currentMatchup,validate,add,remove,list,clear,show,close,toggle,refresh};
 })(window);
+

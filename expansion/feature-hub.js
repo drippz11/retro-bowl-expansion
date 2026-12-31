@@ -185,7 +185,7 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
   ['UNIFORM DESIGNER','Design home, away, alternate and throwback uniforms with a live preview. Saved designs stay on this device.','TEAM LOOK','uniforms'],
   ['COLLEGE GAMEDAY','Preview the active stadium matchup or next scheduled game, pick a headgear winner and save show segments.','PREGAME SHOW','gameday'],
   ['COACHING STAFF','Manage position coaches, coordinators, recruiting coordinator and scouts. Handle contracts, salaries, specialties, development, promotions, firings, retirements, extensions and coaching trees that change native league state.','FRONT OFFICE','coachingStaff'],
-  ['ABILITIES & GAMEBREAKERS','Review player identity cards, set ability and Gamebreaker options, edit assignments, and import or export validated ability packs.','PLAYER IDENTITY','abilities'],
+  ['ABILITIES & GAMEBREAKERS','Find X-Factors and Superstars on your roster, set ability and Gamebreaker options, edit assignments, and import or export validated ability packs.','X-FACTORS • SUPERSTARS','abilities'],
   ['FOOTBALL ERAS','Choose 2002, 2004, 2010, 2014, 2021 or 2026. Open real history archives, use era rules in an active dynasty and jump into Coach Mode.','LONGEVITY','erasMode'],
   ['PLAYBOOK DESIGNER','Build a custom offense and defense scheme, tune real CPU play-call tendencies, or apply a preset scheme.','SCHEME LAB','playbookDesigner'],
   ['COMMUNITY HUB','Create and import offline share codes for uniforms, playbooks, custom scenarios and ability packs.','SHARE CODES','communityHub'],

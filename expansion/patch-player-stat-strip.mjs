@@ -5,7 +5,7 @@ const p=join(base,'js/p797e7dd6b3258113143cb5c05b855c3a5586fbffad568d4c4b0789d99
 let s=readFileSync(p,'utf8');
 const a="  var stats=RBDefense.formatHudStats(player.gmlpmap);";
 if(s.split(a).length!==2)throw Error('Native stat HUD anchor changed');
-s=s.replace(a,a+"\n  if(typeof window!=='undefined' && window.RBUPlayerStats?.capture(controller,player,name,stats,!!cpuSide))return;\n  try { var rbuAs=window.RBUAbilitySettings?.get?.(); if (rbuAs?.indicators!==false && rbuAs?.enabled!==false && !window.RBC27?.online?.() && !window.RBEPracticeMode?.active?.() && !window.RBC27CareerStart?.practice?.()) { var ability=window.RBUPlayerAbilities?.nativeProfile?.(player); if(ability?.gamebreaker) name += ' [GB '+(ability.gamebreaker.active?'ACTIVE':ability.gamebreaker.progress+'/'+ability.gamebreaker.target)+']'; else if(ability?.abilities?.some(a=>a.tier==='gold'||a.tier==='platinum')) name += ' [STAR]'; } } catch (_) {}");
+s=s.replace(a,a+"\n  if(typeof window!=='undefined' && window.RBUPlayerStats?.capture(controller,player,name,stats,!!cpuSide))return;\n  try { var rbuAs=window.RBUAbilitySettings?.get?.(); if (rbuAs?.indicators!==false && rbuAs?.enabled!==false && !window.RBC27?.online?.() && (!(window.RBEPracticeMode?.active?.() || window.RBC27CareerStart?.practice?.()) || rbuAs?.practiceAbilities===true)) { var ability=window.RBUPlayerAbilities?.nativeProfile?.(player); if(ability?.gamebreaker) name += ' [X-FACTOR '+(ability.gamebreaker.active?'ACTIVE':ability.gamebreaker.progress+'/'+ability.gamebreaker.target)+']'; else if(ability?.abilities?.some(a=>a.tier==='gold'||a.tier==='platinum')) name += ' [STAR]'; } } catch (_) {}");
 // Preserve the native message instance, alarm, logging and match progression.
 // Only suppress drawing once our synchronous replacement actually renders.
 const marker='function gml_Script_s_create_match_message(';
@@ -32,26 +32,31 @@ if(s.split(playerDraw).length!==2)throw Error('Native player draw anchor changed
 s=s.replace(playerDraw,playerDraw+`
   try {
     var rbAs=window.RBUAbilitySettings?.get?.();
-    if (_inst.gmlpmap && rbAs?.indicators!==false && rbAs?.enabled!==false && window.RBC27 && !window.RBC27.online() && !(window.RBEPracticeMode?.active?.() && rbAs?.practiceAbilities!==true) && !window.RBC27CareerStart?.practice?.()) {
+    if (_inst.gmlpmap!=null && rbAs?.indicators!==false && rbAs?.enabled!==false && window.RBC27 && !window.RBC27.online?.() && (!(window.RBEPracticeMode?.active?.() || window.RBC27CareerStart?.practice?.()) || rbAs?.practiceAbilities===true)) {
       var rbAbility=window.RBUPlayerAbilities?.nativeProfile?.(_inst);
       var rbX=rbAbility?.gamebreaker;
       var rbStar=!rbX&&rbAbility?.abilities?.some(function(a){return a.tier==='gold'||a.tier==='platinum';});
       if(rbX||rbStar){
         var ax=_inst.x, ay=_inst.y+9;
-        var ac=rbX?(rbX.active?255:16777215):make_color_rgb(245,200,76);
-        var ao=make_color_rgb(10,12,18);
+        var ac=rbX?(rbX.active?255:16777215):0x4cc8f5;
+        var ao=0x120c0a;
         draw_set_alpha(1);
+        var rbMarkerLine=typeof draw_line_width_color==='function'?draw_line_width_color:function(x1,y1,x2,y2,w,col){
+          var last=typeof draw_get_color==='function'?draw_get_color():16777215;
+          draw_set_color(col);
+          try{draw_line_width(x1,y1,x2,y2,w);}finally{draw_set_color(last);}
+        };
         if(rbX){
-          draw_line_width_color(ax-9,ay-9,ax+9,ay+9,7,ao,ao);
-          draw_line_width_color(ax+9,ay-9,ax-9,ay+9,7,ao,ao);
-          draw_line_width_color(ax-9,ay-9,ax+9,ay+9,3.5,ac,ac);
-          draw_line_width_color(ax+9,ay-9,ax-9,ay+9,3.5,ac,ac);
+          rbMarkerLine(ax-9,ay-9,ax+9,ay+9,7,ao,ao);
+          rbMarkerLine(ax+9,ay-9,ax-9,ay+9,7,ao,ao);
+          rbMarkerLine(ax-9,ay-9,ax+9,ay+9,3.5,ac,ac);
+          rbMarkerLine(ax+9,ay-9,ax-9,ay+9,3.5,ac,ac);
         }else{
           var pts=[];
           for(var j=0;j<10;j++){var ang=-Math.PI/2+j*Math.PI/5;var rad=j%2?4.2:10;pts.push([ax+Math.cos(ang)*rad,ay+Math.sin(ang)*rad]);}
-          for(var k=0;k<10;k++){var p1=pts[k],p2=pts[(k+1)%10];draw_line_width_color(p1[0],p1[1],p2[0],p2[1],5,ao,ao);}
-          for(var m=0;m<10;m++){var q1=pts[m],q2=pts[(m+1)%10];draw_line_width_color(q1[0],q1[1],q2[0],q2[1],2.5,ac,ac);}
-          for(var n=0;n<5;n++){var ray=-Math.PI/2+n*2*Math.PI/5;draw_line_width_color(ax,ay,ax+Math.cos(ray)*7,ay+Math.sin(ray)*7,2,ac,ac);}
+          for(var k=0;k<10;k++){var p1=pts[k],p2=pts[(k+1)%10];rbMarkerLine(p1[0],p1[1],p2[0],p2[1],5,ao,ao);}
+          for(var m=0;m<10;m++){var q1=pts[m],q2=pts[(m+1)%10];rbMarkerLine(q1[0],q1[1],q2[0],q2[1],2.5,ac,ac);}
+          for(var n=0;n<5;n++){var ray=-Math.PI/2+n*2*Math.PI/5;rbMarkerLine(ax,ay,ax+Math.cos(ray)*7,ay+Math.sin(ray)*7,2,ac,ac);}
         }
       }
     }
@@ -72,7 +77,7 @@ s=s.replace(profileAnchor,profileAnchor+`
       var rbText='';
       if(rbProfile.gamebreaker){
         var rbG=rbProfile.gamebreaker;
-        rbText='GAMEBREAKER: '+rbG.label.toUpperCase()+(rbG.active?' ACTIVE':'  '+rbG.progress+'/'+rbG.target);
+        rbText='X-FACTOR: '+rbG.label.toUpperCase()+(rbG.active?' ACTIVE':'  '+rbG.progress+'/'+rbG.target);
       }else{
         var rbNames=[];
         for(var rbI=0;rbI<rbProfile.abilities.length;rbI++){
@@ -96,3 +101,4 @@ s=s.replace(profileAnchor,profileAnchor+`
 `);
 
 writeFileSync(p,s);
+
