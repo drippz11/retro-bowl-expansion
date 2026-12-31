@@ -72,6 +72,33 @@ dialog#rbud-overlay[open]{display:block}
 `;
  function injectCSS(){if(root.document&&root.document.getElementById('rbud-css'))return;const st=root.document.createElement('style');st.id='rbud-css';st.textContent=CSS;root.document.head.appendChild(st);}
  let draft=null,statusNode=null;
+ function coachTeam(){
+  try{
+   const side=root.RBECoachDashboard?.coachSide?.();
+   if(side==='nfl'){
+    const league=root.RBC27ProLeague;
+    return league.team(league.state().user)||'';
+   }
+   if(side!=='college')return '';
+   const m=root.RBC27.master();
+   for(let i=0;i<root.ds_list_size(m.gmlteamlist);i++){
+    const team=root.ds_list_find_value(m.gmlteamlist,i);
+    if(Number(root.ds_map_find_value(team,'uid'))===Number(m.gmlmyteam_id))return root.ds_map_find_value(team,'name')||'';
+   }
+  }catch(_){}
+  return '';
+ }
+ const normalize=name=>String(name||'').trim().replace(/\s+/g,' ').toUpperCase();
+ function kits(name){
+  const team=normalize(name);
+  if(!team||root.RBC27?.online?.())return [];
+  return list().filter(u=>normalize(u.teamName)===team||(!normalize(u.teamName)&&team===normalize(coachTeam())));
+ }
+ function applyKit(obj,kit){
+  if(!kit)return;
+  const fields={helmet:'helmet',mask:'facemask',shirt:'jersey',logo:'numbers',sleeve:'stripe',pants:'pants',stripe:'stripe',socks1:'socks',socks2:'stripe'};
+  for(const [key,field] of Object.entries(fields))obj['gmlhex_'+key]=color(kit[field],DEFAULTS[field]).replace('#','$').toUpperCase();
+ }
  function freshDraft(){return {teamName:'',name:'',presetName:null,type:'home',...DEFAULTS};}
  function buildUI(){
   injectCSS();
@@ -97,7 +124,7 @@ dialog#rbud-overlay[open]{display:block}
    const b=d.createElement('button');b.type='button';b.className='rbud-btn';b.textContent=label;
    b.addEventListener('click',()=>{
     const preset=PRESET_DEFS[id];if(!preset)return;
-    draft={...(draft||freshDraft()),...preset,name:preset.presetName,presetName:preset.presetName};
+    draft={...(draft||freshDraft()),...preset,teamName:coachTeam()||draft.teamName||preset.teamName,name:preset.presetName,presetName:preset.presetName};
     syncInputs();setStatus('Loaded preset: '+preset.presetName+'.');
    });
    presets.appendChild(b);
@@ -151,7 +178,7 @@ dialog#rbud-overlay[open]{display:block}
    const actions=d.createElement('div');actions.className='rbud-row';actions.style.margin='0';
    const loadBtn=d.createElement('button');loadBtn.type='button';loadBtn.className='rbud-btn';loadBtn.textContent='LOAD';loadBtn.setAttribute('aria-label','Load design '+item.name);
    loadBtn.addEventListener('click',()=>{
-    draft={...freshDraft(),...clone(item),type:item.type||'home',name:item.name||item.presetName||'Custom Uniform',presetName:item.presetName||null};
+    draft={...freshDraft(),...clone(item),teamName:coachTeam()||item.teamName,type:item.type||'home',name:item.name||item.presetName||'Custom Uniform',presetName:item.presetName||null};
     syncInputs();setStatus('Loaded saved design: '+item.name+'.');
    });
    const delBtn=d.createElement('button');delBtn.type='button';delBtn.className='rbud-btn';delBtn.textContent='DELETE';delBtn.setAttribute('aria-label','Delete design '+item.name);
@@ -162,6 +189,7 @@ dialog#rbud-overlay[open]{display:block}
  function refresh(){if(!draft)draft=freshDraft();const o=buildUI();syncInputs();renderSaved();return o;}
  function show(){
   if(!draft)draft=freshDraft();
+  draft.teamName=coachTeam()||draft.teamName;
   const o=buildUI();
   refresh();
   setStatus('Live preview. Saved designs stay on this device.');
@@ -176,5 +204,5 @@ dialog#rbud-overlay[open]{display:block}
   o.remove();
  }
  function toggle(){const o=buildUI();if(o.open)close();else return show();}
- root.RBUUniformDesigner={types:()=>TYPES.slice(),validate,add,remove,list,clear,show,close,toggle,refresh,presets:()=>Object.keys(PRESET_DEFS),colors:()=>({...DEFAULTS})};
+ root.RBUUniformDesigner={coachTeam,kits,applyKit,types:()=>TYPES.slice(),validate,add,remove,list,clear,show,close,toggle,refresh,presets:()=>Object.keys(PRESET_DEFS),colors:()=>({...DEFAULTS})};
 })(window);

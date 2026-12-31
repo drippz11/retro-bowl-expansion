@@ -79,3 +79,16 @@ test('Coach GameDay ignores stale exhibition data, reads master fields and skips
  const m=root.RBUCollegeGameDay.currentMatchup();
  assert.equal(m.home,'Hosts');assert.equal(m.stakes,'Week 5 regular season');
 });
+
+test('Coach kits follow the active school and map to the native player palette',()=>{
+ const master={gmlmyteam_id:21,gmlteamlist:[{uid:23,name:'Other'},{uid:21,name:'Tennessee Tech'}]};
+ const root=load('expansion-uniform-designer.js',{localStorage:storage(),RBECoachDashboard:{coachSide:()=>'college'},RBC27:{master:()=>master},ds_list_size:l=>l.length,ds_list_find_value:(l,i)=>l[i],ds_map_find_value:(m,k)=>m[k]});
+ const api=root.RBUUniformDesigner;
+ assert.equal(api.coachTeam(),'Tennessee Tech');
+ api.add({name:'Night',id:'night',teamName:api.coachTeam(),jersey:'#220066',helmet:'#ffee11'});
+ assert.equal(api.kits('Other').length,0);
+ const obj={};api.applyKit(obj,api.kits('TENNESSEE TECH')[0]);
+ assert.equal(obj.gmlhex_shirt,'$220066');assert.equal(obj.gmlhex_helmet,'$FFEE11');
+ master.gmlmyteam_id=23;assert.equal(api.coachTeam(),'Other');
+ root.RBC27.online=()=>true;assert.equal(api.kits('Tennessee Tech').length,0);
+});

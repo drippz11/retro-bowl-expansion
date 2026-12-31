@@ -115,6 +115,26 @@ function rbDrawRosterStar(player,sprite,frame,x,enabled,y,...style){
   draw_sprite_ext(player,sprite,frame,x,y,...style);
 }\n`;
 
+// Extend the native uniform cycle without editing a team's defaults.
+function insertKitHook(anchor,extra){
+ if(s.split(anchor).length!==2)throw Error('Uniform integration anchor changed: '+anchor);
+ s=s.replace(anchor,()=>anchor+'\n'+extra);
+}
+insertKitHook('global.rb_uni_choices_home = rb_uni_choices(_inst, _other, ds_map_find_value(team1, "uid"), source1);',`
+  for (const [side,team] of [['away',team0],['home',team1]]) {
+    const custom = window.RBUUniformDesigner?.kits?.(ds_map_find_value(team,"name")) || [];
+    global['rbe_kits_'+side] = custom;
+    custom.forEach((_,i)=>global['rb_uni_choices_'+side].push(1000+i));
+  }`);
+insertKitHook('yyInst(_inst, _other, labelObj).gmltext = rb_uni_label(_inst, _other, selected, awaySide);',`
+  if(selected>=1000){
+    const kit=global[awaySide?'rbe_kits_away':'rbe_kits_home']?.[selected-1000];
+    if(kit){
+      window.RBUUniformDesigner.applyKit(yyInst(_inst,_other,uniformObj),kit);
+      gml_Script_s_convert_uniform_colours_all(_inst,_other,uniformObj);
+      yyInst(_inst,_other,labelObj).gmltext=kit.name.toUpperCase().slice(0,5);
+    }
+  }`);
 writeFileSync(p,s);
 
 
