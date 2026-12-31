@@ -26,7 +26,7 @@ NOT STARTED / IN PROGRESS / IMPLEMENTED / TESTED / DEPLOYED / BLOCKED
 | Stadium game-preview panel | D | DEPLOYED | Commit bef7b0e; dismissible panel in exhibition room |
 | Stadium economy / facilities | D | NOT STARTED | |
 | CPU organization management | D | NOT STARTED | |
-| Coaching staffs / carousel | E | NOT STARTED | |
+| Coaching staffs / carousel | E | IMPLEMENTED | V0.12.0 `expansion/coaching-staff.js`: native-backed coordinators, recruiting coordinator, position coaches, regional scouts, contracts, salaries, development, promotions, firings, retirements, extensions, coaching trees |
 | Depth charts / position battles | E | NOT STARTED | |
 | Player morale / personalities | E | NOT STARTED | |
 | Film room | E | NOT STARTED | |

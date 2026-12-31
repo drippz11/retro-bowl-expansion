@@ -4,7 +4,8 @@ Updated: 2026-12-31
 
 ## Core Modes
 - Exhibition: Partially Functional
-- Coach Mode: Partially Functional
+- Coach Mode: Partially Functional — V0.12.0 adds a native-backed coaching staff room (coordinators, recruiting coordinator, position coaches, regional scouts) with contracts, salaries, specialties, development, promotions, firings, retirements, extensions and coaching trees.
+- Coaching Staff: Tested (native `gmlstafflist` coordinator maps, roster XP, recruiting modifiers and pool scouting; saved as `rb_coaching_staff_v1`; UI from Explore Features and Coach Mode STAFF)
 - Career Mode: Partially Functional
 - Practice Mode: Partially Functional
 

@@ -28,6 +28,7 @@ jobs:
       - run: node --test expansion/dynasty-rules.test.mjs
       - run: node --test expansion/coach-dashboard.test.mjs
       - run: node --test expansion/feature-hub.test.mjs
+      - run: node --test expansion/coaching-staff.test.mjs
       - run: node --test expansion/uploads-integration.test.mjs
       - run: node --test expansion/nfl-franchise.test.mjs
       - run: node --test expansion/world-view.test.mjs
