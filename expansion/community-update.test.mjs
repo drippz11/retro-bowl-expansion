@@ -45,3 +45,33 @@ test('throwback selection never uses a future upload',()=>{
  assert.equal(api.logoFor('Mays',2026),current);
  assert.equal(api.logoFor('Mays',2026,'NFL'),null);
 });
+test('Practice waits for the engine and uses native Exhibition when the menu tile is missing',()=>{
+ const {window,body,click}=boot(),ticks=[];
+ window.setInterval=f=>ticks.push(f);
+ window.RBC27Home={state:{ready:false}};
+ window.global={};let calls=0;
+ const button=body.appendChild(window.document.createElement('button'));
+ button.id='rbh-play-exhibition';
+ button.onclick=()=>{calls++;Object.assign(window.global,{gmlexhibition:true,rbCollegeExhibition:true,gmlexh_fix:{}});};
+ runInNewContext(readFileSync(new URL('practice-mode.js',import.meta.url),'utf8'),{window});
+ window.RBEPracticeMode.open();click('FREE PRACTICE (EXHIBITION)');
+ assert.equal(calls,0);window.RBC27Home.state.ready=true;
+ for(let i=0;i<3;i++)ticks.forEach(f=>f());
+ assert.equal(calls,1);assert.equal(window.RBEPracticeMode.active(),true);
+});
+test('historic finish recovers when the controller disappears without returning home',()=>{
+ const window=menuDOM();let time=1000,reloads=0,queued=null;
+ window.location={reload(){reloads++;}};
+ window.sessionStorage={getItem:()=>null,removeItem(){},setItem:(k,v)=>queued=JSON.parse(v)};
+ for(const file of ['historical-moments','feature-hub'])
+  runInNewContext(readFileSync(new URL(file+'.js',import.meta.url),'utf8'),{window,Date:class extends Date{static now(){return time;}}});
+ const sc=window.RBUHistoricalMoments.driveChallenges()[0],c={gmlteam_score:[0,0]};
+ window.RBUHistoricalMoments.injectController(c,sc);
+ let live=c;window.RBC27={controller:()=>live};
+ const hub=window.RBEFeatureHub;hub.trackMoment(c,sc);hub.update();
+ c.gmlseconds=0;live=null;hub.update();time+=6100;hub.update();
+ const body=window.document.body;
+ assert(body.find(e=>e.textContent==='YOU FAILED'));
+ body.find(e=>e.textContent==='TRY AGAIN').click();
+ assert.equal(reloads,1);assert.equal(queued.id,sc.id);
+});

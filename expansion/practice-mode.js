@@ -27,9 +27,42 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
 .rbe-practice-dialog label{display:block;margin:8px 0 4px;font-size:12px}
 .rbe-practice-dialog input,.rbe-practice-dialog select{width:100%;padding:6px;border:1px solid #64748b;background:#11182a;color:#fff}
 `;doc.head.appendChild(st);}
- function close(){if(!panel)return;const old=panel;panel=null;try{if(old.open)old.close();}catch(_){}old.remove?.();}
- function native(row){try{const menu=doc.getElementById('rbm');const target=menu?.querySelector('[data-row="'+row+'"]');if(!target||target.disabled)return false;close();target.click();return true;}catch(_){return false;}}
-
+ function close(){waiting=null;if(!panel)return;const old=panel;panel=null;try{if(old.open)old.close();}catch(_){}old.remove?.();}
+ function native(row){
+  if(root.RBC27?.online?.())return false;
+  try{
+   const menu=doc.getElementById('rbm');
+   const tile=menu?.querySelector?.('[data-row="'+row+'"]');
+   const direct=doc.getElementById('rbh-play-exhibition');
+   const target=tile&&!tile.disabled?tile:direct;
+   if(!target||target.disabled||typeof target.click!=='function')return false;
+   target.click();close();return true;
+  }catch(_){return false;}
+ }
+ let waiting=null;
+ function startFromMenu(note,sc=null){
+  if(waiting)return;
+  waiting={note,sc,deadline:Date.now()+30000,owner:panel};
+  note.textContent='Waiting for Exhibition to finish loading…';
+  tryStart();
+ }
+ function tryStart(){
+  const job=waiting;if(!job)return;
+  if(!panel||panel!==job.owner){waiting=null;return;}
+  const {note,sc}=job;
+  if(root.RBC27?.online?.()||Date.now()>job.deadline){
+   waiting=null;note.textContent='Open Practice from the offline main menu. Tap again to retry.';return;
+  }
+  if(root.RBC27Home?.state?.ready===false)return;
+  const hub=root.RBEFeatureHub;
+  if(sc&&!hub?.prepareMoment?.(sc)){waiting=null;note.textContent='Historic setup is unavailable.';return;}
+  if(!sc)root.RBUExhibitionYearUI?.cancelMoment?.();
+  if(fixture()&&root.room_get_name?.(root.g_pBuiltIn?.get_current_room?.())==='rm_exhibition'){
+   close();launchPractice();waiting=null;return;
+  }
+  if(native(3)){launchPractice();waiting=null;return;}
+  if(sc)hub.cancelPreview?.();
+ }
  function fixture(){const g=root.global;return g?.gmlexhibition&&g.rbCollegeExhibition?(g.rbCollegeExhibitionSnapshot||g.gmlexh_fix):null;}
  function sandboxActive(){try{return !!fixture()&&!root.RBC27?.online?.()&&!!root.RBC27?.controller?.()?.rbExpansionSandbox;}catch(_){return false;}}
  function active(){return sandboxActive()||(practiceActive&&!!fixture()&&practiceFixture===fixture()&&!root.RBC27?.online?.());}
@@ -203,23 +236,19 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
   const p=doc.createElement('p');p.textContent='Choose both teams and any available Away/Home roster season in Exhibition, then start practice. Practice uses a disposable match without changing franchise records, stats or schedules.';shell.appendChild(p);
   const note=doc.createElement('div');note.className='note';note.textContent='Practice sessions so far: '+sessions+'. Down, distance, field position, score and time can be changed from the practice menu during the game.';shell.appendChild(note);
   const row=doc.createElement('div');row.style.cssText='display:flex;gap:10px;flex-wrap:wrap;margin-top:8px';shell.appendChild(row);
-  const free=doc.createElement('button');free.className='primary';free.textContent='FREE PRACTICE (EXHIBITION)';free.onclick=()=>{root.RBUExhibitionYearUI?.cancelMoment?.();if(native(3)){launchPractice();}else{note.textContent='Exhibition is not available right now. Return to the main menu and try again.';}};
+  const free=doc.createElement('button');free.className='primary';free.textContent='FREE PRACTICE (EXHIBITION)';free.onclick=()=>startFromMenu(note);
   row.appendChild(free);
-  const sandbox=doc.createElement('button');sandbox.textContent='FREE PLAY SANDBOX (INDOOR)';sandbox.onclick=()=>{
-   // Never enter a raw training room with a franchise master. The exhibition
-   // controller owns a disposable match, and venueActive selects indoor art.
-   root.RBUExhibitionYearUI?.cancelMoment?.();
-   if(native(3)){launchPractice();}else{note.textContent='Exhibition is not available right now. Return to the main menu and try again.';}
-  };row.appendChild(sandbox);
+  const sandbox=doc.createElement('button');sandbox.textContent='FREE PLAY SANDBOX (INDOOR)';
+  sandbox.onclick=()=>startFromMenu(note);row.appendChild(sandbox);
   const dismiss=doc.createElement('button');dismiss.textContent='CLOSE';dismiss.onclick=close;row.appendChild(dismiss);
-  const scenarios=root.RBUHistoricalMoments?.listCatalog?.()||[];
+  const scenarios=[...(root.RBUHistoricalMoments?.listCatalog?.()||[]),...(root.RBUHistoricalMoments?.driveChallenges?.()||[])];
   if(scenarios.length){
     const h2=doc.createElement('h2');h2.textContent='PRACTICE A HISTORIC MOMENT';shell.appendChild(h2);
     const p2=doc.createElement('p');p2.textContent='Select a moment to load both season lineups and its starting situation automatically. You can adjust down, distance, score and field position during practice.';shell.appendChild(p2);
     const list=doc.createElement('div');list.style.cssText='display:grid;gap:8px';shell.appendChild(list);
     scenarios.forEach(sc=>{
       const b=doc.createElement('button');b.textContent=sc.title+' ('+sc.year+')';
-      b.onclick=()=>{const hub=root.RBEFeatureHub;if(!hub?.prepareMoment?.(sc)){note.textContent='Historic setup is unavailable.';return;}if(native(3)){launchPractice();}else{hub.cancelPreview();note.textContent='Exhibition is not available right now.';}};
+      b.onclick=()=>startFromMenu(note,sc);
       list.appendChild(b);
     });
   }
@@ -232,6 +261,7 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
  function endSession(){practiceActive=false;practicePending=0;practiceFixture=null;indoorPending=false;originalSituation=null;lastState=0;pendingRepeat=false;if(repeatTimer){root.clearTimeout?.(repeatTimer);repeatTimer=null;}try{root.sessionStorage?.removeItem?.(PRACTICE_FLAG);}catch(_){}removePauseButton();}
  function update(){
   try{
+   tryStart();
    const fix=fixture(),indoors=indoorPending&&Number(root.global?.gmlgamepractice)===4;
    if(root.RBC27?.online?.()){endSession();return;}
    if(practicePending&&fix&&!indoorPending){practiceFixture=fix;practiceActive=true;practicePending=0;}

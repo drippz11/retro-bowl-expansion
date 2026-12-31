@@ -67,17 +67,65 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
   function paint(){b.textContent='LOW EFFECTS • '+(lowEffects?'ON':'OFF');}
   paint();add(s,'p','Replace animated broadcast results and full-screen flashes with brief text. Game speed and controls stay the same.');
  }
- function trackMoment(c,sc){attempt={c,sc,started:false,td:false,lost:false};}
+ const resumeKey='rbe-moment-return';
+ let resume=null;
+ try{
+  const item=JSON.parse(root.sessionStorage?.getItem(resumeKey)||'null');
+  root.sessionStorage?.removeItem(resumeKey);
+  if(item&&Date.now()-item.time<90000)resume=item;
+ }catch{}
+ function resumePicker(){
+  if(!resume||panel||!doc.getElementById('rbm')?.getClientRects?.().length||root.RBC27Home?.state?.ready===false)return;
+  const id=resume.id;resume=null;
+  const sc=id&&moments()?.getCatalogScenario?.(id);
+  if(sc&&prepareMoment(sc)){
+   if(native(3))return;
+   cancelPreview();
+  }
+  history();
+ }
+ function recoverMoment(sc,decided,won,score){
+  const s=screen(decided?(won?'MOMENT COMPLETE':'YOU FAILED'):'MOMENT ENDED','HISTORIC MOMENTS',true);
+  if(!s)return;
+  if(decided)moments()?.recordResult?.(sc.id,'CLASSIC',won,{score:{away:score[0],home:score[1]}});
+  add(s,'h2',sc.title);add(s,'p',score.join(' – '));
+  function returnTo(id){
+   try{root.sessionStorage?.setItem(resumeKey,JSON.stringify({id,time:Date.now()}));}catch{}
+   root.location.reload();
+  }
+  btn(s,'TRY AGAIN',()=>returnTo(sc.id),true);
+  btn(s,'TRY A NEW MOMENT',()=>returnTo(null));
+  btn(s,'MAIN MENU',()=>root.location.reload());
+ }
+ function trackMoment(c,sc){
+  if(root.RBEPracticeMode?.active?.()){attempt=null;return;}
+  attempt={c,sc,started:false,td:false,lost:false};}
  function checkAttempt(){
   if(!attempt)return;
   const a=attempt,{c,sc}=a,side=sc.offense||0;
-  if(c.rbExpansionHistoricMomentId!==sc.id){attempt=null;return;}
-  const score=c.gmlteam_score;
+  if(c.rbExpansionHistoricMomentId!==sc.id&&!a.seen){attempt=null;return;}
+  if(root.RBC27?.online?.()){attempt=null;return;}
+  if(Array.isArray(c.gmlteam_score))a.score=c.gmlteam_score.slice();
+  const score=a.score;if(!score)return;
   const drive=sc.type==='what-if';
   if(!a.lost&&score[side]>=(side?sc.score.home:sc.score.away)+6)a.td=true;
   if(c.gmlpossession===1-side)a.lost=true;
+  if(c.gmlquarter>=4&&c.gmlminutes===0&&c.gmlseconds===0&&!c.gmlrunning_play)a.expired=true;
   const menu=doc.getElementById('rbm');
-  if(!menu?.getClientRects?.().length){a.started=true;return;}
+  if(!menu?.getClientRects?.().length){
+   a.started=true;
+   const current=root.RBC27?.controller?.();
+   if(current===c)a.seen=true;
+   if(current&&current!==c&&a.seen){attempt=null;return;}
+   if(!a.seen||current||panel||doc.hidden){a.absentSince=null;return;}
+   // A completed exhibition can lose its controller before the home menu remounts.
+   if(!a.absentSince)a.absentSince=Date.now();
+   if(Date.now()-a.absentSince<6000)return;
+   attempt=null;
+   const decided=drive?(a.td||a.lost||a.expired):a.expired;
+   recoverMoment(sc,decided,drive?a.td:score[side]>score[1-side],score);
+   return;
+  }
   if(!a.started||panel)return;
   attempt=null;
   // A menu exit before the decision is an abandoned attempt.
@@ -365,7 +413,7 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
  }
  function currentRoom(){try{return root.room_get_name(root.g_pBuiltIn.get_current_room());}catch(_){return '';}}
  function update(){
-  if(!doc?.body)return;mount();checkAttempt();
+  if(!doc?.body)return;mount();resumePicker();checkAttempt();
   const side=root.RBECoachDashboard?.activeSide?.();
   if(!side)setupShown=false;
   if(side&&!panel&&!setupShown&&rules()?.needsSetup?.()){setupShown=setup(side);}
