@@ -19,7 +19,7 @@
   let ok=false;
   try{
    ok=a.hook('RBDefense.receiverRead','expansion/catching',native=>function(){
-    const read=native.apply(this,arguments);
+    let read=native.apply(this,arguments);
     try{
      const s=get();
      if(!read||!s.enabled)return read;
@@ -31,6 +31,11 @@
      }
      if(s.contestedCatches&&Number.isFinite(Number(read.projectedSeparation))){
       read.quality=(Number(read.quality)||0)+Math.min(2,Math.max(0,Number(read.projectedSeparation))*0.02);
+     }
+     const mods=a.modifiers?.('receiverRead');
+     if(mods&&typeof mods.apply==='function'){
+      const adjusted=mods.apply(read,{player:arguments[0],defenders:arguments[1],qb:arguments[2],cont:arguments[3]});
+      if(adjusted!==undefined)read=adjusted;
      }
     }catch(_){}
     return read;

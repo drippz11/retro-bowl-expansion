@@ -23,6 +23,7 @@ function mem(){const m=new Map();return {map:m,storage:{getItem:k=>m.get(k)??nul
 
 function boot(options={}){
  const {document,ids}=dom();const store=mem();const records=[];const hooks=new Map();const timers=[];
+ store.storage.setItem('rb_expansion_penalty_system_v1',JSON.stringify({realisticRules:true}));
  const players=options.players||{offense:[],defense:[]};
  let reforms=0;
  const c={gmlstate:2,gmlpossession:0,gmlhuman_team:0,gmlscrimmage:-25,gmldown:2,gmlyards:10,

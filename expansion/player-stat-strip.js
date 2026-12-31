@@ -27,8 +27,9 @@
    if(!bug||!field){hide(i);return false;}
    const r=bug.getBoundingClientRect(),f=field.getBoundingClientRect(),right=Math.min(f.right,root.innerWidth),left=Math.max(f.left,0);
    const h=Math.max(12,Math.min(24,r.height*.30)),font=Math.max(9,Math.min(14,h*.62));
-   const ability=root.RBUPlayerAbilities?.gamebreakerState?.(player?.id);
-   const text=(name+' '+stats+(ability?' | '+(ability.active?'X ACTIVE': 'X '+ability.progress+'/'+ability.target):'')).toUpperCase();
+   let profile=null;try{profile=root.RBUPlayerAbilities?.nativeProfile?.(player)||null;}catch(_){}
+   const ability=profile?.gamebreaker||null;
+   const text=(name+' '+stats+(ability?' | '+(ability.active?'X ACTIVE': 'X '+ability.progress+'/'+ability.target):profile?.designation==='SUPERSTAR'?' | SUPERSTAR':'')).toUpperCase();
    const e=strips[i]||make(i);
    // Match the reference: offense at the lower right, defender at lower left.
    const space=i===0?right-r.right-8:r.left-left-8;

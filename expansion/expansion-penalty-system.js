@@ -29,6 +29,7 @@
   if(!p||typeof p!=='object'||Array.isArray(p))return null;const out={};
   if(p.enabled!=null)out.enabled=!!p.enabled;if(p.playClock!=null)out.playClock=!!p.playClock;
   if(p.grounding!=null)out.grounding=!!p.grounding;if(p.refereeCloseup!=null)out.refereeCloseup=!!p.refereeCloseup;
+  if(p.realisticRules!=null)out.realisticRules=!!p.realisticRules;
   if([25,40].includes(p.clockSeconds))out.clockSeconds=p.clockSeconds;
   if(p.frequency!=null&&Number.isFinite(Number(p.frequency)))out.frequency=Math.max(0,Math.min(100,Number(p.frequency)));
   if(p.league!=null&&LEAGUES.includes(p.league))out.league=p.league;
@@ -38,7 +39,12 @@
   if(p.sliders!=null&&typeof p.sliders==='object'&&!Array.isArray(p.sliders)){const sl={};for(const k of ALL_PENALTIES){if(p.sliders[k]!=null&&Number.isFinite(Number(p.sliders[k])))sl[k]=Math.max(0,Math.min(100,Number(p.sliders[k])));}out.sliders=sl;}
   return Object.keys(out).length?out:null;
  }
- function get(){return Object.assign({enabled:true,frequency:50,league:'nfl',eraYear:null,preset:'balanced',sliders:{},playClock:true,clockSeconds:40,grounding:true,refereeCloseup:true},validate(load())||{});}
+ // Delay of game is the only default penalty. Every other foul, including
+ // live-ball flags, intentional grounding and special-teams fouls, waits for
+ // the optional realistic rules setting. Explicit configs that omit the new
+ // flag keep the legacy all-rules behavior for compatibility with old callers.
+ function realisticOn(cfg){return cfg&&cfg.realisticRules!==false;}
+ function get(){return Object.assign({enabled:true,frequency:50,league:'nfl',eraYear:null,preset:'balanced',sliders:{},playClock:true,clockSeconds:40,grounding:true,refereeCloseup:true,realisticRules:false},validate(load())||{});}
  function set(p){const v=validate(p);if(!v)return {ok:false,error:'invalid-penalties'};const merged={...get(),...v};if(v.sliders)merged.sliders={...get().sliders,...v.sliders};if(!save(merged))return {ok:false,error:'storage-unavailable'};return {ok:true,penalties:clone(merged)};}
  function clear(){const s=storage();if(s)s.removeItem(KEY);return {ok:true};}
 
@@ -68,6 +74,7 @@
   const auto=add(era,'option','Auto (current game year)');auto.value='auto';
   for(let y=2026;y>=2002;y--){const opt=add(era,'option',String(y));opt.value=String(y);}
   era.onchange=()=>{const r=set({eraYear:era.value==='auto'?null:Number(era.value)});msg.textContent=r.ok?'Saved':'Could not save settings.';refresh();};
+  const realisticRow=add(panel,'label','Realistic rules (all penalties; off = delay of game only)','rbps-row'),realistic=add(realisticRow,'input');realistic.type='checkbox';realistic.onchange=()=>change('realisticRules',realistic.checked);
   const playClock=check('Play clock enabled','playClock');
   const clockRow=add(panel,'label','Play clock length','rbps-row'),clock=add(clockRow,'select');for(const n of [40,25]){const opt=add(clock,'option',n+' seconds');opt.value=String(n);}clock.onchange=()=>change('clockSeconds',Number(clock.value));
   const refereeCloseup=check('Referee close-up','refereeCloseup');
@@ -76,8 +83,8 @@
   const boothRow=add(panel,'label','Booth review window','rbps-row'),boothMinutes=add(boothRow,'select');for(const n of [1,2,3,4]){const opt=add(boothMinutes,'option',n+(n===1?' minute':' minutes'));opt.value=String(n);}boothMinutes.onchange=()=>{const r=root.RBUReplayReview?.set?.({boothFinalMinutes:Number(boothMinutes.value)});msg.textContent=r?.ok?'Saved':'Review settings unavailable.';};
   const challengeRow=add(panel,'label','Coach challenges per game','rbps-row'),challenges=add(challengeRow,'select');for(const n of [0,1,2,3]){const opt=add(challenges,'option',n===0?'Off':String(n));opt.value=String(n);}challenges.onchange=()=>{const r=root.RBUReplayReview?.set?.({challengesPerGame:Number(challenges.value)});msg.textContent=r?.ok?'Saved':'Review settings unavailable.';};
   const fairRow=add(panel,'label','Fair catch on punt returns','rbps-row'),fairCatch=add(fairRow,'input');fairCatch.type='checkbox';fairCatch.onchange=()=>{const r=root.RBUFairCatch?.set?.({fairCatch:fairCatch.checked});msg.textContent=r?.ok?'Saved':'Fair catch settings unavailable.';};
-  add(panel,'p','Live offline offense rules: false start, offside, neutral zone infraction, encroachment, delay of game, illegal formation, motion, shift and too many players before the snap. Live-ball flags cover offensive and defensive holding, pass interference, illegal block in the back, illegal contact, illegal hands to the face, roughing the passer and kicker, running into the kicker, face mask, horse-collar, targeting, unnecessary roughness, illegal use of hands, ineligible receiver downfield, illegal touching, illegal forward pass, unsportsmanlike conduct, intentional grounding and special-teams rules. You accept or decline at the whistle; offsetting fouls replay the down automatically, and intentional grounding, illegal forward pass and illegal touching use loss of down. Accepted penalties restore pre-snap score and player statistics. League and era enforcement follows NFL, NCAA and high school rules from 2002-2026; UFL uses its current profile. CFL stays disabled until its field adapter is verified. Reviewable flags can be challenged, and booth reviews run automatically in the final minutes of a half and on scoring plays or turnovers. Delay of game is deterministic and ignores random frequency.','rbps-note');
-  const msg=add(panel,'p','','rbps-note');msg.setAttribute('role','status');controls={enabled,frequency,value,league,era,playClock,clock,refereeCloseup,grounding,reviews,boothMinutes,challenges,fairCatch,msg};
+  add(panel,'p','By default only delay of game is called. The play clock, referee animation and five-yard enforcement stay active. Turn on Realistic rules to enable false start, offside, neutral zone infraction, encroachment, illegal formation, motion, shift and too many players before the snap. Live-ball flags cover offensive and defensive holding, pass interference, illegal block in the back, illegal contact, illegal hands to the face, roughing the passer and kicker, running into the kicker, face mask, horse-collar, targeting, unnecessary roughness, illegal use of hands, ineligible receiver downfield, illegal touching, illegal forward pass, unsportsmanlike conduct, intentional grounding and special-teams rules. You accept or decline at the whistle; offsetting fouls replay the down automatically, and intentional grounding, illegal forward pass and illegal touching use loss of down. Accepted penalties restore pre-snap score and player statistics. League and era enforcement follows NFL, NCAA and high school rules from 2002-2026; UFL uses its current profile. CFL stays disabled until its field adapter is verified. Reviewable flags can be challenged, and booth reviews run automatically in the final minutes of a half and on scoring plays or turnovers. Delay of game is deterministic and ignores random frequency.','rbps-note');
+  const msg=add(panel,'p','','rbps-note');msg.setAttribute('role','status');controls={enabled,frequency,value,league,era,realistic,playClock,clock,refereeCloseup,grounding,reviews,boothMinutes,challenges,fairCatch,msg};
   function change(k,v){const result=set({[k]:v});msg.textContent=result.ok?'Saved':'Could not save settings.';refresh();}
   const back=add(panel,'button','CLOSE','rbps-btn');back.type='button';back.onclick=close;
   o.addEventListener('cancel',e=>{e.preventDefault();close();});
@@ -85,7 +92,7 @@
   for(const event of ['keydown','keyup','keypress','pointerdown','pointerup','mousedown','mouseup'])o.addEventListener(event,e=>e.stopPropagation());
   d.body.appendChild(o);return o;
  }
- function refresh(){if(!controls)return false;const s=get();controls.enabled.checked=s.enabled;controls.frequency.value=s.frequency;controls.value.textContent=s.frequency;controls.league.value=s.league;controls.era.value=s.eraYear==null?'auto':String(s.eraYear);controls.playClock.checked=s.playClock;controls.clock.value=String(s.clockSeconds);controls.refereeCloseup.checked=s.refereeCloseup;if(controls.grounding)controls.grounding.checked=s.grounding!==false;const rr=root.RBUReplayReview?.get?.();if(rr&&controls.reviews){controls.reviews.checked=rr.boothReviews!==false;if(controls.boothMinutes)controls.boothMinutes.value=String(rr.boothFinalMinutes??2);controls.challenges.value=String(rr.challengesPerGame??2);}const fc=root.RBUFairCatch?.get?.();if(fc&&controls.fairCatch)controls.fairCatch.checked=fc.fairCatch!==false;return true;}
+ function refresh(){if(!controls)return false;const s=get();controls.enabled.checked=s.enabled;controls.frequency.value=s.frequency;controls.value.textContent=s.frequency;controls.league.value=s.league;controls.era.value=s.eraYear==null?'auto':String(s.eraYear);if(controls.realistic)controls.realistic.checked=!!s.realisticRules;controls.playClock.checked=s.playClock;controls.clock.value=String(s.clockSeconds);controls.refereeCloseup.checked=s.refereeCloseup;if(controls.grounding)controls.grounding.checked=s.grounding!==false;const rr=root.RBUReplayReview?.get?.();if(rr&&controls.reviews){controls.reviews.checked=rr.boothReviews!==false;if(controls.boothMinutes)controls.boothMinutes.value=String(rr.boothFinalMinutes??2);controls.challenges.value=String(rr.challengesPerGame??2);}const fc=root.RBUFairCatch?.get?.();if(fc&&controls.fairCatch)controls.fairCatch.checked=fc.fairCatch!==false;return true;}
  function show(){const o=buildUI();if(!o)return false;refresh();if(o.open)return true;try{o.showModal();return true;}catch(_){close();return false;}}
  function close(){const o=dialog;dialog=controls=null;if(!o)return;try{if(o.open)o.close();}catch(_){}o.remove();}
  function toggle(){if(dialog?.open)close();else return show();}
@@ -104,6 +111,7 @@
  const LEAGUES=['nfl','ncaa','highschool','cfl','ufl'];
  const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
  const rating=(v,fallback=50)=>v!=null&&Number.isFinite(Number(v))?clamp(Number(v),0,100):fallback;
+ const realisticOn=cfg=>cfg&&cfg.realisticRules!==false;
  function validDraw(v){return Number.isFinite(v)&&v>=0&&v<1;}
  const YEAR_MIN=2002,YEAR_MAX=2026;
 
@@ -275,6 +283,7 @@
  }
  function chance(id,config,context={}){
   const base=baseRule(id);if(!base||base.manual||!config?.enabled)return 0;
+  if(id!=='delay-of-game'&&!realisticOn(config))return 0;
   const intelligence=context.intelligence||{};
   if(intelligence.enabled===false)return 0;
   let risk=Number(context.risk);
@@ -284,7 +293,7 @@
     (rating(intelligence.baseFrequency)/50)*(Number.isFinite(context.crew)?context.crew:1),0,0.20);
  }
  function select(situation,config,context,random=Math.random){
-  if(!config?.enabled)return null;
+  if(!config?.enabled||!realisticOn(config))return null;
   const draw=random();if(!validDraw(draw))return null;
   const year=eraYear(config,leagueOf(config));let cursor=0;
   for(const id of Object.keys(RULES)){
@@ -357,7 +366,7 @@
  }
  function groundingEvent(previous,opts={}){return enforceLive('intentional-grounding',previous,opts);}
  function selectLiveDraw(previous,config,context,draw,opts={}){
-  if(!config?.enabled||!validDraw(draw))return null;
+  if(!config?.enabled||!realisticOn(config)||!validDraw(draw))return null;
   const year=eraYear(config,leagueOf(config));let cursor=0;
   for(const id of Object.keys(LIVE_RULES)){
    const rule=effectiveRule(id,LIVE_RULES,config,year);if(!rule)continue;
@@ -373,7 +382,7 @@
   const draw=random();return selectLiveDraw(previous,config,context,draw,{});
  }
  function selectLiveSideDraw(previous,config,context,draw,side,opts={}){
-  if(!config?.enabled||!validDraw(draw))return null;
+  if(!config?.enabled||!realisticOn(config)||!validDraw(draw))return null;
   const year=eraYear(config,leagueOf(config));let cursor=0;
   for(const id of Object.keys(LIVE_RULES)){
    const rule=effectiveRule(id,LIVE_RULES,config,year);if(!rule)continue;
@@ -396,7 +405,7 @@
  // random function that returns one repeated value keeps the historical
  // single-table selection used by deterministic tests and saved replay logic.
  function rollLive(previous,config,context,random=Math.random,opts={}){
-  if(!config?.enabled)return null;
+  if(!config?.enabled||!realisticOn(config))return null;
   const first=random();if(!validDraw(first))return null;
   let second;try{second=random();}catch(_){second=first;}
   if(!validDraw(second)||second===first)return selectLiveDraw(previous,config,context,first,opts);
@@ -809,6 +818,7 @@
   try{
    c=c||root.RBC27?.controller?.();const cfg=root.RBUPenaltySystem?.get?.(),b=getBall();
    if(!c||!b||!cfg?.enabled||cfg.league==='cfl'){return null;}
+   if(!realisticOn(cfg)){liveState.delete(c);return null;}
    const state=Number(c.gmlstate),bs=Number(b.gmlstate);
    const liveStates=[1,2,3,5,9,13,19],deadNow=state!==2||!liveStates.includes(bs);
    let st=liveState.get(c);
@@ -963,7 +973,7 @@
  function recordSpecialTeamsFoul(id,c,opts={}){
   try{
    if(!c||root.RBC27?.online?.())return null;
-   const cfg=root.RBUPenaltySystem?.get?.()||{};if(!cfg.enabled||leagueOf(cfg)==='cfl')return null;
+   const cfg=root.RBUPenaltySystem?.get?.()||{};if(!cfg.enabled||!realisticOn(cfg)||leagueOf(cfg)==='cfl')return null;
    const rule=effectiveRule(id,LIVE_RULES,cfg,eraYear(cfg,leagueOf(cfg)));if(!rule||!rule.specialTeams)return null;
    const poss=[0,1].includes(Number(c.gmlpossession))?Number(c.gmlpossession):0;
    const event={id,label:rule.label,side:poss,offensive:rule.side==='offense',live:true,specialTeams:true,recordedOnly:true,

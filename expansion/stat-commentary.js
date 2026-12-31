@@ -80,7 +80,7 @@
   }
   return out;
  }
- let namedPlayer=null, pendingCatch=null, nativeDriven=false, passer='', lastCarrier='', eventController=null, eventState=-1, speechPriority=0, scoringSnapshot=null, carrierSnapshot=null, passInFlight=false, kickSnapshot=null;
+ let namedPlayer=null, pendingCatch=null, nativeDriven=false, passer='', lastCarrier='', eventController=null, eventState=-1, speechPriority=0, scoringSnapshot=null, carrierSnapshot=null, passInFlight=false, passIntercepted=false, kickSnapshot=null;
  let current=null, totals=null, play=null, lastAt=0,lastText='',speaking=null,enabled=true,lastDown='',quarter=0;
  const catchRotation={deep:0,short:0};
  const callRotation={};
@@ -182,29 +182,54 @@
  // player instance or clear the ball holder at the whistle.
  // Gamebreaker events are independent of speech. Use only explicit native
  // player IDs; never substitute a name or a recycled roster map handle.
- let abilityController=null,abilityMatchId='',abilityMatchSeq=0,abilityPlaySeq=0;
+ let abilityController=null,abilityMatchId='',abilityMatchSeq=0,abilityPlaySeq=0,passerSnapshot=null;
  function abilityPlayerId(p){
   const id=root.RBUPlayerAbilities?.nativePlayerId?.(p)??p?.id;
   return (typeof id==='string'&&id.trim())||(typeof id==='number'&&Number.isFinite(id))?String(id):null;
  }
  function observeAbilityPlay(c,b,st){
   const api=root.RBUPlayerAbilities;
-  if(!api||typeof root.RBC27?.online!=='function'||root.RBC27.online()||root.RBC27CareerStart?.practice?.()||root.RBEPracticeMode?.active?.())return;
-  if(abilityController!==c){abilityController=c;abilityMatchId='native-'+(++abilityMatchSeq);abilityPlaySeq=0;api.beginMatch(abilityMatchId);}
+  if(!api)return;
+  const online=typeof root.RBC27?.online==='function'&&root.RBC27.online();
+  const practice=!!(root.RBC27CareerStart?.practice?.()||root.RBEPracticeMode?.active?.());
+  if(online||practice){try{api.endMatch?.();}catch(_){}abilityController=null;abilityMatchId='';return;}
+  if(typeof api.startMatchForController==='function'){
+   const mid=api.startMatchForController(c);
+   if(!mid){return;}
+   if(abilityController!==c){abilityController=c;abilityPlaySeq=0;}
+   abilityMatchId=mid;
+  }else{
+   if(abilityController!==c){abilityController=c;abilityMatchId='native-'+(++abilityMatchSeq);abilityPlaySeq=0;api.beginMatch(abilityMatchId);}
+  }
   if(st===0&&eventState!==0)abilityPlaySeq++;
-  if(st!==6||eventState===6||!abilityPlaySeq||!carrierSnapshot||carrierSnapshot.playerId==null||carrierSnapshot.down<1||carrierSnapshot.down>4)return;
+  if(st!==6||eventState===6||!abilityPlaySeq)return;
+  if(passIntercepted&&passerSnapshot&&passerSnapshot.playerId){
+   api.equipAssignedGamebreaker?.(passerSnapshot.playerId);
+   api.recordGamebreakerEvent({matchId:abilityMatchId,playId:String(abilityPlaySeq)+':int',playerId:passerSnapshot.playerId,kind:'interception'});
+  }
+  if(!carrierSnapshot||carrierSnapshot.playerId==null||carrierSnapshot.down<1||carrierSnapshot.down>4)return;
   const yards=Math.round((Number(b.gmlxdead??b.x)-carrierSnapshot.los)*carrierSnapshot.direction/20);
   if(!Number.isFinite(yards)||yards<-100||yards>100)return;
-  api.equipAssignedGamebreaker(carrierSnapshot.playerId);
+  api.equipAssignedGamebreaker?.(carrierSnapshot.playerId);
   api.recordGamebreakerEvent({matchId:abilityMatchId,playId:String(abilityPlaySeq),playerId:carrierSnapshot.playerId,kind:carrierSnapshot.kind==='catch'?'reception':yards<0?'tackle-for-loss':'rush',yards});
+  if(passerSnapshot&&passerSnapshot.playerId&&passerSnapshot.playerId===carrierSnapshot.playerId&&carrierSnapshot.kind==='run'&&yards<0){
+   api.equipAssignedGamebreaker?.(passerSnapshot.playerId);
+   api.recordGamebreakerEvent({matchId:abilityMatchId,playId:String(abilityPlaySeq)+':sack',playerId:passerSnapshot.playerId,kind:'sack'});
+  }
+  if(carrierSnapshot.kind==='catch'&&passerSnapshot&&passerSnapshot.playerId&&passerSnapshot.side===carrierSnapshot.side&&passerSnapshot.playerId!==carrierSnapshot.playerId){
+   api.equipAssignedGamebreaker?.(passerSnapshot.playerId);
+   api.recordGamebreakerEvent({matchId:abilityMatchId,playId:String(abilityPlaySeq)+':qb',playerId:passerSnapshot.playerId,kind:'completion',yards});
+  }
+  if(carrierSnapshot.kind==='catch'&&yards>=25)api.recordCoverageBigPlay?.(carrierSnapshot.playerId,yards);
  }
  function nativeEvent(c,b,st,prev,holder,S){
-  if(eventController!==c){eventController=c;eventState=-1;passer='';lastCarrier='';nativeDriven=false;scoringSnapshot=null;carrierSnapshot=null;passInFlight=false;kickSnapshot=null;}
-  if(st===0&&eventState!==0){passer='';lastCarrier='';nativeDriven=false;pendingCatch=null;carrierSnapshot=null;passInFlight=false;kickSnapshot=null;}
-  if(st===3&&[1,2,5].includes(eventState)&&!Number(c?.gmlkicking)){passInFlight=true;lastCarrier='';carrierSnapshot=null;}
+  if(eventController!==c){eventController=c;eventState=-1;passer='';lastCarrier='';nativeDriven=false;scoringSnapshot=null;carrierSnapshot=null;passInFlight=false;passIntercepted=false;kickSnapshot=null;passerSnapshot=null;}
+  if(st===0&&eventState!==0){passer='';lastCarrier='';nativeDriven=false;pendingCatch=null;carrierSnapshot=null;passInFlight=false;passIntercepted=false;kickSnapshot=null;passerSnapshot=null;}
+  if(st===3&&[1,2,5].includes(eventState)&&!Number(c?.gmlkicking)){passInFlight=true;passIntercepted=false;lastCarrier='';carrierSnapshot=null;}
   const n=playerName(holder),side=Number(c?.gmlpossession);
+  if(st===5&&passInFlight&&holder&&!holder.gmloffense&&holder.gmlpmap){passIntercepted=true;carrierSnapshot=null;}
   if(st===5&&holder?.gmloffense&&n&&[0,1].includes(side)){
-   if(Number(holder.gmlposition)===1&&!passInFlight)passer=n;
+   if(Number(holder.gmlposition)===1&&!passInFlight){passer=n;passerSnapshot={playerId:abilityPlayerId(holder),side};}
    lastCarrier=n;
    carrierSnapshot={name:n,playerId:abilityPlayerId(holder),side,kind:passInFlight?'catch':'run',los:Number(c.gmlx_scrim),direction:Number(c.gmldrivedir)||1,down:Number(c.gmldown)};
   }

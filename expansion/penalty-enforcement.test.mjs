@@ -6,6 +6,7 @@ const code=readFileSync(new URL('./expansion-penalty-system.js',import.meta.url)
 function boot(options={}){
  const storage=new Map(),records=[],hooks=new Map();
  const c={gmlstate:2,gmlpossession:0,gmlhuman_team:0,gmlscrimmage:-25,gmldown:2,gmlyards:10,gmlquarter:1,gmlminutes:4,gmlseconds:30,gmlteam_score:[7,3],...options.controller};
+ if(!options.delayOnly)storage.set('rb_expansion_penalty_system_v1',JSON.stringify({realisticRules:true}));
  const root={console,global:{},localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
   RBC27:{online:()=>!!options.online,controller:()=>c,modifiers:name=>({add:(id,fn)=>hooks.set(name+':'+id,fn)})},
   RBUBroadcastEvents:{recordPresentation:e=>records.push(e)},...options.root};
@@ -57,6 +58,22 @@ test('settings, per-foul slider, global slider and referee toggle independent of
  assert.equal(api.chance('encroachment',{enabled:true,frequency:50},{intelligence:{enabled:false}}),0);
  assert.equal(api.chance('false-start',{enabled:true,frequency:50},{risk:1.5}),0.015);
 });
+test('delay of game is the only default penalty and realistic rules restores the rest',()=>{
+ const {api,c,settings}=boot({delayOnly:true});
+ const cfg=settings.get();
+ assert.equal(cfg.enabled,true);assert.equal(cfg.realisticRules,false);assert.equal(cfg.playClock,true);assert.equal(cfg.clockSeconds,40);
+ assert.equal(api.chance('false-start',cfg,{risk:10}),0);
+ assert.equal(api.chance('offensive-holding',cfg,{risk:10}),0);
+ assert.equal(api.select({spot:-25,down:2,distance:10,possession:0},cfg,{},()=>0),null);
+ assert.equal(api.selectLive({spot:-25,down:2,distance:10,possession:0},cfg,{},()=>0),null);
+ api.beforeSnap(false,{cont:c},()=>0);assert.equal(c.gmlscrimmage,-25);
+ const delay=api.enforce('delay-of-game',{spot:-25,down:2,distance:10,possession:0},{config:cfg});
+ assert.equal(delay.yards,5);assert.equal(delay.replayDown,true);
+ settings.set({realisticRules:true});assert.equal(settings.get().realisticRules,true);
+ assert.ok(api.chance('false-start',settings.get(),{risk:10})>0);
+ c.gmlseconds=20;api.beforeSnap(false,{cont:c},()=>0);assert.equal(c.gmlscrimmage,-30);
+});
+
 test('skips online, practice, historic, forced relineup, CPU offense and handled setup',()=>{
  for(const opts of [{online:true},{controller:{rbExpansionSandbox:true}},{controller:{rbExpansionHistoricMomentId:'x'}},{root:{global:{gmlgamepractice:4}}},{controller:{gmlpossession:1}},{controller:{rbCFL:true}}]){
   const {api,c}=boot(opts);api.beforeSnap(false,{cont:c},()=>0);assert.equal(c.gmlscrimmage,-25);
