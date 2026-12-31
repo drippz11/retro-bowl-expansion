@@ -48,3 +48,14 @@ test('Game Day keeps broadcast and career-only settings; deployment loads launch
  const workflow=readFileSync(new URL('../.github/workflows/pages.yml',import.meta.url),'utf8');
  assert.match(workflow,/cp expansion\/coach-dashboard.js/);assert.match(workflow,/js\/expansion-coach-dashboard.js"><\/script>/);
 });
+
+
+test('GameDay routes college only and the roster editor opens in both leagues',()=>{
+ const {root,nav,calls}=setup();
+ root.RBUCollegeGameDay={show:()=>calls.push('show')};
+ root.RBUAbilityEditor={show:()=>calls.push('abilities')};
+ nav.tools('college').find(t=>t.id==='gameday').open();
+ nav.tools('nfl').find(t=>t.id==='xfactors').open();
+ assert.equal(nav.tools('nfl').some(t=>t.id==='gameday'),false);
+ assert.deepEqual(calls,['show','abilities']);
+});

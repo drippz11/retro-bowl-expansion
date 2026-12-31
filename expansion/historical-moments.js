@@ -344,13 +344,32 @@
   {version:VERSION,id:'college-2018-rose-bowl-georgia-oklahoma',type:'historical-moment',sport:'college',year:2017,title:'2018 Rose Bowl: Georgia comeback versus Oklahoma',teams:{away:{kind:'college',uid:142,name:'Georgia'},home:{kind:'college',uid:61,name:'Oklahoma'}},score:{away:38,home:45},quarter:4,clockSeconds:202,timeouts:{away:1,home:1},fieldPosition:41,down:1,distance:10,offense:0,rules:'neutral',objectives:['complete-comeback','win-overtime'],background:'Georgia tries to finish the comeback in Pasadena.',sources:['https://georgiadogs.com/sports/football/stats/2017'],verified:false,incomplete:['Game-day starters and timeout counts']},
   {version:VERSION,id:'college-2018-cfp-national-championship',type:'historical-moment',sport:'college',year:2017,title:'2018 CFP National Championship: Georgia versus Alabama',teams:{away:{kind:'college',uid:142,name:'Georgia'},home:{kind:'college',uid:138,name:'Alabama'}},score:{away:20,home:13},quarter:4,clockSeconds:235,timeouts:{away:1,home:1},fieldPosition:93,down:4,distance:4,offense:1,rules:'neutral',objectives:['win-game','win-overtime'],background:'Alabama trails by seven, facing fourth down at the Georgia seven. The pre-snap clock is approximate.',sources:['https://www.ncaa.com/game/football/college-football/2018/01/08/georgia-alabama'],verified:false,incomplete:['Game-day starters and timeout counts']}
  ];
+ // Alternate finishes. Clock and timeout allowances are challenge settings.
+ const teams={TEN:'Tennessee Titans',LA:'St. Louis Rams',NYG:'New York Giants',NE:'New England Patriots',GB:'Green Bay Packers',DET:'Detroit Lions',PIT:'Pittsburgh Steelers',ARI:'Arizona Cardinals',KC:'Kansas City Chiefs',SF:'San Francisco 49ers',BAL:'Baltimore Ravens',DEN:'Denver Broncos',PHI:'Philadelphia Eagles',BUF:'Buffalo Bills',MIN:'Minnesota Vikings',ATL:'Atlanta Falcons'};
+ const team=club=>({kind:'nfl',club,name:teams[club]});
+ const challenges=[
+  ['one-yard',1999,'Super Bowl XXXIV • One yard short','TEN','LA',16,23,6,90,1,10],
+  ['giants-xlvi',2011,'Super Bowl XLVI • Manning’s last drive','NYG','NE',15,17,226,12,1,10],
+  ['motown',2015,'Miracle in Motown • Hail Mary','GB','DET',21,23,1,39,1,10],
+  ['holmes',2008,'Super Bowl XLIII • Toe tap','PIT','ARI',20,23,43,94,2,6],
+  ['jet-chip',2019,'Super Bowl LIV • Third and 15','KC','SF',10,20,433,35,3,15],
+  ['mile-high',2012,'Mile High • Go deep','BAL','DEN',28,35,41,30,3,3],
+  ['philly',2017,'Super Bowl LII • Fourth down gamble','PHI','NE',32,33,339,45,4,1],
+  ['buffalo',2021,'Buffalo • Fourth and forever','BUF','KC',21,26,122,73,4,13]
+ ].map(([key,year,title,a,h,away,home,clockSeconds,fieldPosition,down,distance])=>({
+  version:VERSION,id:'drive-'+key,type:'what-if',sport:'nfl',year,title,teams:{away:team(a),home:team(h)},
+  score:{away,home},quarter:4,clockSeconds,fieldPosition,down,distance,offense:0,
+  timeouts:{away:clockSeconds>60?2:0,home:2},rules:'neutral',objectives:['score-in-time'],
+  background:'Alternate finish • Score a touchdown on this drive. Challenge clock and timeouts. Current lineups if archives are missing.',
+  verified:false,incomplete:['Exact historical lineups and timing']
+ }));
  CATALOG.forEach(s=>{const v=validateScenario(s);if(!v)throw Error('Invalid historical moment catalog entry: '+s.id);});
 
  const api={
   VERSION,DIFFICULTIES,MEDALS,OBJECTIVES,BONUS_OBJECTIVES,RULE_CHOICES,SCENARIO_TYPES,SPORTS,NFL_CLUBS,
   validateScenario,injectController,validateDifficulty,validateMedal,resolveRules,createWhatIf,createTournament,
-  listCatalog:()=>CATALOG.map(clone),
-  getCatalogScenario:id=>{const s=CATALOG.find(x=>x.id===id);return s?clone(s):null;},
+  driveChallenges:()=>challenges.map(clone),listCatalog:()=>CATALOG.map(clone),
+  getCatalogScenario:id=>{const s=CATALOG.concat(challenges).find(x=>x.id===id);return s?clone(s):null;},
   listCustom,saveCustomScenario,deleteCustomScenario,duplicateCustomScenario,importScenario,exportScenario,
   recordCompletion,progressFor,bestMedal,storageAvailable,
   recordAttempt,recordResult,bestPerformance,completionPercentage,isCompleted,completedMarkers,
@@ -359,3 +378,4 @@
  if(root)root.RBUHistoricalMoments=api;
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:null);
+

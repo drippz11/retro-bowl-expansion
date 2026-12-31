@@ -101,6 +101,11 @@
   const name=teamName(side);
   const header=node('div',null,{display:'flex',gap:'12px',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap'});
   const heading=node('h1',String(name|| (side===0?'AWAY TEAM':'HOME TEAM')).toUpperCase(),{fontSize:'clamp(20px,3vw,36px)',margin:'0',lineHeight:'1.25',overflowWrap:'anywhere'});
+  const src=root.RBULeagueCreator?.logoFor?.(name,preview,uid(side)>=900000?'NFL':undefined);
+  if(src){
+   const crest=node('img',null,{width:'52px',height:'52px',objectFit:'contain'});
+   crest.src=src;crest.alt=name+' • '+preview;header.appendChild(crest);
+  }
   header.appendChild(heading);header.appendChild(button('BACK',close));picker.appendChild(header);
   picker.appendChild(node('div',(side===0?'AWAY':'HOME')+' • SELECT ROSTER SEASON',{color:'#e7ca80',fontSize:'clamp(11px,1.4vw,16px)'}));
   const layout=node('div',null,{display:'flex',flexWrap:'wrap',gap:'clamp(12px,2vw,24px)',flex:'1 0 auto',alignItems:'stretch'});
@@ -262,7 +267,7 @@
    if(!job.ids.every((id,i)=>id===uid(i)&&id===fixtureId(i)))throw Error('Team selection changed');
    sync();
    const missing=[0,1].filter(i=>pack(i,sc.year)?.coverage!=='historical');
-   if(missing.length&&!job.custom)throw Error(sc.year+' historical roster unavailable: '+missing.map(i=>i?sc.teams.home.name:sc.teams.away.name).join(', '));
+   if(missing.length&&!job.custom&&sc.type!=='what-if')throw Error(sc.year+' historical roster unavailable: '+missing.map(i=>i?sc.teams.home.name:sc.teams.away.name).join(', '));
    const complete=missing.length===0;
    years.fill(complete?sc.year:CURRENT);
    const result=loadSelected();
@@ -270,7 +275,7 @@
    job.years=years.slice();
    root.RBUExhibitionMatchup?.refreshRatings?.();
    job.phase='ready';
-   job.message=job.custom?'Custom matchup ready • Press Play Game':sc.year+' lineups verified • Starting moment…';
+   job.message=!complete&&!job.custom?'Challenge • current lineups':job.custom?'Custom matchup ready • Press Play Game':sc.year+' lineups verified • Starting moment…';
    refresh();
   }catch(e){years.fill(CURRENT);sync();loadSelected();fail(job,e);}
  }
@@ -293,6 +298,7 @@
      !c?.gmlteam||!job.ids.every((id,i)=>years[i]===job.years[i]&&Number(root.ds_map_find_value(c.gmlteam[i],'uid'))===id))return false;
   const sc=job.scenario;
   if(!root.RBUHistoricalMoments?.injectController?.(c,sc)){fail(job,Error('Historic situation could not be initialized'));return false;}
+  root.RBEFeatureHub?.trackMoment?.(c,sc);
   cancelMoment();return true;
  }
  function tick(){
@@ -338,3 +344,4 @@
  years:()=>years.slice(),ready,available,loadSelected,refresh,method:i=>methods[i],allTimeMethods:()=>root.RBUAllTime?root.RBUAllTime.methods.slice():[]};
  root.setInterval(tick,200);
 })(window);
+

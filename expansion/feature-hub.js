@@ -22,6 +22,9 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
 .rbe-feature-hub .fh-kicker{color:#f1cb78;font-size:11px;letter-spacing:1px}
 .rbe-feature-hub .fh-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px}
 .rbe-feature-hub .fh-card{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:16px;background:#1a2941;border:1px solid #8393ac;box-shadow:3px 3px 0 #0c1426;min-width:0}
+.rbe-feature-hub :is(input,textarea,summary){font:inherit;color:#fff;background:#101c30;border:1px solid #637a98;padding:10px;max-width:100%;min-width:0;box-sizing:border-box}
+.rbe-feature-hub summary{cursor:pointer;line-height:1.5}
+.rbe-feature-hub details[open]{display:grid;gap:8px}
 .rbe-feature-hub .fh-card button{margin-top:auto}
 .rbe-feature-hub .fh-tag{color:#f1cb78;font-size:10px;line-height:1.4;text-transform:uppercase}
 .rbe-feature-hub button{background:#253b5b;border:2px solid #c7d1e0;box-shadow:inset 2px 2px #5a708b,0 3px #0b1424;color:#fff;padding:12px 14px;min-height:42px;cursor:pointer;font-size:11px;line-height:1.45;white-space:normal;text-align:center}
@@ -53,7 +56,168 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
  }
  function card(parent,title,desc,tag){const c=add(parent,'article',null,'fh-card');if(tag)add(c,'div',tag,'fh-tag');add(c,'h2',title);if(desc)add(c,'p',desc);return c;}
  function native(row){const menu=doc.getElementById('rbm');const target=menu?.querySelector('[data-row="'+row+'"]');if(!target)return false;close();target.click();return true;}
+ let lowEffects=false,attempt=null;
+ try{lowEffects=root.localStorage.getItem('rbe-light')==='1';}catch{}
+ function performanceMenu(){
+  const s=screen('PERFORMANCE','DISPLAY');
+  const b=btn(s,'',()=>{
+   lowEffects=!lowEffects;paint();
+   try{root.localStorage.setItem('rbe-light',lowEffects?'1':'0');}catch{add(s,'p','Session only');}
+  },true);
+  function paint(){b.textContent='LOW EFFECTS • '+(lowEffects?'ON':'OFF');}
+  paint();add(s,'p','Replace animated broadcast results and full-screen flashes with brief text. Game speed and controls stay the same.');
+ }
+ const resumeKey='rbe-moment-return';
+ let resume=null;
+ try{
+  const item=JSON.parse(root.sessionStorage?.getItem(resumeKey)||'null');
+  root.sessionStorage?.removeItem(resumeKey);
+  if(item&&Date.now()-item.time<90000)resume=item;
+ }catch{}
+ function resumePicker(){
+  if(!resume||panel||!doc.getElementById('rbm')?.getClientRects?.().length||root.RBC27Home?.state?.ready===false)return;
+  const id=resume.id;resume=null;
+  const sc=id&&moments()?.getCatalogScenario?.(id);
+  if(sc&&prepareMoment(sc)){
+   if(native(3))return;
+   cancelPreview();
+  }
+  history();
+ }
+ function recoverMoment(sc,decided,won,score){
+  const s=screen(decided?(won?'MOMENT COMPLETE':'YOU FAILED'):'MOMENT ENDED','HISTORIC MOMENTS',true);
+  if(!s)return;
+  if(decided)moments()?.recordResult?.(sc.id,'CLASSIC',won,{score:{away:score[0],home:score[1]}});
+  add(s,'h2',sc.title);add(s,'p',score.join(' – '));
+  function returnTo(id){
+   try{root.sessionStorage?.setItem(resumeKey,JSON.stringify({id,time:Date.now()}));}catch{}
+   root.location.reload();
+  }
+  btn(s,'TRY AGAIN',()=>returnTo(sc.id),true);
+  btn(s,'TRY A NEW MOMENT',()=>returnTo(null));
+  btn(s,'MAIN MENU',()=>root.location.reload());
+ }
+ function trackMoment(c,sc){
+  if(root.RBEPracticeMode?.active?.()){attempt=null;return;}
+  attempt={c,sc,started:false,td:false,lost:false};}
+ function checkAttempt(){
+  if(!attempt)return;
+  const a=attempt,{c,sc}=a,side=sc.offense||0;
+  if(c.rbExpansionHistoricMomentId!==sc.id&&!a.seen){attempt=null;return;}
+  if(root.RBC27?.online?.()){attempt=null;return;}
+  if(Array.isArray(c.gmlteam_score))a.score=c.gmlteam_score.slice();
+  const score=a.score;if(!score)return;
+  const drive=sc.type==='what-if';
+  if(!a.lost&&score[side]>=(side?sc.score.home:sc.score.away)+6)a.td=true;
+  if(c.gmlpossession===1-side)a.lost=true;
+  if(c.gmlquarter>=4&&c.gmlminutes===0&&c.gmlseconds===0&&!c.gmlrunning_play)a.expired=true;
+  const menu=doc.getElementById('rbm');
+  if(!menu?.getClientRects?.().length){
+   a.started=true;
+   const current=root.RBC27?.controller?.();
+   if(current===c)a.seen=true;
+   if(current&&current!==c&&a.seen){attempt=null;return;}
+   if(!a.seen||current||panel||doc.hidden){a.absentSince=null;return;}
+   // A completed exhibition can lose its controller before the home menu remounts.
+   if(!a.absentSince)a.absentSince=Date.now();
+   if(Date.now()-a.absentSince<6000)return;
+   attempt=null;
+   const decided=drive?(a.td||a.lost||a.expired):a.expired;
+   recoverMoment(sc,decided,drive?a.td:score[side]>score[1-side],score);
+   return;
+  }
+  if(!a.started||panel)return;
+  attempt=null;
+  // A menu exit before the decision is an abandoned attempt.
+  const expired=c.gmlquarter>=4&&c.gmlminutes===0&&c.gmlseconds===0;
+  if(drive?!a.lost&&!a.td&&!expired:!expired)return;
+  const won=drive?a.td:score[side]>score[1-side];
+  const s=screen(won?'MOMENT COMPLETE':'YOU FAILED','HISTORIC MOMENTS');
+  if(!s)return;
+  moments()?.recordResult?.(sc.id,'CLASSIC',won,{score:{away:score[0],home:score[1]}});
+  add(s,'h2',sc.title);add(s,'p',drive?(won?'Touchdown!':'The drive ended without a touchdown.'):score.join(' – '));
+  btn(s,'TRY AGAIN',()=>{if(prepareMoment(sc)&&!native(3))cancelPreview();},true);
+  btn(s,'TRY A NEW MOMENT',()=>{close();history();});
+ }
+ function leagueRoom(){
+  const s=screen('CUSTOM LEAGUES','LOCAL • SEASON SIMULATOR'),api=root.RBULeagueCreator;
+  if(!api){add(s,'p','League tools unavailable.');return;}
+  const note=add(s,'p','Build a league of 2–16 teams. Simulate a round robin here. Exhibition and Coach saves stay separate.');
+  const form=add(s,'div',null,'fh-row'),level=add(form,'select');
+  for(const name of ['High school','College','NFL','Community college'])add(level,'option',name);
+  const title=add(form,'input');title.placeholder='League name';title.maxLength=48;
+  const names=add(s,'textarea');names.placeholder='One team per line';names.rows=5;names.style.width='95%';
+  level.onchange=()=>{if(level.value==='Community college'&&!names.value)names.value='Butler Community College\nHutchinson Community College\nGarden City Community College\nDodge City Community College';};
+  btn(s,'CREATE LEAGUE',()=>{
+   const clubs=[...new Set(names.value.split(/\n/).map(x=>x.trim()).filter(Boolean))];
+   if(!title.value.trim()||clubs.length<2||clubs.length>16||clubs.some(n=>n.length>60)){note.textContent='Enter a league name and 2–16 different team names (60 characters each).';return;}
+   const r=api.add({id:'local-'+Date.now(),name:title.value,level:level.value,teams:clubs.length,clubs:clubs.map(name=>({name,logos:{}})),games:[]});
+   if(!r.ok){note.textContent=r.error;return;}
+   names.value=title.value='';render();
+  },true);
+  const list=add(s,'div',null,'fh-grid');
+  function render(){
+   list.replaceChildren();
+   for(const l of api.list().filter(x=>Array.isArray(x.clubs)).reverse()){
+    const c=card(list,l.name,'Tap a team to upload art. Match the Exhibition team name to show its logo in the season picker.',l.level);
+    const year=add(c,'input');year.type='number';year.min=1900;year.max=2100;year.value=2026;year.setAttribute('aria-label','Logo season');
+    const status=add(c,'p',''),table=add(c,'div');
+    function save(){
+     if(!api.updateLeague(l)){status.textContent='Unable to save. Check device storage.';return false;}
+     standings();return true;
+    }
+    function upload(parent,label,assign){
+     const wrap=add(parent,'label',label),file=add(wrap,'input');file.type='file';file.accept='image/png,image/jpeg,image/webp';file.style.maxWidth='100%';
+     file.onchange=async()=>{
+      const f=file.files[0];if(!f)return;
+      if(f.size>4000000||!/^image\/(png|jpeg|webp)$/.test(f.type)){status.textContent='Choose a PNG, JPEG or WebP under 4 MB.';return;}
+      const url=URL.createObjectURL(f);
+      try{
+       const img=new Image();img.src=url;await img.decode();
+       const cv=node('canvas'),scale=Math.min(1,320/img.width,160/img.height);
+       cv.width=Math.max(1,img.width*scale);cv.height=Math.max(1,img.height*scale);
+       cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+       const undo=assign(cv.toDataURL());if(!save())undo();
+      }catch{status.textContent='Image could not be saved.';}finally{URL.revokeObjectURL(url);}
+     };
+    }
+    function standings(){
+     table.replaceChildren();
+     const wins=l.clubs.map(()=>0);
+     for(const g of l.games)wins[g.winner]++;
+     const order=wins.map((_,i)=>i).sort((i,j)=>wins[j]-wins[i]);
+     for(const i of order){
+      const t=l.clubs[i],row=add(table,'details'),summary=add(row,'summary');
+      const y=Object.keys(t.logos).map(Number).filter(y=>y<=+year.value).sort((a,b)=>b-a)[0];
+      if(y){const logo=add(summary,'img');logo.src=t.logos[y];logo.height=32;logo.style.maxWidth='65px';logo.alt=y+' logo';}
+      add(summary,'span',' '+t.name+' • '+wins[i]+' W');
+      if(t.field){const field=add(row,'img');field.src=t.field;field.style.width='100%';field.alt=t.name+' field';}
+      upload(row,'Logo • '+year.value,data=>{const k=Number(year.value),old=t.logos[k];if(!year.checkValidity()||!k)throw Error();t.logos[k]=data;return ()=>{if(old)t.logos[k]=old;else delete t.logos[k];};});
+      upload(row,'Home field',data=>{const old=t.field;t.field=data;return ()=>t.field=old;});
+     }
+     const schedule=l.clubs.flatMap((_,i)=>l.clubs.slice(i+1).map((_,j)=>[i,i+j+1]));
+     const next=schedule[l.games.length];
+     if(next){
+      const [i,j]=next;
+      if(l.clubs[j].field){const image=add(table,'img');image.src=l.clubs[j].field;image.style.width='100%';image.alt='Home field';}
+      btn(table,'SIM • '+l.clubs[i].name+' @ '+l.clubs[j].name,()=>{
+       const points=()=>7*Math.floor(Math.random()*6)+3*Math.floor(Math.random()*4);
+       const a=points();let b=points();if(a===b)b+=3;
+       l.games.push({winner:a>b?i:j,label:l.clubs[i].name+' '+a+' – '+b+' '+l.clubs[j].name});
+       if(!save())l.games.pop();
+      },true);
+     }else add(table,'h2','Top record • '+order.filter(i=>wins[i]===wins[order[0]]).map(i=>l.clubs[i].name).join(' / '));
+     for(const g of l.games.slice().reverse())add(table,'p',g.label);
+    }
+    year.onchange=standings;standings();
+    btn(c,'DELETE LEAGUE',()=>{if(root.confirm('Delete '+l.name+' and its season?')&&api.remove(l.id).ok)render();});
+   }
+  }
+  render();
+ }
  const features=[
+  ['PERFORMANCE','Simpler broadcast effects for older devices.','DISPLAY','light'],
+  ['CUSTOM LEAGUES','Build a local season, upload logos and fields, or try community colleges.','SEASON SIM','local'],
   ['COACH MODE','Run a college, high-school or NFL team. Choose a supported start year and coach role, then manage recruiting, team lineups, contracts and league rules.','DYNASTY / FRANCHISE',1],
   ['MY CAREER','Create your player, climb from high school through college and the pros, and tune progression in Career Settings.','PLAYER CAREER',2],
   ['EXHIBITION','Play a single matchup, with historical and all-time roster selection where data is available. No dynasty save required.','QUICK PLAY',3],
@@ -69,7 +233,7 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
   ['UNIFORM DESIGNER','Design home, away, alternate and throwback uniforms with a live preview. Saved designs stay on this device.','TEAM LOOK','uniforms'],
   ['COLLEGE GAMEDAY','Preview the active stadium matchup or next scheduled game, pick a headgear winner and save show segments.','PREGAME SHOW','gameday'],
   ['COACHING STAFF','Manage position coaches, coordinators, recruiting coordinator and scouts. Handle contracts, salaries, specialties, development, promotions, firings, retirements, extensions and coaching trees that change native league state.','FRONT OFFICE','coachingStaff'],
-  ['ABILITIES & GAMEBREAKERS','Review player identity cards, set ability and Gamebreaker options, edit assignments, and import or export validated ability packs.','PLAYER IDENTITY','abilities'],
+  ['ABILITIES & GAMEBREAKERS','Find X-Factors and Superstars on your roster, set ability and Gamebreaker options, edit assignments, and import or export validated ability packs.','X-FACTORS • SUPERSTARS','abilities'],
   ['FOOTBALL ERAS','Choose 2002, 2004, 2010, 2014, 2021 or 2026. Open real history archives, use era rules in an active dynasty and jump into Coach Mode.','LONGEVITY','erasMode'],
   ['PLAYBOOK DESIGNER','Build a custom offense and defense scheme, tune real CPU play-call tendencies, or apply a preset scheme.','SCHEME LAB','playbookDesigner'],
   ['COMMUNITY HUB','Create and import offline share codes for uniforms, playbooks, custom scenarios and ability packs.','SHARE CODES','communityHub'],
@@ -80,7 +244,7 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
  function guide(){
   const s=screen('EXPLORE THE GAME','RETRO BOWL EXPANSION');if(!s)return false;
   add(s,'p','Choose a mode. The coach dashboard has dedicated shortcuts to league rules, recruiting or NFL franchise tools, and the optional campus or city.');
-  const g=add(s,'div',null,'fh-grid');for(const [name,desc,tag,row] of features){const c=card(g,name,desc,tag);btn(c,row==='moments'?'BROWSE MOMENTS':name==='PRACTICE MODE'?'OPEN PRACTICE':name==='TROPHY ROOM'?'OPEN TROPHY ROOM':'OPEN '+name,()=>{if(row==='CFL'||row==='UFL'){const league=root['RBC27'+row];if(!league?.open||!root.RBC27FranchiseCore||!root.RBC27UI){add(c,'p','League controls are still loading. Try again shortly.');return;}close();league.open();}else if(row==='moments'){close();history();}else if(row==='cfbCentury'){if(root.RBUCFBCentury?.open?.())close();else add(c,'p','College history is unavailable.');}else if(row==='nflArchive'){close();nflArchive();}else if(row==='nflEraArchive'){if(!root.RBUNFLEraData?.open){add(c,'p','Historical data is still loading.');return;}close();root.RBUNFLEraData.open();}else if(row==='penalties'){if(!root.RBUPenaltySystem?.show){add(c,'p','Penalty settings are still loading.');return;}try{if(root.RBUPenaltySystem.show()!==false)close();else add(c,'p','Could not open penalty settings. Please retry.');}catch(_){add(c,'p','Could not open penalty settings. Please retry.');}}else if(name==='PRACTICE MODE'){close();root.RBEPracticeMode?.open?.();}else if(name==='TROPHY ROOM'){close();root.RBUTrophyRoom?.open?.();}else if(row==='uniforms'){if(!root.RBUUniformDesigner?.show){add(c,'p','Uniform Designer is still loading. Try again shortly.');return;}close();root.RBUUniformDesigner.show();}else if(row==='gameday'){if(!root.RBUCollegeGameDay?.show){add(c,'p','College GameDay is still loading. Try again shortly.');return;}close();root.RBUCollegeGameDay.show();}else if(row==='coachingStaff'){if(!root.RBUCoachingStaff?.open){add(c,'p','Coaching Staff is still loading. Try again shortly.');return;}if(root.RBUCoachingStaff.open())close();else add(c,'p','Coaching Staff is available in an active Coach Mode dynasty.');}else if(row==='abilities'){if(!root.RBUAbilityEditor?.show){add(c,'p','Abilities interface is still loading. Try again shortly.');return;}if(root.RBUAbilityEditor.show()!==false)close();else add(c,'p','Ability editor could not open. Try again.');}else if(row==='erasMode'){if(!root.RBUFootballEras?.show){add(c,'p','Football Eras is still loading. Try again shortly.');return;}if(root.RBUFootballEras.show()!==false)close();else add(c,'p','Football Eras could not open. Try again.');}else if(row==='playbookDesigner'){if(!root.RBUPlaybooks?.show){add(c,'p','Playbook Designer is still loading. Try again shortly.');return;}if(root.RBUPlaybooks.show()!==false)close();else add(c,'p','Playbook Designer could not open. Try again.');}else if(row==='communityHub'){if(!root.RBUCommunityCreations?.show){add(c,'p','Community Hub is still loading. Try again shortly.');return;}if(root.RBUCommunityCreations.show()!==false)close();else add(c,'p','Community Hub could not open. Try again.');}else if(row==='gameStudio'){if(!root.RBUGameStudio?.show){add(c,'p','Game Studio is still loading. Try again shortly.');return;}if(root.RBUGameStudio.show()!==false)close();else add(c,'p','Game Studio could not open. Try again.');}else native(row);},true);}
+  const g=add(s,'div',null,'fh-grid');for(const [name,desc,tag,row] of features){const c=card(g,name,desc,tag);btn(c,row==='moments'?'BROWSE MOMENTS':name==='PRACTICE MODE'?'OPEN PRACTICE':name==='TROPHY ROOM'?'OPEN TROPHY ROOM':'OPEN '+name,()=>{if(row==='light'||row==='local'){close();row==='light'?performanceMenu():leagueRoom();}else if(row==='CFL'||row==='UFL'){const league=root['RBC27'+row];if(!league?.open||!root.RBC27FranchiseCore||!root.RBC27UI){add(c,'p','League controls are still loading. Try again shortly.');return;}close();league.open();}else if(row==='moments'){close();history();}else if(row==='cfbCentury'){if(root.RBUCFBCentury?.open?.())close();else add(c,'p','College history is unavailable.');}else if(row==='nflArchive'){close();nflArchive();}else if(row==='nflEraArchive'){if(!root.RBUNFLEraData?.open){add(c,'p','Historical data is still loading.');return;}close();root.RBUNFLEraData.open();}else if(row==='penalties'){if(!root.RBUPenaltySystem?.show){add(c,'p','Penalty settings are still loading.');return;}try{if(root.RBUPenaltySystem.show()!==false)close();else add(c,'p','Could not open penalty settings. Please retry.');}catch(_){add(c,'p','Could not open penalty settings. Please retry.');}}else if(name==='PRACTICE MODE'){close();root.RBEPracticeMode?.open?.();}else if(name==='TROPHY ROOM'){close();root.RBUTrophyRoom?.open?.();}else if(row==='uniforms'){if(!root.RBUUniformDesigner?.show){add(c,'p','Uniform Designer is still loading. Try again shortly.');return;}close();root.RBUUniformDesigner.show();}else if(row==='gameday'){if(!root.RBUCollegeGameDay?.show){add(c,'p','College GameDay is still loading. Try again shortly.');return;}close();root.RBUCollegeGameDay.show();}else if(row==='coachingStaff'){if(!root.RBUCoachingStaff?.open){add(c,'p','Coaching Staff is still loading. Try again shortly.');return;}if(root.RBUCoachingStaff.open())close();else add(c,'p','Coaching Staff is available in an active Coach Mode dynasty.');}else if(row==='abilities'){if(!root.RBUAbilityEditor?.show){add(c,'p','Abilities interface is still loading. Try again shortly.');return;}if(root.RBUAbilityEditor.show()!==false)close();else add(c,'p','Ability editor could not open. Try again.');}else if(row==='erasMode'){if(!root.RBUFootballEras?.show){add(c,'p','Football Eras is still loading. Try again shortly.');return;}if(root.RBUFootballEras.show()!==false)close();else add(c,'p','Football Eras could not open. Try again.');}else if(row==='playbookDesigner'){if(!root.RBUPlaybooks?.show){add(c,'p','Playbook Designer is still loading. Try again shortly.');return;}if(root.RBUPlaybooks.show()!==false)close();else add(c,'p','Playbook Designer could not open. Try again.');}else if(row==='communityHub'){if(!root.RBUCommunityCreations?.show){add(c,'p','Community Hub is still loading. Try again shortly.');return;}if(root.RBUCommunityCreations.show()!==false)close();else add(c,'p','Community Hub could not open. Try again.');}else if(row==='gameStudio'){if(!root.RBUGameStudio?.show){add(c,'p','Game Studio is still loading. Try again shortly.');return;}if(root.RBUGameStudio.show()!==false)close();else add(c,'p','Game Studio could not open. Try again.');}else native(row);},true);}
   return true;
  }
  function cancelPreview(){root.RBUExhibitionYearUI?.cancelMoment?.();preview=null;previewBar?.remove();previewBar=null;}
@@ -91,14 +255,19 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
  }
  function history(){
   const api=moments(),s=screen('HISTORIC MOMENTS','EXTRAS / FOOTBALL ARCHIVE');if(!s)return false;
-  add(s,'p','Play Moment loads both historical lineups and starts at the selected situation automatically. Season selections use 24 players per team. Custom scenarios open Exhibition setup. Custom snap settings are not yet wired into gameplay.');
+  add(s,'p','Play Moment starts at the selected situation. Alternate finishes allow current lineups when archives are missing. Season selections use 24 players per team. Custom scenarios open Exhibition setup. Custom snap settings are not yet wired into gameplay.');
   const controls=add(s,'div',null,'fh-row'),filter=add(controls,'select');filter.setAttribute('aria-label','Filter historical moments');Object.assign(filter.style,{maxWidth:'225px'});
   for(const [v,t] of [['all','All matchups'],['nfl','NFL'],['college','College'],['custom','Custom scenarios']]){const o=add(filter,'option',t);o.value=v;}filter.value='all';
   const g=add(s,'div',null,'fh-grid'),status=add(s,'p','');status.setAttribute('role','status');
+  const logos=root.RBULeagueCreator?.list?.()||[];
   function render(){
-   g.replaceChildren();const entries=[...(api?.listCatalog?.()||[]).map(x=>({...x,custom:false})),...(api?.listCustom?.()||[]).map(x=>({...x,custom:true}))].filter(x=>filter.value==='all'||filter.value==='custom'&&x.custom||filter.value===x.sport);
+   g.replaceChildren();const entries=[...(api?.driveChallenges?.()||[]),...(api?.listCatalog?.()||[]).map(x=>({...x,custom:false})),...(api?.listCustom?.()||[]).map(x=>({...x,custom:true}))].filter(x=>filter.value==='all'||filter.value==='custom'&&x.custom||filter.value===x.sport);
    if(!entries.length)add(g,'p','No scenarios match this filter.');
    for(const sc of entries){const c=card(g,sc.title,sc.background||'Custom matchup record.',sc.sport.toUpperCase()+' • '+sc.year+' • '+(sc.custom?'CUSTOM':'CHALLENGE'));
+    if(logos.length)for(const team of [sc.teams?.away,sc.teams?.home]){
+     const src=root.RBULeagueCreator.logoFor?.(team?.name,sc.year,sc.sport==='nfl'?'NFL':'College',logos);
+     if(src){const logo=add(c,'img');logo.src=src;logo.height=40;logo.style.objectFit='contain';logo.alt=team.name;}
+    }
     add(c,'div',sc.teams?.away?.name+' vs '+sc.teams?.home?.name,'fh-stat');
     if(sc.incomplete?.length)add(c,'p','Pending: '+sc.incomplete.join(', '));
     const ui=root.RBUExhibitionYearUI;
@@ -244,7 +413,7 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
  }
  function currentRoom(){try{return root.room_get_name(root.g_pBuiltIn.get_current_room());}catch(_){return '';}}
  function update(){
-  if(!doc?.body)return;mount();
+  if(!doc?.body)return;mount();resumePicker();checkAttempt();
   const side=root.RBECoachDashboard?.activeSide?.();
   if(!side)setupShown=false;
   if(side&&!panel&&!setupShown&&rules()?.needsSetup?.()){setupShown=setup(side);}
@@ -263,6 +432,7 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
    }
   }else if(previewBar){previewBar.remove();previewBar=null;if(!root.global?.gmlexhibition)preview=null;}
  }
- root.RBEFeatureHub={guide,history,setup,overview,update,close,prepareMoment,cancelPreview};
+ root.RBEFeatureHub={trackMoment,get lowEffects(){return lowEffects;},guide,history,setup,overview,update,close,prepareMoment,cancelPreview};
  if(doc?.body&&root.setInterval){update();const timer=root.setInterval(update,250);root.addEventListener?.('pagehide',()=>{root.clearInterval?.(timer);close();});}
 })(window);
+

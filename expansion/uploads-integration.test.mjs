@@ -67,3 +67,15 @@ test('Pages build ships the integrated tools and moved logo source',()=>{
  const regression=readFileSync(new URL('../.github/workflows/expansion-tests.yml',import.meta.url),'utf8');
  assert.ok(regression.includes('node --test expansion/uploads-integration.test.mjs'));
 });
+
+
+test('Coach GameDay ignores stale exhibition data, reads master fields and skips a bye',()=>{
+ const master={gmlmyteam_id:2,gmlweek:4,gmlteamlist:[{uid:1,name:'Visitors'},{uid:2,name:'Hosts'}],gmlschedule:[
+  {week:3,away_team:2,home_team:1},{week:5,away_team:1,home_team:2}]};
+ const root={RBECoachDashboard:{coachSide:()=> 'college'},RBEStadiumPreview:{readState:()=>({home:'Old',away:'Preview'})},
+  RBC27:{master:()=>master},ds_exists:Array.isArray,ds_list_size:a=>a.length,ds_list_find_value:(l,i)=>l[i],
+  ds_map_exists:(m,k)=>m!==master&&Object.hasOwn(m,k),ds_map_find_value:(m,k)=>m[k]};
+ load('expansion-college-gameday.js',root);
+ const m=root.RBUCollegeGameDay.currentMatchup();
+ assert.equal(m.home,'Hosts');assert.equal(m.stakes,'Week 5 regular season');
+});

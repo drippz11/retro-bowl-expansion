@@ -20,6 +20,7 @@
  function add(line,size,color){const d=root.document.createElement('div');d.textContent=line;Object.assign(d.style,{fontSize:size,color,letterSpacing:'.04em',margin:'5px 0',overflowWrap:'anywhere'});layer.appendChild(d);}
  const moves={rise:[{opacity:0,translate:'0 35px'},{opacity:1,translate:'0 0'}],slide:[{opacity:0,translate:'-100px 0'},{opacity:1,translate:'0 0'}],slash:[{opacity:0,clipPath:'polygon(0 0,0 0,0 100%,0 100%)'},{opacity:1,clipPath:'polygon(0 0,100% 0,100% 100%,0 100%)'}],split:[{opacity:0,scale:'.3 1'},{opacity:1,scale:'1 1'}],zoom:[{opacity:0,scale:'.7'},{opacity:1,scale:'1'}],wipe:[{opacity:0,clipPath:'inset(0 0 100% 0)'},{opacity:1,clipPath:'inset(0)'}],slam:[{opacity:0,translate:'0 -45px'},{opacity:1,translate:'0 0'}]};
  function scoreFlash(id,points,color){
+  if(root.RBEFeatureHub?.lowEffects)return;
   if(!points||root.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)return;
   try{
    const looks={
@@ -324,6 +325,13 @@
   layer.replaceChildren();layer.setAttribute('data-event-package','standard');Object.assign(layer.style,{clipPath:'none',color:'#fff',left:'50%',transform:'translateX(-50%)',height:'auto',fontFamily:'RBUBoot,monospace',textAlign:'center',top:'auto',bottom:'10%',width:'min(88vw,700px)',borderRadius:'2px',padding:'0',background:'#0a111c',border:'2px solid '+accent});
   const m=message(kind,g,side,play),color=m.color||bg;
   if(play?.nativeDetail&&(!play.yards||!['td','field-goal','field-goal-missed'].includes(kind)))m.detail=play.nativeDetail;
+  if(root.RBEFeatureHub?.lowEffects){
+   active=null;
+   layer.textContent=[m.code,m.title,m.name,m.detail].filter(Boolean).join(' • ');
+   layer.hidden=false;
+   shownUntil=Date.now()+2000;
+   return;
+  }
   if(!id.startsWith('classic-')){
    const currentBug=root.document?.getElementById?.('rbu-classic-scorebug'),r=currentBug&&!currentBug.hidden?currentBug.getBoundingClientRect?.():null;
    const upstream=root.RBCScorebug?.build&&root.document?.querySelector?.('canvas#rbc-scorebug')?.getBoundingClientRect?.();
@@ -565,5 +573,6 @@
  const timer=root.setInterval(tick,150);
  root.addEventListener('pagehide',()=>{root.clearInterval(timer);hide();});
 })(window);
+
 
 

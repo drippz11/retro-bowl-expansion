@@ -406,3 +406,50 @@ test('feature hub exposes the abilities editor and options patch exposes abiliti
  const practice=read('practice-mode.js');
  assert.match(practice,/practiceAbilities/);assert.match(practice,/RESET GAMEBREAKER PROGRESS/);
 });
+
+
+test('X-Factor roster picker reveals an elite native player without entering IDs',()=>{
+ const {root,player,settings}=setup(),qb=player('QB',{skill:10});
+ root.RBC27.master=()=>({gmlroster:[qb.gmlpmap]});
+ settings.set({indicators:false});
+ root.RBUAbilityEditor.show();
+ const find=t=>root.document.body.find(e=>e.textContent===t);
+ assert(find('X-FACTOR • Test Player1'));
+ find('ENABLE X-FACTORS & MARKERS').click();
+ assert.equal(settings.get().indicators,true);
+ find('VIEW ABILITIES').click();
+ assert.equal(root.RBUAbilityEditor.tab(),'abilities');
+ assert.equal(root.RBUAbilityEditor.playerId(),root.RBUPlayerAbilities.nativePlayerId(qb));
+});
+
+test('FOX strip shows X-Factor progress, respects indicators and yields to narrow native HUD',()=>{
+ const {root,player,settings}=setup(),qb=player('QB',{skill:10});
+ const d=root.document;
+ function rect(id,bounds){
+  const e=d.createElement('div');e.id=id;e.getBoundingClientRect=()=>bounds;d.body.appendChild(e);
+ }
+ rect('canvas',{left:0,right:1800});
+ rect('rbc-scorebug',{left:200,right:500,width:300,height:50,bottom:400});
+ Object.assign(root,{innerWidth:1800,innerHeight:500,setInterval:()=>1,RBCScorebug:{inspect:()=>({visible:true})}});
+ vm.runInNewContext(read('player-stat-strip.js'),{window:root});
+ const run=()=>root.RBUPlayerStats.capture({gmlscorebug:'nflfox'},qb,'QB','10 YDS',false);
+ assert.equal(run(),true);
+ const label=d.body.children.at(-1);
+ assert.match(label.textContent,/X-FACTOR/);
+ settings.set({indicators:false});assert.equal(run(),true);assert.doesNotMatch(label.textContent,/X-FACTOR/);
+ root.innerWidth=600;assert.equal(run(),false);assert.equal(label.style.display,'none');
+});
+
+test('injected field draw supports map zero, practice opt-in and fallback line renderer',()=>{
+ const patch=read('patch-player-stat-strip.mjs');
+ const body=patch.split('s=s.replace(playerDraw,playerDraw+`')[1].split('`);')[0];
+ const lines=[];let color=123,enabled=false;
+ const env={_inst:{gmlpmap:0,x:100,y:80},window:{
+  RBUAbilitySettings:{get:()=>({practiceAbilities:enabled})},
+  RBC27:{online:()=>false},RBC27CareerStart:{practice:()=>true},
+  RBUPlayerAbilities:{nativeProfile:()=>({gamebreaker:{active:true}})}
+ },draw_get_color:()=>color,draw_set_alpha:()=>{},draw_set_color:v=>color=v,draw_line_width:()=>lines.push(color)};
+ vm.runInNewContext(body,env);assert.equal(lines.length,0);
+ enabled=true;vm.runInNewContext(body,env);
+ assert.equal(lines.length,4);assert.equal(lines.at(-1),255);assert.equal(color,123);
+});

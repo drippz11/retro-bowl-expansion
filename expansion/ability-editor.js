@@ -50,6 +50,51 @@
   for(const [v,label] of list){const o=el('option',null,label,select);o.value=String(v);}
   select.value=String(value);
  }
+ function rosterPanel(body,a){
+  const s=root.RBUAbilitySettings?.get?.()||{};
+  const off=['enabled','indicators','gamebreakers'].filter(k=>s[k]===false);
+  const practice=root.RBEPracticeMode?.active?.()||root.RBC27CareerStart?.practice?.();
+  const online=root.RBC27?.online?.();
+  const box=el('div','ae-ability',null,body);
+  el('div','ae-name','X-FACTORS & SUPERSTARS',box);
+  el('div','ae-sub','White X • ready to charge   /   Red X • active   /   Gold star • Superstar',box);
+  if(online)el('p',null,'Online play disables ability effects and markers.',box);
+  else if(off.length||(practice&&!s.practiceAbilities)){
+   el('p',null,'Disabled: '+off.concat(practice&&!s.practiceAbilities?['practice abilities']:[]).join(', '),box);
+   el('button','ae-btn','ENABLE X-FACTORS & MARKERS',box,{type:'button',onClick:()=>{
+    const result=root.RBUAbilitySettings?.set?.({enabled:true,gamebreakers:true,indicators:true,...(practice?{practiceAbilities:true}:{})});
+    statusText=result?.persisted?'Settings saved.':'Settings could not be saved on this device.';render();
+   }});
+  }
+  const players=[];
+  try{
+   const c=root.RBC27?.controller?.(),m=root.RBC27?.master?.();
+   const lists=c?.gmlteam_roster||[m?.gmlroster];
+   for(const list of lists){
+    if(list==null||list===-4)continue;
+    const size=Math.min(100,root.ds_list_size?.(list)||0);
+    for(let i=0;i<size;i++){
+     const map=root.ds_list_find_value(list,i);
+     const p={gmlpmap:map},id=a.nativePlayerId(p);
+     if(!id)continue;
+     const profile=a.nativeProfile(p);
+     if(!profile)continue;
+     const name=['fname','lname'].map(k=>root.ds_map_find_value(map,k)).join(' ');
+     const rank=profile.gamebreaker?2:profile.designation==='SUPERSTAR'?1:0;
+     players.push({id,rank,label:(rank===2?'X-FACTOR • ':rank?'SUPERSTAR • ':'')+name});
+    }
+   }
+  }catch(_){el('p',null,'Roster unavailable this week.',box);}
+  if(!players.length){el('p','ae-sub','Open X-FACTORS from your Coach Mode dashboard to see your roster.',box);return;}
+  players.sort((x,y)=>y.rank-x.rank);
+  const count=rank=>players.filter(p=>p.rank===rank).length;
+  el('div','ae-sub',count(2)+' X-Factors • '+count(1)+' Superstars • '+players.length+' players',box);
+  if(!count(2))el('p','ae-sub','No X-Factors assigned. Automatic X-Factors need an eligible Platinum ability rated 95 or higher.',box);
+  const pick=el('select',null,null,box,{'aria-label':'Team roster'});
+  pick.style.maxWidth='100%';
+  options(pick,players.map(p=>[p.id,p.label]),players.some(p=>p.id===selectedId)?selectedId:players[0].id);
+  el('button','ae-btn','VIEW ABILITIES',box,{type:'button',onClick:()=>{selectedId=pick.value;tab='abilities';statusText='';render();}});
+ }
  function currentCard(){
   const a=api();if(!a||!selectedId)return null;
   let ident=null;try{ident=a.identityFor(selectedId,{});}catch(_){}
@@ -65,6 +110,7 @@
   const title=el('div',null,null,head);el('div','ae-kicker','PLAYER IDENTITY / FOOTBALL INTELLIGENCE',title);el('h1',null,'ABILITIES & GAMEBREAKERS',title);
   el('button','ae-btn','CLOSE',head,{type:'button','aria-label':'Close abilities editor',onClick:close});
   const body=el('div','ae-body',null,shell);
+  if(a)rosterPanel(body,a);
   const row=el('div','ae-row',null,body);
   const pid=el('input',null,null,row,{type:'text','aria-label':'Player ID','placeholder':'Player ID (native or custom)'});pid.value=selectedId;
   el('button','ae-btn','LOAD PLAYER',row,{type:'button',onClick:()=>{selectedId=String(pid.value||'').trim();if(!selectedId){statusText='Enter a player ID first.';render();return;}statusText='Loaded '+selectedId+'.';render();}});
@@ -98,7 +144,7 @@
    if(!selectedId){el('p',null,'Load a player to view assigned abilities and Gamebreaker progress.',content);return true;}
    if(prof.gamebreaker){
     const g=prof.gamebreaker;const box=el('div','ae-gb'+(g.active?' active':''),null,content);
-    el('div','ae-name','GAMEBREAKER · '+g.label.toUpperCase(),box);
+    el('div','ae-name','X-FACTOR · '+g.label.toUpperCase(),box);
     el('div','ae-sub',(g.active?'ACTIVE':'ACTIVATION '+g.progress+'/'+g.target)+' · '+g.rule.effect,box);
     el('div','ae-desc','Activation: '+g.requirement,box);el('div','ae-desc','Deactivation: '+g.lossText,box);
    }
@@ -166,3 +212,4 @@
  function loadPlayer(id){selectedId=String(id??'').trim();tab='overview';return render();}
  root.RBUAbilityEditor={show,close,toggle,render,loadPlayer,status:()=>statusText,tab:()=>tab,playerId:()=>selectedId};
 })(typeof window!=='undefined'?window:globalThis);
+
