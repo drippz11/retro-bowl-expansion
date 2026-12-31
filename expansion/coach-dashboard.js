@@ -191,15 +191,17 @@
  let strip=null,signature='',status=null,timer=null;
  function install(){
   const css=doc.createElement('style');css.id='rbe-coach-dashboard-css';css.textContent=`
-#rbe-coach-dashboard{position:fixed;z-index:30;display:flex;align-items:center;justify-content:center;gap:clamp(4px,1vw,12px);transform:translateX(-50%);pointer-events:none;box-sizing:border-box;font-family:RBUBoot,monospace}
+#rbe-coach-dashboard{position:fixed;z-index:30;display:flex;align-items:center;gap:calc(4 * var(--px));padding:var(--px) calc(2 * var(--px)) calc(2 * var(--px));transform:translateX(-50%);box-sizing:border-box;overflow-y:hidden;font-family:RBUBoot,monospace}
 #rbe-coach-dashboard[hidden]{display:none!important}
-#rbe-coach-dashboard button{pointer-events:auto;flex:0 0 auto;min-height:0;height:100%;box-sizing:border-box;padding:0 clamp(6px,1vw,16px);font:var(--coach-font,11px) RBUBoot,monospace!important;line-height:1.15;white-space:nowrap;border:2px solid #ffffff;border-radius:0!important;background:#1f2a44;color:#ffffff;box-shadow:inset 2px 2px #7f8ea8,inset -2px -2px #0a0f1c,2px 2px 0 #555555;cursor:pointer;touch-action:pan-x;clip-path:polygon(0 0,calc(100% - 6px) 0,100% 6px,100% 100%,6px 100%,0 calc(100% - 6px))}
-#rbe-coach-dashboard button:hover,#rbe-coach-dashboard button:focus-visible{background:#2f3f66;color:#ffdc8a;outline:2px solid #ffffff;outline-offset:1px;transform:translateY(-1px)}
-#rbe-coach-dashboard button:active{transform:translateY(1px);box-shadow:inset 2px 2px #0a0f1c,inset -2px -2px #7f8ea8,1px 1px 0 #555555}
+#rbe-coach-dashboard button{position:relative;flex:none;min-height:0;height:100%;box-sizing:border-box;padding:0 calc(3 * var(--px));font:var(--coach-font,11px)/1 RBUBoot,monospace!important;white-space:nowrap;border:none;border-radius:0;background:transparent;color:white;cursor:pointer;touch-action:pan-x;filter:drop-shadow(calc(-1 * var(--px)) var(--px) #606060)}
+#rbe-coach-dashboard button::before,#rbe-coach-dashboard button::after{content:"";position:absolute;z-index:-2;inset:0;background:white;--p:var(--px);clip-path:polygon(var(--p) 0,calc(100% - var(--p)) 0,calc(100% - var(--p)) var(--p),100% var(--p),100% calc(100% - var(--p)),calc(100% - var(--p)) calc(100% - var(--p)),calc(100% - var(--p)) 100%,var(--p) 100%,var(--p) calc(100% - var(--p)),0 calc(100% - var(--p)),0 var(--p),var(--p) var(--p))}
+#rbe-coach-dashboard button::after{inset:var(--px);background:#403058;z-index:-1}
+#rbe-coach-dashboard button:hover::after,#rbe-coach-dashboard button:focus-visible::after{background:#62478c}
+#rbe-coach-dashboard button:active{transform:translate(calc(-1 * var(--px)),var(--px));filter:drop-shadow(0 0 transparent)}
 #rbe-coach-dashboard .coach-short{display:none}
-#rbe-coach-dashboard .coach-status{position:absolute;top:100%;padding:5px;background:#17152e;color:#ffdc8a;font-size:10px;white-space:normal;text-align:center;pointer-events:none}
+#rbe-coach-dashboard .coach-status{position:absolute;inset:0;padding:5px;background:#17152e;color:#ffdc8a;font-size:10px;white-space:normal;text-align:center;pointer-events:none}
 #rbe-coach-dashboard .coach-status:empty{display:none}
-@media(max-width:1050px){#rbe-coach-dashboard .coach-full{display:none}#rbe-coach-dashboard .coach-short{display:inline}#rbe-coach-dashboard button{padding:2px 6px}}
+#rbe-coach-dashboard.compact .coach-full{display:none}#rbe-coach-dashboard.compact .coach-short{display:inline}
 `;doc.head.appendChild(css);
   strip=doc.createElement('nav');strip.id='rbe-coach-dashboard';strip.hidden=true;strip.setAttribute('aria-label','Coach Mode tools');
   for(const event of ['pointerdown','pointerup','mousedown','mouseup','touchstart','touchend','click','keydown','keyup'])strip.addEventListener(event,e=>e.stopPropagation());
@@ -238,10 +240,27 @@
   strip.style.justifyContent='safe center';
   strip.style.scrollbarWidth='none';
   strip.style.left=(rect.left+rect.width/2)+'px';
-  strip.style.top=(rect.top+rect.height*.09)+'px';
-  strip.style.width=Math.floor(Math.min(rect.width*.96,940))+'px';
-  strip.style.height=Math.floor(Math.min(38,Math.max(root.navigator?.maxTouchPoints?28:0,rect.height*.045)))+'px';
-  strip.style['--coach-font']=Math.floor(Math.max(10,Math.min(14,rect.height*.017)))+'px';
+  // Anchor to the top edge of the native bottom buttons in GUI units.
+  const gui=Number(root.display_get_gui_height?.())||270;
+  let edge=gui*.86;
+  try{
+   const buttons=root.GetWithArray(root.YYASSET_REF(0x14))||[];
+   const ys=Array.from(buttons).filter(b=>b&&b.visible!==false&&!b.marked&&b.y>gui*.76&&b.y<gui*.95).map(b=>Number(b.y));
+   const row=ys.filter(y=>ys.filter(other=>Math.abs(other-y)<=2).length>=2);
+   if(row.length)edge=Math.max(...row);
+  }catch(_){}
+  const scale=rect.height/gui, height=Math.floor(20*scale);
+  strip.style.top=Math.round(rect.top+edge*scale-height-scale)+'px';
+  strip.style.width=Math.floor(rect.width*.98)+'px';
+  strip.style.height=height+'px';
+  const px=Math.max(1,Math.round(scale));
+  const available=rect.width*.98-(items.length*10+4)*px;
+  const fit=key=>available/(items.reduce((n,item)=>n+item[key].length,0)*1.06);
+  const compact=fit('label')<Math.max(10,scale*3.8);
+  strip.className=compact?'compact':'';
+  const font=Math.max(9,Math.floor(Math.min(scale*5,fit(compact?'short':'label'))));
+  strip.style.setProperty?.('--px',px+'px');
+  strip.style.setProperty?.('--coach-font',font+'px');
   strip.hidden=false;
  }
  root.RBECoachDashboard={coachSide,activeSide,tools,update,weeklyGames,result};
