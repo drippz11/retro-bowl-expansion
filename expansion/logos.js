@@ -1,5 +1,4 @@
-/* Your own UFL and CFL logos. Save a PNG over any blank file in the logos
- * folder. A file that is still blank (or missing) keeps the lettered badge. */
+/* Club art is packaged from the repository logos directory at build time. */
 (function () {
   'use strict';
   var TEAMS = ['Birmingham Stallions', 'Columbus Aviators', 'Dallas Renegades', 'DC Defenders', 'Houston Gamblers',
@@ -7,24 +6,40 @@
     'Saskatchewan Roughriders', 'Winnipeg Blue Bombers', 'Hamilton Tiger-Cats', 'Toronto Argonauts', 'Ottawa Redblacks',
     'Montreal Alouettes'];
   function slug(s) { return String(s).toLowerCase().replace(/\./g, '').replace(/[^a-z0-9]+/g, '-'); }
-  var ready = {};
-  TEAMS.forEach(function (name) {
-    var key = slug(name), img = new Image();
-    img.onload = function () {
-      try {
-        // Find the drawn part, so padding around a logo does not shrink it.
-        var c = document.createElement('canvas'), w = c.width = img.naturalWidth, h = c.height = img.naturalHeight;
-        var x = c.getContext('2d');
-        x.drawImage(img, 0, 0);
-        var d = x.getImageData(0, 0, w, h).data, x0 = w, y0 = h, x1 = -1, y1 = -1;
-        for (var j = 0; j < h; j++) for (var i = 0; i < w; i++) {
-          if (d[(j * w + i) * 4 + 3] > 8) { x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j); }
-        }
-        if (x1 >= 0) ready[key] = { img: img, x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
-      } catch (e) { console.warn('[Logos] ' + key, e); }
-    };
-    img.src = 'logos/' + key + '.png?v=2';
-  });
+  const clubPack = {};
+  const ready = {}, badgeUrls = new Map();
+  const loaded = Promise.all(TEAMS.map(function(name){
+    const key=slug(name), files=clubPack[key];
+    if(!files)return Promise.resolve();
+    return new Promise(resolve=>{
+      const sources=[files.png,files.svg].filter(Boolean);
+      function attempt(){
+        const src=sources.shift();
+        if(!src){resolve();return;}
+        const img=new Image();
+        img.onerror=attempt;
+        img.onload=()=>{
+          try{
+            const c=document.createElement('canvas'), scale=Math.min(1,512/Math.max(img.naturalWidth,img.naturalHeight));
+            const w=c.width=Math.max(1,Math.round(img.naturalWidth*scale)),h=c.height=Math.max(1,Math.round(img.naturalHeight*scale));
+            const x=c.getContext('2d');
+            x.drawImage(img,0,0,w,h);
+            const d=x.getImageData(0,0,w,h).data;
+            let x0=w,y0=h,x1=-1,y1=-1;
+            for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(d[(j*w+i)*4+3]>8){
+              x0=Math.min(x0,i);y0=Math.min(y0,j);x1=Math.max(x1,i);y1=Math.max(y1,j);
+            }
+            if(x1<0)return attempt();
+            ready[key]={img:c,x:x0,y:y0,w:x1-x0+1,h:y1-y0+1};
+            badgeUrls.delete(key);
+            resolve();
+          }catch(_){attempt();}
+        };
+        img.src=src;
+      }
+      attempt();
+    });
+  }));
   // Original club shields fill gaps in the local art pack.
   function shield(team, w, h) {
     const canvas = document.createElement('canvas');
@@ -54,10 +69,12 @@
     ctx.fillText(team.code.slice(1),50,63,76);
     return canvas;
   }
-  const badgeUrls = new Map();
+
   window.RBC27Logos = {
+    loaded,
     url(team) {
-      const key = team.code;
+      const key=slug(team.name+' '+team.mascot);
+      if(!ready[key]&&clubPack[key])return clubPack[key].svg;
       if (!badgeUrls.has(key)) badgeUrls.set(key,this.canvas(team,128,128).toDataURL());
       return badgeUrls.get(key);
     },
@@ -98,3 +115,4 @@
     }
   };
 })();
+
