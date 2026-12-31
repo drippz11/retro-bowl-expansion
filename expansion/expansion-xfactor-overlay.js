@@ -63,13 +63,18 @@
 .rbuxf-panel.defense .rbuxf-pip.on{background:var(--rbuxf-red);border-color:#ffd8db;box-shadow:0 0 4px var(--rbuxf-red)}
 .rbuxf-nameplate{position:relative;z-index:2;flex:0 0 auto;margin:0 -1px;padding:3px 4px 4px;background:linear-gradient(180deg,rgba(9,19,35,.94),rgba(3,8,16,.98));border-top:1px solid rgba(150,180,220,.32);text-align:center;min-height:28px}
 .rbuxf-title{display:block;font-weight:900;font-size:clamp(7px,calc(var(--rbuxf-vw,1vw)*1),14px);line-height:1.03;letter-spacing:.02em;color:#fff;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px #000}
-.rbuxf-panel.defense .rbuxf-title{font-size:clamp(6.8px,calc(var(--rbuxf-vw,1vw)*.9),13px);letter-spacing:.01em}
 .rbuxf-card.active .rbuxf-title{color:var(--rbuxf-gold-soft);text-shadow:0 0 8px rgba(255,207,90,.55),0 1px 2px #000}
 .rbuxf-panel.defense .rbuxf-card.active .rbuxf-title{color:#ffd0d4;text-shadow:0 0 8px rgba(255,70,85,.6),0 1px 2px #000}
 .rbuxf-player{display:block;margin-top:1px;font-weight:600;font-size:clamp(6px,calc(var(--rbuxf-vw,1vw)*.82),9px);line-height:1.12;letter-spacing:.04em;color:#b6c8e1;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rbuxf-active-badge{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-7deg);display:none;background:linear-gradient(180deg,#ff5b65,#c91827);border:1px solid #ffe0e3;color:#fff;font-size:clamp(7px,calc(var(--rbuxf-vw,1vw)*.9),10px);font-weight:900;letter-spacing:.12em;padding:2px 6px;border-radius:1px;box-shadow:0 0 12px rgba(255,60,75,.7),0 2px 4px rgba(0,0,0,.5);text-shadow:0 1px 1px #000}
+.rbuxf-active-badge{position:relative;align-self:center;flex:none;z-index:4;line-height:1;margin:1px 0 2px;display:none;background:linear-gradient(180deg,#ff5b65,#c91827);border:1px solid #ffe0e3;color:#fff;font-size:clamp(7px,calc(var(--rbuxf-vw,1vw)*.9),10px);font-weight:900;letter-spacing:.08em;padding:1px 4px;border-radius:1px;box-shadow:0 0 12px rgba(255,60,75,.7),0 2px 4px rgba(0,0,0,.5);text-shadow:0 1px 1px #000}
 .rbuxf-panel.offense .rbuxf-active-badge{background:linear-gradient(180deg,#ffe08a,#c88a18);border-color:#fff5d5;color:#1b1304;box-shadow:0 0 12px rgba(255,207,90,.7),0 2px 4px rgba(0,0,0,.5);text-shadow:none}
 .rbuxf-card.active .rbuxf-active-badge{display:block}
+.rbuxf-card.active .rbuxf-pips{display:none}
+.rbuxf-card-top{flex-shrink:0}
+.rbuxf-panel.defense .rbuxf-title{font-size:clamp(6.5px,calc(var(--rbuxf-vw,1vw)*.79),12px);letter-spacing:0}
+#rbuxf-root.rbuxf-short .rbuxf-emblem{width:19px;height:19px}
+#rbuxf-root.rbuxf-short .rbuxf-nameplate{min-height:0;padding:2px}
+#rbuxf-root.rbuxf-short .rbuxf-active-badge{font-size:7px;padding:0 3px}
 .rbuxf-vision{display:none;margin-bottom:4px;padding:5px 8px 6px;background:linear-gradient(180deg,rgba(13,28,51,.97),rgba(5,12,24,.98));border:1px solid var(--rbuxf-gold);border-bottom:0;border-radius:2px 2px 0 0;box-shadow:0 -2px 12px rgba(0,0,0,.45)}
 .rbuxf-panel.defense .rbuxf-vision{border-color:var(--rbuxf-red)}
 #rbuxf-root.rbuxf-vision-on .rbuxf-vision{display:block}
@@ -122,13 +127,13 @@
  }
  function gameActive(){
   try{
+   if(!preSnap())return false;
    const s=settings();
    if(s.enabled===false||s.indicators===false||s.gamebreakers===false)return false;
    if(online()||practiceBlocked()||modalsOpen())return false;
    if(root.RBUPregame?.active?.())return false;
    const room=Number(root.g_pBuiltIn?.room);
    if(root.g_pBuiltIn&&Number.isFinite(room)&&room!==17)return false;
-   if(!preSnap())return false;
    return !!root.document?.getElementById?.('canvas');
   }catch(_){return false;}
  }
@@ -334,7 +339,7 @@
  function updateMarkers(){
   if(!rootEl)return;
   const rect=canvasRect();if(!rect)return;
-  const cam=gameActive()?cameraMap(rect):null;
+  const cam=cameraMap(rect);
   for(const card of cards){
    const key=card.side+':'+card.slot,marker=markerNodes[key],line=lineNodes[key];if(!marker)continue;
    const p=card.player;let sx=NaN,sy=NaN,show=false;
@@ -367,6 +372,7 @@
    if(destroyed||!installed)return {visible:false,cards:[],vision};
    const wasActive=lastActive;
    const active=gameActive();
+   if(!active&&!wasActive&&!force)return {visible:false,cards:[],vision};
    if(!active){lastActive=false;setVision(false);try{rootEl.style.display='none';rootEl.classList.remove('rbuxf-on');}catch(_){}hideAllMarkers();return {visible:false,cards:[],vision};}
    const rect=canvasRect();if(!rect){lastActive=false;setVision(false);try{rootEl.style.display='none';rootEl.classList.remove('rbuxf-on');}catch(_){}hideAllMarkers();return {visible:false,cards:[],vision};}
    lastActive=true;
