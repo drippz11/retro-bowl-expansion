@@ -106,7 +106,7 @@ dialog.rbe-trophy{position:fixed;inset:0;margin:0;width:100%;height:100%;max-wid
    const def=['DB','DL','LB'].includes(pos),qb=pos==='QB',kick=pos==='K';
    const yards=s('yards'),rush=s('rush_yards'),td=s('touchdowns'),picks=s('int'),sacks=s('sacks'),tackles=s('tackles'),made=s('complete'),tries=s('attempts');
    const pts=def?tackles+sacks*5+picks*8:kick?made*4+s('complete_XP'):yards/(qb?25:10)+rush/10+td*(qb?4:6)-(qb?picks*2:0)-s('fumbles')*2;
-   const stats=def?[tackles+' TKL',sacks+' SACK • '+picks+' INT']:kick?[made+'/'+tries+' FG',s('complete_XP')+' XP']:[yards+(qb?' PASS YD':pos==='RB'?' RUSH YD':' REC YD'),td+' TD'+(qb?' • '+picks+' INT':'')];
+   const stats=def?[tackles+' TKL',sacks+' SACK • '+picks+' INT']:kick?[made+'/'+tries+' FG',s('complete_XP')+' XP']:[Math.round(yards)+(qb?' PASS YD':pos==='RB'?' RUSH YD':' REC YD'),td+' TD'+(qb?' • '+picks+' INT':'')];
    return {pos,name,def,qb,kick,pts,stats,yards,td,picks,sacks,tackles,made,rookie:age!=null&&Number(value(p,'age'))===Number(age),games:s('games'),num:value(p,'number')??value(p,'jersey_number')};
   }).filter(p=>p.name&&p.games>0);
   const races=[];
@@ -146,9 +146,9 @@ dialog.rbe-trophy{position:fixed;inset:0;margin:0;width:100%;height:100%;max-wid
   #rbe-awards article{width:22%;position:relative;animation:walk .45s steps(6) backwards}
   #rbe-awards article:first-child:before{content:"";position:absolute;inset:-36vh 0 14%;z-index:-1;background:linear-gradient(#ffefb217,#ffe99960);clip-path:polygon(42% 0,58% 0,100% 100%,0 100%);animation:beam 4s ease-in-out infinite alternate}
   #rbe-awards canvas{height:min(41vh,23vw);image-rendering:pixelated;vertical-align:bottom}
-  #rbe-awards .plate{background:#090e21;border:.16em solid #6a6e91;padding:.55em .12em;min-height:5.4em;line-height:1.25}
+  #rbe-awards .plate{background:#090e21;border:.16em solid #6a6e91;padding:.55em .12em;min-height:6.3em;line-height:1.25;overflow-wrap:anywhere}
   #rbe-awards article:first-child .plate{border-color:#ffcd65;box-shadow:0 0 1em #ffb82766}
-  #rbe-awards b{color:#ffda85;display:block;overflow-wrap:anywhere}
+  #rbe-awards b{min-height:2.5em;color:#ffda85;display:block;overflow-wrap:anywhere}
   #rbe-awards footer{display:flex;justify-content:space-evenly;align-items:center;padding:1.6vh 0;border-top:.18em solid #ffcd65}
   #rbe-awards button{font:inherit;color:white;background:#382859;border:.18em solid white;padding:.55em;cursor:pointer;box-shadow:-.14em .14em #5c6176}
   #rbe-awards button:hover,#rbe-awards button:focus-visible{background:#654698}
