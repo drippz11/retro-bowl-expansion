@@ -1,0 +1,35 @@
+name: RBE Assistant
+on:
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: Preview without creating issues
+        type: boolean
+        default: true
+  schedule:
+    - cron: '13,43 * * * *'
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: rbe-forum-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    if: github.event_name == 'workflow_dispatch' || vars.RBE_SYNC == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/rbe-assistant
+      - run: node --test tools/rbe-assistant/sync.test.mjs
+      - run: node tools/rbe-assistant/sync.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISCORD_TOKEN: ${{ secrets.RBE_DISCORD_TOKEN }}
+          BUG_FORUM: ${{ vars.RBE_BUG_FORUM }}
+          IDEA_FORUM: ${{ vars.RBE_IDEA_FORUM }}
+          SYNC: ${{ vars.RBE_SYNC }}
+          PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.preview && 'true' || 'false' }}
