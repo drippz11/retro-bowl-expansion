@@ -30,9 +30,11 @@ s=s.slice(0,pos+anchor.length)+hook+s.slice(pos+anchor.length);
 const playerDraw='function gml_Object_obj_player_Draw_0(_inst, _other) {';
 if(s.split(playerDraw).length!==2)throw Error('Native player draw anchor changed');
 s=s.replace(playerDraw,playerDraw+`
+  var rbFootDrawn=false,rbFieldIndicators=false;
   try {
     var rbAs=window.RBUAbilitySettings?.get?.();
     if (_inst.gmlpmap!=null && rbAs?.indicators!==false && rbAs?.enabled!==false && window.RBC27 && !window.RBC27.online?.() && (!(window.RBEPracticeMode?.active?.() || window.RBC27CareerStart?.practice?.()) || rbAs?.practiceAbilities===true)) {
+      rbFieldIndicators=true;
       var rbAbility=window.RBUPlayerAbilities?.nativeProfile?.(_inst);
       var rbX=rbAbility?.gamebreaker;
       var rbStar=!rbX&&rbAbility?.abilities?.some(function(a){return a.tier==='gold'||a.tier==='platinum';});
@@ -59,6 +61,7 @@ s=s.replace(playerDraw,playerDraw+`
           for(var m=0;m<10;m++){var q1=pts[m],q2=pts[(m+1)%10];rbMarkerLine(q1[0],q1[1],q2[0],q2[1],2.5,ac,ac);}
           for(var n=0;n<5;n++){var ray=-Math.PI/2+n*2*Math.PI/5;rbMarkerLine(ax,ay,ax+Math.cos(ray)*7,ay+Math.sin(ray)*7,2,ac,ac);}
         }
+        rbFootDrawn=true;
       }
     }
   } catch (_) {}
@@ -101,12 +104,16 @@ s=s.replace(profileAnchor,profileAnchor+`
   } catch (_) {}
 `);
 
-// Native X markers and roster star sprites would overlap the X-Factor markers
-// drawn by the overlay. Hide them only for players the live overlay represents;
-// other players keep their native indicators in every mode.
+// Keep a single marker per player. Reuse the native tint and scale when
+// moving a roster-only star to the feet during a live down.
 const starCall='draw_sprite_ext(_inst, YYASSET_REF(0x01000055), 0, _inst.x,';
 if(s.split(starCall).length!==3)throw Error('Native roster star anchor changed');
-s=s.split(starCall).join('if (!window.RBUXFactorOverlay?.represents?.(_inst)) '+starCall);
+s=s.split(starCall).join('if (!(typeof rbFootDrawn!=="undefined" && rbFootDrawn) && !window.RBUXFactorOverlay?.represents?.(_inst)) rbDrawRosterStar(_inst, YYASSET_REF(0x01000055), 0, _inst.x, typeof rbFieldIndicators!=="undefined" && rbFieldIndicators,');
+s+=`
+function rbDrawRosterStar(player,sprite,frame,x,enabled,y,...style){
+  if(enabled && !window.RBUXFactorOverlay?.isLive?.())y=player.y+9;
+  draw_sprite_ext(player,sprite,frame,x,y,...style);
+}\n`;
 
 writeFileSync(p,s);
 
