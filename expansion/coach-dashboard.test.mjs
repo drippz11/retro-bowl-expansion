@@ -59,3 +59,18 @@ test('GameDay routes college only and the roster editor opens in both leagues',(
  assert.equal(nav.tools('nfl').some(t=>t.id==='gameday'),false);
  assert.deepEqual(calls,['show','abilities']);
 });
+
+test('Studio and ticker read the recorded college and NFL weekly scores',()=>{
+ const {nav,root,master}=setup();
+ Object.assign(root,{ds_list_size:l=>l.length,ds_list_find_value:(l,i)=>l[i],ds_map_exists:(m,k)=>k in m,ds_map_find_value:(m,k)=>m[k]});
+ master.gmlteamlist=[{uid:22,name:'East'},{uid:33,name:'West'}];
+ master.gmlweek=4;
+ master.gmlschedule=[{week:4,away_team:22,home_team:33,away_score:54,home_score:17},{week:5,away_team:22,home_team:33}];
+ assert.equal(nav.weeklyGames('college').length,1);
+ assert.equal(nav.result(nav.weeklyGames('college')[0]),'East 54  •  West 17   FINAL');
+ const fixture={away:0,home:1,a:null,h:null};
+ root.RBC27ProLeague={state:()=>({week:1,weeks:[[fixture]]}),team:id=>['East','West'][id]};
+ assert.equal(nav.weeklyGames('nfl')[0].final,false);
+ Object.assign(fixture,{a:54,h:17});
+ assert.equal(nav.result(nav.weeklyGames('nfl')[0]),nav.result(nav.weeklyGames('college')[0]));
+});

@@ -30,13 +30,158 @@
   const side=coachSide();
   return r==='rm_home'&&side==='college'||r==='rm_franchise_hub'&&side==='nfl'?side:null;
  }
+ function weeklyGames(side,offset=0){
+  const games=[];
+  const score=value=>value==null||value===''?null:Number(value);
+  function add(week,away,home,a,h,user,venue){
+   a=score(a);h=score(h);
+   const final=Number.isInteger(a)&&Number.isInteger(h)&&a>=0&&h>=0;
+   games.push({week,away,home,user,venue,final,a:final?a:null,h:final?h:null});
+  }
+  if(side==='nfl'){
+   const league=root.RBC27ProLeague,state=league?.state?.();
+   const week=Number(state?.week)+offset;
+   for(const game of state?.weeks?.[week-1]||[]){
+    if(!game||game.away<0||game.home<0)continue;
+    add(week,league.team(game.away),league.team(game.home),game.a,game.h,
+     game.away===state.user||game.home===state.user);
+   }
+   return games;
+  }
+  const master=root.RBC27?.master?.();
+  if(master?.gmlschedule==null||master.gmlteamlist==null)return games;
+  const week=Number(master.gmlweek||1)+offset;
+  const read=(map,key)=>root.ds_map_exists(map,key)?root.ds_map_find_value(map,key):null;
+  const list=(id,i)=>root.ds_list_find_value(id,i);
+  const teams=new Map(),index=[];
+  const count=root.ds_list_size(master.gmlteamlist);
+  for(let i=0;i<count;i++){
+   const team=list(master.gmlteamlist,i);
+   index.push(team);
+   teams.set(Number(read(team,'uid')),team);
+  }
+  const n=root.ds_list_size(master.gmlschedule);
+  for(let i=0;i<n;i++){
+   const game=list(master.gmlschedule,i);
+   if(Number(read(game,'week'))!==week)continue;
+   const ids=['away_team','home_team'].map(key=>read(game,key));
+   if(ids.some(id=>id==null||id<0))continue;
+   const [away,home]=ids.map(id=>teams.get(Number(id))??index[Number(id)]);
+   if(away==null||home==null||away===home)continue;
+   const user=[away,home].some(team=>Number(read(team,'uid'))===Number(master.gmlmyteam_id));
+   add(week,read(away,'name'),read(home,'name'),read(game,'away_score'),read(game,'home_score'),user,read(home,'stadium'));
+  }
+  return games;
+ }
+ function result(game){
+  if(game.final)return game.away+' '+game.a+'  •  '+game.home+' '+game.h+'   FINAL';
+  return game.away+'  AT  '+game.home+'   •   UPCOMING';
+ }
+ function studio(side,pregame,offset=0){
+  const games=weeklyGames(side,offset);
+  const featured=games.find(g=>g.user&&!g.final)||games.find(g=>!g.final);
+  const dialog=doc.createElement('dialog');
+  dialog.style.cssText='width:min(90vw,810px);max-height:82vh;background:linear-gradient(145deg,#35234e,#101d36);border:4px solid white;color:white;padding:0;font:clamp(11px,1.25vw,16px)/1.6 RBUBoot,monospace';
+  function line(text,style='',tag='div'){
+   const el=doc.createElement(tag);
+   el.textContent=text;
+   el.style.cssText='padding:12px 16px;'+style;
+   dialog.appendChild(el);
+   return el;
+  }
+  const gold='color:#ffda83;background:#0b1329;';
+  const button='background:#35244d;color:white;border:3px solid white;box-shadow:-3px 3px #656471;font:inherit;cursor:pointer;margin:8px;';
+  line('BACK',button+'float:right','button').onclick=()=>dialog.close();
+  line((pregame?'COLLEGE GAMEDAY':'FOOTBALL GAME STUDIO')+'  •  WEEK '+(games[0]?.week||root.RBC27.master()?.gmlweek||1),gold);
+  if(!pregame && (offset || weeklyGames(side,-1).length)){
+   line(offset?'THIS WEEK':'LAST WEEK',button,'button').onclick=()=>{
+    dialog.close();
+    studio(side,false,offset?0:-1);
+   };
+  }
+  if(featured){
+   line((featured.user?'YOUR MATCHUP':'AROUND THE LEAGUE')+(featured.venue?'  •  '+featured.venue:''),gold);
+   line(featured.away+'  AT  '+featured.home,'font-size:1.5em;text-align:center;background:#194973;');
+   if(pregame){
+    const last=weeklyGames(side,-1).filter(g=>g.final);
+    for(const team of [featured.away,featured.home]){
+     const prior=last.find(g=>g.away===team||g.home===team);
+     if(prior)line('LAST WEEK  •  '+result(prior));
+    }
+    const priorGames=last.filter(g=>[featured.away,featured.home].includes(g.away)||[featured.away,featured.home].includes(g.home));
+    if(priorGames.length){
+     const margin=team=>{
+      const g=priorGames.find(item=>item.away===team||item.home===team);
+      return !g?0:g.away===team?g.a-g.h:g.h-g.a;
+     };
+     const awayMargin=margin(featured.away),homeMargin=margin(featured.home);
+     if(awayMargin!==homeMargin)line('FORM PICK  •  '+(awayMargin>homeMargin?featured.away:featured.home)+'  •  LAST WEEK’S POINT DIFFERENTIAL',gold);
+    }
+    line('HEADGEAR PICK',gold);
+    const message=line('Pick your winner before kickoff.');
+    for(const team of [featured.away,featured.home]){
+     line(team,button,'button').onclick=()=>{
+      message.textContent='YOUR PICK  •  '+team;
+      message.style.background='#215947';
+      const helmet=doc.createElement('span');
+      helmet.setAttribute('aria-hidden','true');
+      helmet.style.cssText='display:inline-block;width:32px;height:24px;margin-left:16px;vertical-align:middle;background:linear-gradient(90deg,#edbd51 38%,white 38% 50%,#edbd51 50%);clip-path:polygon(0 100%,0 35%,15% 35%,15% 15%,35% 15%,35% 0,74% 0,74% 15%,88% 15%,88% 35%,100% 35%,100% 56%,65% 56%,65% 76%,100% 76%,100% 88%,60% 88%,60% 100%)';
+      message.appendChild(helmet);
+     };
+    }
+   }
+  }
+  const finals=games.filter(g=>g.final);
+  if(finals.length){
+   const close=finals.reduce((a,b)=>Math.abs(a.a-a.h)<=Math.abs(b.a-b.h)?a:b);
+   line('CLOSEST FINISH  •  '+result(close),gold);
+  }
+  line((offset?'LAST WEEK':'THIS WEEK')+'  •  '+finals.length+' FINAL',gold);
+  for(const game of games)line(result(game),'border-bottom:1px solid #536582;');
+  if(!games.length)line('No scheduled games for this week.');
+  dialog.addEventListener('close',()=>dialog.remove());
+  doc.body.appendChild(dialog);
+  dialog.showModal();
+  return true;
+ }
+ let ticker,lastRead=0;
+ function updateTicker(){
+  if(ticker)ticker.hidden=true;
+  const inGame=room()==='rm_game'||root.g_pBuiltIn?.room===17;
+  if(!inGame||doc.querySelector('dialog[open]')||root.RBUPregame?.active?.())return;
+  const side=root.RBC27FranchiseMatch?.coachMode?.()?'nfl':coachSide();
+  if(!side||root.RBC27?.online?.())return;
+  const games=weeklyGames(side);
+  const cont=root.RBC27.controller();
+  const current=games.find(g=>g.user&&!g.final);
+  const lines=games.filter(g=>g!==current).sort((a,b)=>Number(b.final)-Number(a.final)).map(result);
+  if(current&&cont?.gmlteam_score?.length===2){
+   const [away,home]=cont.gmlteam_score;
+   lines.unshift(current.away+' '+away+'  •  '+current.home+' '+home+'   Q'+cont.gmlquarter);
+  }
+  if(!lines.length)return;
+  if(!ticker){
+   ticker=doc.createElement('div');
+   ticker.id='rbe-weekly-ticker';
+   ticker.style.cssText='position:fixed;bottom:0;left:0;right:0;z-index:29;pointer-events:none;background:linear-gradient(105deg,#99243b 0 16%,#0b1529 16%);border-top:2px solid #ffcc65;color:white;font:clamp(9px,1.15vw,15px)/1.7 RBUBoot,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center';
+   doc.body.appendChild(ticker);
+  }
+  const bug=doc.getElementById('rbc-scorebug')?.getBoundingClientRect?.();
+  ticker.style.bottom=bug?.height&&bug.top>root.innerHeight/2?Math.max(0,root.innerHeight-bug.top)+'px':'0px';
+  const item=lines[Math.floor(Date.now()/5200)%lines.length];
+  ticker.textContent='WEEK '+games[0].week+'   |   '+item;
+  ticker.style.fontSize='clamp(8px,'+Math.min(1.15,82/(item.length+14))+'vw,15px)';
+  ticker.hidden=false;
+ }
  function tools(side){
   if(!side)return [];
   const items=[
    {id:'rules',label:'RULES',short:'RULES',available:()=>root.RBUDynastyRules?.canOpen?.(),open:()=>root.RBUDynastyRules?.open()},
    side==='college'?{id:'recruiting',label:'RECRUITING',short:'RECRUIT',available:()=>root.RBURecruitingCentral?.canOpen?.(),open:()=>root.RBURecruitingCentral?.open()}:{id:'franchise',label:'FRANCHISE',short:'FRANCHISE',available:()=>root.RBUNFLFranchise?.canOpen?.(),open:()=>root.RBUNFLFranchise?.open()},
    side==='college'?{id:'staff',label:'STAFF',short:'STAFF',available:()=>root.RBUCoachingStaff?.canOpen?.(),open:()=>root.RBUCoachingStaff?.open()}:null,
-   side==='college'?{id:'gameday',label:'COLLEGE GAMEDAY',short:'GAMEDAY',available:()=>!!root.RBUCollegeGameDay?.show,open:()=>root.RBUCollegeGameDay.show()}:null,
+   side==='college'?{id:'gameday',label:'COLLEGE GAMEDAY',short:'GAMEDAY',available:()=>!!root.RBUCollegeGameDay?.show,open:()=>root.ds_list_size?studio(side,true):root.RBUCollegeGameDay.show()}:null,
+   {id:'studio',label:'STUDIO UPDATES',short:'STUDIO',available:()=>!!root.RBUGameStudio,open:()=>studio(side,false)},
+   {id:'uniforms',label:'UNIFORMS',short:'KITS',available:()=>!!root.RBUUniformDesigner?.show,open:()=>root.RBUUniformDesigner.show()},
    {id:'xfactors',label:'X-FACTORS',short:'X-FACTORS',available:()=>!!root.RBUAbilityEditor?.show,open:()=>root.RBUAbilityEditor.show()},
    {id:'world',label:side==='college'?'CAMPUS':'CITY',short:side==='college'?'CAMPUS':'CITY',available:()=>root.RBEWorldView?.canOpen?.(),open:()=>root.RBEWorldView?.open()}
   ].filter(Boolean);
@@ -77,6 +222,11 @@
   status=doc.createElement('span');status.className='coach-status';status.setAttribute('role','status');strip.appendChild(status);
  }
  function update(){
+  if(ticker&&room()!=='rm_game'&&root.g_pBuiltIn?.room!==17)ticker.hidden=true;
+  if(Date.now()-lastRead>=2000){
+   lastRead=Date.now();
+   try{updateTicker();}catch(_){if(ticker)ticker.hidden=true;}
+  }
   const side=activeSide();if(!side){hide();return;}
   const canvas=doc.querySelector?.('canvas#canvas')||doc.querySelector?.('canvas');
   const rect=canvas?.getBoundingClientRect?.();if(!rect||rect.width<200||rect.height<160){hide();return;}
@@ -94,7 +244,7 @@
   strip.style['--coach-font']=Math.floor(Math.max(10,Math.min(14,rect.height*.017)))+'px';
   strip.hidden=false;
  }
- root.RBECoachDashboard={coachSide,activeSide,tools,update};
+ root.RBECoachDashboard={coachSide,activeSide,tools,update,weeklyGames,result};
  if(doc?.body&&root.setInterval){update();timer=root.setInterval(update,250);root.addEventListener?.('pagehide',()=>{root.clearInterval?.(timer);hide();});}
 })(window);
 
