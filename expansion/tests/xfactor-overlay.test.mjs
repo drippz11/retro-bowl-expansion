@@ -432,7 +432,7 @@ function overlaySetup(){
  const built={room:17,view_camera:[{}],view_current:0};
  const settings={enabled:true,indicators:true,gamebreakers:true,practiceAbilities:false};
  let online=false,practice=false;
- const controller={gmlstate:2};
+ const controller={gmlstate:2,gmlkicking:0},ball={gmlstate:0};
  function player(x,y){return {x,y,gmldead:false,gmlpmap:{data:new Map([['skin',1]])}};}
  function baseCards(){
   return [
@@ -445,6 +445,7 @@ function overlaySetup(){
  }
  const lineup=baseCards();
  const root={
+  YYASSET_REF:id=>id,GetWithArray:id=>id===0x6f?[ball]:[],
   document,performance:{now:()=>++clock.t},
   getComputedStyle:el=>({display:el.style.display||'block'}),
   addEventListener:(type,fn)=>{(winEvents[type]??=[]).push(fn);},
@@ -460,7 +461,7 @@ function overlaySetup(){
  root.window=root;
  vm.runInNewContext(overlaySource,{window:root});
  function fire(type,ev){for(const fn of winEvents[type]||[])fn({type,preventDefault(){},...ev});}
- return {root,document,El,api:root.RBUXFactorOverlay,settings,lineup,built,controller,
+ return {root,document,El,api:root.RBUXFactorOverlay,settings,lineup,built,controller,ball,
   setOnline:v=>{online=v;},setPractice:v=>{practice=v;},fire,
   el:()=>document.getElementById('rbuxf-root'),
   cards:()=>document.getElementById('rbuxf-root').querySelectorAll('.rbuxf-card')};
@@ -761,4 +762,29 @@ test('X-Factor overlay install, destroy and reinstall lifecycle',()=>{
  assert.equal(s.api.isVision(),false);
  assert.equal(s.api.status(),'installed');
  assert.equal(s.api.isLive(),true);
+});
+
+test('Snap clears rings, lines and Vision and releases native foot markers until the next formation',()=>{
+ const s=overlaySetup();
+ s.api.openVision();
+ assert.equal(s.api.isVision(),true);
+ s.ball.gmlstate=1;
+ for(const card of s.lineup)assert.equal(s.api.represents(card.player),false);
+ assert.equal(s.api.refresh().visible,false);
+ assert.equal(s.el().style.display,'none');
+ for(const cls of ['.rbuxf-marker','.rbuxf-line']){
+  const nodes=s.el().querySelectorAll(cls);
+  assert.equal(nodes.length,5);
+  assert.ok(nodes.every(n=>n.style.display==='none'));
+ }
+ s.fire('keydown',{key:'v'});
+ assert.equal(s.api.isVision(),false);
+ s.controller.gmlstate=3;
+ s.ball.gmlstate=0;
+ assert.equal(s.api.refresh().visible,false);
+ s.controller.gmlstate=2;
+ assert.equal(s.api.refresh().visible,true);
+ assert.ok(s.lineup.every(card=>s.api.represents(card.player)));
+ s.root.GetWithArray=()=>[];
+ assert.equal(s.api.refresh().visible,false);
 });
