@@ -15,7 +15,7 @@ concurrency:
   group: pages
   cancel-in-progress: false
 env:
-  EXPANSION_RELEASE: '0.15.0'
+  EXPANSION_RELEASE: '0.17.0'
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -70,7 +70,7 @@ jobs:
           node --test expansion/asset-packs.test.mjs
           cp expansion/asset-packs.js site/retro-bowl-ultimate/game/js/expansion-asset-packs.js
           node --check expansion/playbook-system.js
-          node --test expansion/playbook-system.test.mjs
+          node --test expansion/playbook-system.test.mjs expansion/playbook-designer-ui.test.mjs
           cp expansion/playbook-system.js site/retro-bowl-ultimate/game/js/expansion-playbook-system.js
           node expansion/patch-playbook-system.mjs site/retro-bowl-ultimate/game
           node --check site/retro-bowl-ultimate/game/js/p797e7dd6b3258113143cb5c05b855c3a5586fbffad568d4c4b0789d99ab3fc98.js
@@ -471,6 +471,8 @@ jobs:
           node --check expansion/cfl-mode.js
           cp expansion/cfl-mode.js site/retro-bowl-ultimate/game/js/expansion-cfl-mode.js
           node --check expansion/ryan-playbook.js
+          node --test expansion/ryan-playbook.test.mjs
+          node --test expansion/ryan-native-hook.test.mjs
           cp expansion/ryan-playbook.js site/retro-bowl-ultimate/game/js/expansion-ryan-playbook.js
           node --check expansion/qb-scramble.js
           cp expansion/qb-scramble.js site/retro-bowl-ultimate/game/js/expansion-qb-scramble.js

@@ -6,7 +6,8 @@ const code=readFileSync(new URL('./expansion-penalty-system.js',import.meta.url)
 function boot(options={}){
  const storage=new Map(),records=[],hooks=new Map();
  const c={gmlstate:2,gmlpossession:0,gmlhuman_team:0,gmlscrimmage:-25,gmldown:2,gmlyards:10,gmlquarter:1,gmlminutes:4,gmlseconds:30,gmlteam_score:[7,3],...options.controller};
- if(!options.delayOnly)storage.set('rb_expansion_penalty_system_v1',JSON.stringify({realisticRules:true}));
+ if(options.legacy)storage.set('rb_expansion_penalty_system_v1',JSON.stringify(options.legacy));
+ else if(!options.delayOnly)storage.set('rb_expansion_penalty_system_v1',JSON.stringify({realisticRules:true,frequency:50,version:2}));
  const root={console,global:{},localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
   RBC27:{online:()=>!!options.online,controller:()=>c,modifiers:name=>({add:(id,fn)=>hooks.set(name+':'+id,fn)})},
   RBUBroadcastEvents:{recordPresentation:e=>records.push(e)},...options.root};
@@ -58,20 +59,32 @@ test('settings, per-foul slider, global slider and referee toggle independent of
  assert.equal(api.chance('encroachment',{enabled:true,frequency:50},{intelligence:{enabled:false}}),0);
  assert.equal(api.chance('false-start',{enabled:true,frequency:50},{risk:1.5}),0.015);
 });
-test('delay of game is the only default penalty and realistic rules restores the rest',()=>{
+test('all penalty types and the 25-second play clock are on by default, and delay-only mode is still available',()=>{
  const {api,c,settings}=boot({delayOnly:true});
  const cfg=settings.get();
- assert.equal(cfg.enabled,true);assert.equal(cfg.realisticRules,false);assert.equal(cfg.playClock,true);assert.equal(cfg.clockSeconds,40);
- assert.equal(api.chance('false-start',cfg,{risk:10}),0);
- assert.equal(api.chance('offensive-holding',cfg,{risk:10}),0);
- assert.equal(api.select({spot:-25,down:2,distance:10,possession:0},cfg,{},()=>0),null);
- assert.equal(api.selectLive({spot:-25,down:2,distance:10,possession:0},cfg,{},()=>0),null);
- api.beforeSnap(false,{cont:c},()=>0);assert.equal(c.gmlscrimmage,-25);
+ assert.equal(cfg.enabled,true);assert.equal(cfg.realisticRules,true);assert.equal(cfg.playClock,true);assert.equal(cfg.clockSeconds,25);assert.equal(cfg.frequency,15);assert.equal(cfg.version,2);
+ for(const id of ['false-start','offensive-holding','defensive-holding','tripping','chop-block','blindside-block','leaping'])assert.ok(api.chance(id,cfg,{risk:10})>0,id);
+ const pre=api.select({spot:-25,down:2,distance:10,possession:0},cfg,{},()=>0);assert.equal(pre.id,'false-start');
+ const live=api.selectLive({spot:-25,down:2,distance:10,possession:0},cfg,{},()=>0);assert.equal(live.id,'offensive-holding');
+ api.beforeSnap(false,{cont:c},()=>0);assert.equal(c.gmlscrimmage,-30);
+ settings.set({realisticRules:false});assert.equal(settings.get().realisticRules,false);
+ assert.equal(api.chance('false-start',settings.get(),{risk:10}),0);
+ assert.equal(api.chance('offensive-holding',settings.get(),{risk:10}),0);
+ assert.equal(api.selectLive({spot:-25,down:2,distance:10,possession:0},settings.get(),{},()=>0),null);
+ c.gmlseconds=20;api.beforeSnap(false,{cont:c},()=>0);assert.equal(c.gmlscrimmage,-30);
  const delay=api.enforce('delay-of-game',{spot:-25,down:2,distance:10,possession:0},{config:cfg});
  assert.equal(delay.yards,5);assert.equal(delay.replayDown,true);
- settings.set({realisticRules:true});assert.equal(settings.get().realisticRules,true);
- assert.ok(api.chance('false-start',settings.get(),{risk:10})>0);
- c.gmlseconds=20;api.beforeSnap(false,{cont:c},()=>0);assert.equal(c.gmlscrimmage,-30);
+});
+test('legacy saved penalty settings migrate, while new settings stay explicit',()=>{
+ let env=boot({legacy:{frequency:50,clockSeconds:40,realisticRules:false}});
+ let cfg=env.settings.get();
+ assert.equal(cfg.realisticRules,true);assert.equal(cfg.clockSeconds,25);assert.equal(cfg.frequency,15);assert.equal(cfg.version,2);
+ env=boot({delayOnly:true});
+ assert.equal(env.settings.set({realisticRules:false,clockSeconds:40,frequency:50}).ok,true);
+ cfg=env.settings.get();
+ assert.equal(cfg.realisticRules,false);assert.equal(cfg.clockSeconds,40);assert.equal(cfg.frequency,50);assert.equal(cfg.version,2);
+ assert.equal(env.settings.set({clockSeconds:20}).ok,true);assert.equal(env.settings.get().clockSeconds,20);
+ assert.equal(env.settings.set({clockSeconds:15}).ok,false);
 });
 
 test('skips online, practice, historic, forced relineup, invalid possession and handled setup',()=>{
@@ -89,8 +102,10 @@ test('visible flag and announcement produced by an enforced foul, and can be hid
  api.beforeSnap(false,{cont:c},()=>0);
  const notice=ids.get('rbe-live-penalty');
  assert.ok(notice);assert.equal(notice.children[0].className,'flag');
- assert.equal(notice.children[1].children[0].textContent,'FLAG ON THE PLAY');
- assert.match(notice.children[1].children[1].textContent,/False start/);
+ const copy=notice.children.find(e=>e.className==='copy');
+ assert.equal(copy.children[0].textContent,'PENALTY');assert.equal(copy.children[1].textContent,'False start');
+ assert.match(copy.children[2].textContent,/False start/);
+ assert.ok(notice.children.some(e=>e.className==='ref-signal'));
 });
 
 
@@ -98,7 +113,7 @@ function timedBoot(options={}){
  let clock=0,reforms=0,paused=false;const ball={gmlstate:0};
  const {root,c,api,settings,records}=boot({controller:{gmlkicking:0,...options.controller},root:{performance:{now:()=>clock},RBDefense:{ball:()=>ball},gml_Script_s_is_paused_or_just_unpaused:()=>paused,...options.root}});
  root.gml_Script_s_set_up_play=(cont,other,force)=>{assert.equal(cont,c);assert.equal(force,true);reforms++;api.beforeSnap(false,{cont,other,force},()=>0);};
- settings.set({frequency:0,clockSeconds:25});
+ settings.set({frequency:0,clockSeconds:options.clockSeconds||25});
  const tick=ms=>{clock+=ms;return api.tick(clock);};
  const wait=seconds=>{for(let i=0;i<seconds;i++)tick(1000);};
  return {root,c,api,settings,records,ball,tick,wait,paused:v=>paused=v,reforms:()=>reforms};
@@ -120,6 +135,16 @@ test('clock pauses in native pause, stops on snap and ignores play-call relineup
  paused(false);tick(0);ball.gmlstate=3;wait(30);assert.equal(reforms(),0);
  c.gmldown=3;ball.gmlstate=0;api.beforeSnap(false,{cont:c},()=>0);assert.equal(tick(0),25);
 });
+test('20-second and 40-second play clocks count down, trigger delay of game and reset to the chosen length',()=>{
+ for(const len of [20,40]){
+  const {api,c,tick,wait,reforms}=timedBoot({clockSeconds:len});
+  api.beforeSnap(false,{cont:c,other:c},()=>0);
+  assert.equal(tick(0),len);
+  wait(len-1);assert.equal(api.clockStatus(c),1);assert.equal(reforms(),0);
+  wait(1);assert.equal(reforms(),1);assert.equal(api.clockStatus(c),len);
+  assert.equal(api.liveTick(c,()=>0.99),null);
+ }
+});
 test('disabled play clock and unsupported contexts never enforce a delay penalty',()=>{
  const {api,c,settings,tick,wait,reforms}=timedBoot();
  settings.set({playClock:false});api.beforeSnap(false,{cont:c},()=>0);assert.equal(tick(0),null);wait(30);assert.equal(reforms(),0);
@@ -130,23 +155,43 @@ test('delay of game uses half distance at the goal line',()=>{
  const {api}=boot(),e=api.enforce('delay-of-game',{spot:-48,down:3,distance:5,possession:0});
  assert.equal(e.spot,-49);assert.equal(e.distance,6);assert.equal(e.down,3);assert.equal(e.halfDistance,true);
 });
-test('original referee cutaway is drawn and respects the independent settings toggle',()=>{
- const ids=new Map(),draws=[];
+test('penalty card shows a compact referee signal instead of the old full-screen cutaway',()=>{
+ const ids=new Map();
  function element(tag){
   const e={tag,children:[],style:{},appendChild(child){this.children.push(child);if(child.id)ids.set(child.id,child);},setAttribute(){},remove(){if(this.id)ids.delete(this.id);}};
-  if(tag==='canvas')e.getContext=()=>({fillStyle:'',fillRect(...a){draws.push(a);}});
+  if(tag==='canvas')e.getContext=()=>({fillStyle:'',fillRect(){}});
   return e;
  }
  const document={head:element('head'),body:element('body'),createElement:element,createTextNode:text=>({textContent:text}),getElementById:id=>ids.get(id)};
  const {api,c,settings,tick,wait}=timedBoot({root:{document,setTimeout:()=>1,clearTimeout:()=>{}}});
  api.beforeSnap(false,{cont:c},()=>0);tick(0);wait(25);
  const notice=ids.get('rbe-live-penalty');
- assert.ok(notice.children.some(e=>e.className==='ref-shot'&&e.children[0].tag==='canvas'));
- assert.ok(draws.length>25);
- assert.match(notice.children.find(e=>e.className==='call').children[1].textContent,/Delay of game/);
+ assert.ok(notice.children.some(e=>e.className==='flag'));
+ const signal=notice.children.find(e=>e.className==='ref-signal');
+ assert.ok(signal);assert.match(signal.innerHTML,/<svg/);
+ assert.ok(!notice.children.some(e=>e.className==='ref-shot'||e.tag==='canvas'));
+ const copy=notice.children.find(e=>e.className==='copy');
+ assert.equal(copy.children[0].textContent,'PENALTY');assert.equal(copy.children[1].textContent,'Delay of game');
+ assert.match(copy.children[2].textContent,/Delay of game/);
  settings.set({refereeCloseup:false,frequency:50});
  c.gmldown=3;c.gmlseconds=13;api.beforeSnap(false,{cont:c},()=>0);
- assert.ok(!ids.get('rbe-live-penalty').children.some(e=>e.className==='ref-shot'));
+ assert.ok(!ids.get('rbe-live-penalty').children.some(e=>e.className==='ref-signal'));
+});
+
+test('tripping, chop block, blindside block and leaping enforce with the correct yardage',()=>{
+ const {root,api}=liveBoot();
+ const trip=api.enforceLive('tripping',pre);
+ assert.equal(trip.offensive,true);assert.equal(trip.yards,10);assert.equal(trip.spot,-35);assert.equal(trip.down,2);
+ const dtrip=api.enforceLive('tripping',pre,{side:'defense'});
+ assert.equal(dtrip.offensive,false);assert.equal(dtrip.yards,10);assert.equal(dtrip.spot,-15);assert.equal(dtrip.firstDown,true);assert.equal(dtrip.down,1);
+ const from15={...pre,spot:-15};
+ const chop=api.enforceLive('chop-block',from15);assert.equal(chop.yards,15);assert.equal(chop.spot,-30);assert.equal(chop.down,2);
+ const blind=api.enforceLive('blindside-block',from15);assert.equal(blind.yards,15);assert.equal(blind.spot,-30);
+ const leap=api.enforceLive('leaping',{...pre,distance:12},{specialTeams:true});
+ assert.equal(leap.offensive,false);assert.equal(leap.yards,15);assert.equal(leap.firstDown,true);assert.equal(leap.specialTeams,true);
+ assert.ok(root.RBUPenaltySystem.offensive().includes('chop-block'));
+ assert.ok(root.RBUPenaltySystem.defensive().includes('leaping'));
+ assert.ok(api.liveRules().some(r=>r.id==='tripping'&&r.bothSides));
 });
 
 function liveBoot(options={}){
@@ -195,7 +240,9 @@ test('live flag appears during the play, then accept applies enforcement and ref
  const event=api.liveTick(c,()=>0);
  assert.ok(event);assert.equal(event.id,'offensive-holding');
  const flag=ids.get('rbe-live-flag');assert.ok(flag);
- assert.ok(flag.children.some(e=>e.className==='flag'));
+ assert.ok(flag.children.some(e=>e.className==='flag'&&e.style.left&&e.style.top));
+ const ref=flag.children.find(e=>e.className==='ref official');assert.ok(ref);
+ assert.match(ref.innerHTML,/throw-arm/);assert.ok(ref.style.left&&ref.style.width);
  assert.match(flag.children.find(e=>e.className==='call').children[1].textContent,/Offensive holding/);
  assert.equal(ids.get('rbe-penalty-decision'),undefined);
  ball.gmlstate=4; // play ends at the whistle
@@ -446,6 +493,24 @@ test('end-of-run and pass-interference spot enforcement use actual play spots wh
  assert.equal(a2.history(c).at(-1).spot,5);
 });
 
+test('pre-snap and recorded fouls throw a field flag first, then clear the banner when the card appears',()=>{
+ const env=liveBoot();
+ const timers=[];let next=1;
+ env.root.setTimeout=(fn,ms)=>{const id=next++;timers.push({id,fn,ms,cleared:false});return id;};
+ env.root.clearTimeout=id=>{const t=timers.find(x=>x.id===id);if(t)t.cleared=true;};
+ const run=ms=>{for(const t of timers.slice().sort((a,b)=>a.ms-b.ms)){if(!t.cleared&&t.ms<=ms){t.cleared=true;t.fn();}}};
+ env.api.beforeSnap(false,{cont:env.c},()=>0);
+ const flag=env.ids.get('rbe-live-flag');assert.ok(flag);assert.ok(flag.children.some(e=>e.className==='ref official'));
+ const card=env.ids.get('rbe-live-penalty');assert.ok(card);assert.equal(card.className,'after-flag');
+ run(1100);assert.equal(env.ids.get('rbe-live-flag'),undefined);assert.ok(env.ids.get('rbe-live-penalty'));
+ run(4200);assert.equal(env.ids.get('rbe-live-penalty'),undefined);
+ timers.length=0;next=1;
+ const ev=env.api.recordSpecialTeamsFoul('kickoff-out-of-bounds',env.c,{fieldSpot:-15,down:1,distance:10,possession:1});
+ assert.ok(ev);assert.ok(env.ids.get('rbe-live-flag'));assert.equal(env.ids.get('rbe-live-penalty')?.className,'after-flag');
+ run(1100);assert.equal(env.ids.get('rbe-live-flag'),undefined);assert.ok(env.ids.get('rbe-live-penalty'));
+ run(4200);assert.equal(env.ids.get('rbe-live-penalty'),undefined);assert.equal(env.ids.get('rbe-live-flag'),undefined);
+});
+
 test('special-teams bridge records a native kickoff out-of-bounds result without double-enforcing it',()=>{
  const {api,c,ids,records,reforms,settings}=liveBoot();
  const before={spot:c.gmlscrimmage,down:c.gmldown,yards:c.gmlyards,score:[...c.gmlteam_score]};
@@ -561,6 +626,16 @@ test('running into the kicker on a field goal enforces five yards without an aut
  assert.equal(res.handled,true);assert.equal(res.event.id,'running-into-kicker');assert.equal(res.event.automaticFirstDown,false);assert.equal(res.event.firstDown,false);
  assert.equal(c.gmlscrimmage,-20);assert.equal(c.gmldown,4);assert.equal(c.gmlyards,5);assert.equal(c.gmlpossession,1);
  assert.equal(reforms(),1);assert.equal(records.at(-1).data.accepted,true);assert.equal(api.history(c).at(-1).id,'running-into-kicker');
+});
+
+test('leaping on a field goal enforces fifteen yards and an automatic first down',()=>{
+ const {api,c,settings,reforms}=liveBoot({controller:{gmlpossession:0,gmlhuman_team:0,gmldown:4,gmlscrimmage:-25,gmlyards:5,gmlsnaps:5,gmlkicking:1},ball:{gmlstate:2}});
+ specialConfig(api,settings,'leaping');
+ const res=api.resolveSpecialTeams(c,{kind:'field-goal',previous:{spot:-25,down:4,distance:5,possession:0},key:'fg:leaping',random:()=>0,beforeApply(cont){cont.gmlkicking=0;}});
+ assert.equal(res.handled,true);assert.equal(res.event.id,'leaping');assert.equal(res.event.specialTeams,true);
+ assert.equal(res.event.yards,15);assert.equal(res.event.firstDown,true);assert.equal(res.event.automaticFirstDown,true);
+ assert.equal(c.gmlscrimmage,-10);assert.equal(c.gmlyards,10);assert.equal(c.gmldown,1);assert.equal(c.gmlpossession,0);assert.equal(reforms(),1);
+ assert.equal(api.history(c).at(-1).id,'leaping');
 });
 
 test('kick-return special-teams draw enforces holding from the return spot once',()=>{

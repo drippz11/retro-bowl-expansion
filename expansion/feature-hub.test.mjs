@@ -138,7 +138,8 @@ test('real penalty settings dialog opens from the modal feature guide and closes
  assert.ok(dialog);assert.equal(dialog.tagName,'dialog');assert.equal(dialog.open,true);
  assert.equal(body.find(e=>e.className==='rbe-feature-hub'),null);
  assert.ok(dialog.find(e=>e.textContent==='Play clock enabled'));
- assert.ok(dialog.find(e=>e.textContent==='Referee close-up'));
+ assert.ok(dialog.find(e=>e.textContent==='All penalty types (off = delay of game only)'));
+ assert.ok(dialog.find(e=>e.textContent==='Referee signal on penalty card'));
  dialog.find(e=>e.textContent==='CLOSE').click();
  assert.equal(body.children.length,0);
 });

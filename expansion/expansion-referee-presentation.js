@@ -9,9 +9,13 @@
  function save(v){const s=storage();if(!s)return false;try{s.setItem(KEY,JSON.stringify(v));return true;}catch(_){return false;}}
  function clone(x){return JSON.parse(JSON.stringify(x));}
 
- const SIGNALS=['holding','false-start','offside','pass-interference','roughing-passer','face-mask','delay-of-game','unsportsmanlike','targeting','illegal-formation','illegal-motion','illegal-shift','too-many-players','defensive-holding','illegal-contact','horse-collar','unnecessary-roughness','intentional-grounding','illegal-block-in-back','illegal-hands-to-face','ineligible-receiver','illegal-forward-pass','illegal-use-of-hands','illegal-touching','kickoff-out-of-bounds','fair-catch-interference','illegal-block-st','holding-st','illegal-touching-st','kickoff-formation','roughing-kicker','running-into-kicker','sideline-interference','disqualification'];
+ const SIGNALS=['holding','false-start','offside','pass-interference','roughing-passer','face-mask','delay-of-game','unsportsmanlike','targeting','illegal-formation','illegal-motion','illegal-shift','too-many-players','defensive-holding','illegal-contact','horse-collar','unnecessary-roughness','intentional-grounding','illegal-block-in-back','illegal-hands-to-face','ineligible-receiver','illegal-forward-pass','illegal-use-of-hands','illegal-touching','kickoff-out-of-bounds','fair-catch-interference','illegal-block-st','holding-st','illegal-touching-st','kickoff-formation','roughing-kicker','running-into-kicker','sideline-interference','disqualification','tripping','chop-block','blindside-block','leaping'];
  const ANNOUNCEMENTS={
   'holding':'Holding, offense, number {player}. Ten-yard penalty. Replay {down} down.',
+  'tripping':'Tripping, number {player}. Ten-yard penalty.',
+  'chop-block':'Chop block, offense, number {player}. Fifteen-yard penalty.',
+  'blindside-block':'Blindside block, offense, number {player}. Fifteen-yard penalty.',
+  'leaping':'Leaping, defense, number {player}. Fifteen-yard penalty. Automatic first down.',
   'false-start':'False start, offense, number {player}. Five-yard penalty.',
   'offside':'Offside, defense, number {player}. Five-yard penalty.',
   'pass-interference':'Pass interference, defense, number {player}. Automatic first down.',

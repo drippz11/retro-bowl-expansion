@@ -2,6 +2,10 @@
 
 Updated: 2026-12-31
 
+V0.17.0 fixes the flag screen: an on-field pixel referee throws a flag before the call, followed by a compact penalty card. Live-ball rules now include tripping, chop block, blindside block and leaping, all penalty types start on with frequency 15, and the default play clock is 25 seconds (20/25/40 choices, version 2 migration). Unit tests and local built-site browser checks confirmed the clock countdown, delay of game, referee throw and automatic holding enforcement. The human decision prompt still needs a full browser drive, and the production Pages build for 0.17.0 is not checked yet.
+
+V0.16.0 rebuilds both playbook surfaces as original command-center menus: a pre-snap Playbook Command Center with 13 native-route concepts, a situation-aware staff pick, custom plays and a five-receiver editor, plus a four-tab Playbook Designer Command Center with 14 offense playbooks, 11 defensive packages, a live game plan simulator and Scheme Lab. Local built-site browser checks covered both menus and calling plays in an Exhibition match; the production Pages build for 0.16.0 and deeper trainer/route-lab features remain open.
+
 V0.15.0 merges newer upstream work and adds tested X-Factor broadcast cards, longer quarter options, QWERTY name entry, live penalty follow-through and speech-only name normalization in commentary. Native browser gameplay checks for the newest cards and penalties remain open. See `docs/INTEGRATION-INVENTORY-2026-12-31.md`.
 
 V0.14.0 ships a tested longevity and sharing slice: Football Eras entry hub with real rule/archive links, custom Playbook Designer schemes wired to CPU play calling, offline validated Community Hub share codes, and Game Studio PNG posters. Full historical franchise saves, route-level play design, online community features, gameplay capture and replay tools, plus the other listed longevity features, remain open.
@@ -36,7 +40,8 @@ Each milestone ships only when its acceptance evidence is real: functional code 
 - Historic Moments: Tested (14 catalog entries, exact state injection implemented)
 
 ## Gameplay
-- Playbooks: Partially Functional (probability adjustments only)
+- Playbooks: Functional in V0.16.0 (native-route pre-snap Playbook Command Center with 13 concepts, staff pick, custom plays and editor; CPU scheme designer with 14 offense and 11 defense packages, live Game Plan simulator and Scheme Lab. Formations, blockers and coverage shells are not drawn)
+- Penalties: Tested in unit tests and local built-site browser checks (V0.17.0: on-field referee flag throw, compact penalty card, tripping/chop block/blindside block/leaping, all penalty types on by default at frequency 15, 25-second play clock with 20/25/40 options and version 2 settings migration. Human decision prompt needs a full browser drive; on-field targeting/disqualification and production deploy remain open)
 - Defense: Partially Functional (CPU defense exists; playable defense not complete)
 - Sliders/Difficulty: Partially Functional (settings exist; engine hooks partial)
 - Officiating: engine implemented and unit-tested for offline human and CPU possession; live punt, field-goal and kick-return special-teams fouls resolve atomically in the engine through native boundary patches; native browser gameplay checklist and event-specific detection remain pending

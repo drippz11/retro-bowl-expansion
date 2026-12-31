@@ -11,8 +11,8 @@
  function clone(x){return JSON.parse(JSON.stringify(x));}
 
  const PRE_SNAP=['false-start','offside','neutral-zone-infractions','encroachment','delay-of-game','illegal-formation','illegal-motion','illegal-shift','too-many-players'];
- const OFFENSIVE=['offensive-holding','offensive-pass-interference','illegal-block-in-back','illegal-hands-to-face','intentional-grounding','ineligible-receiver-downfield','illegal-forward-pass','illegal-use-of-hands','illegal-touching'];
- const DEFENSIVE=['defensive-holding','defensive-pass-interference','illegal-contact','roughing-the-passer','roughing-the-kicker','running-into-kicker','face-mask','horse-collar','unnecessary-roughness','targeting'];
+ const OFFENSIVE=['offensive-holding','offensive-pass-interference','illegal-block-in-back','illegal-hands-to-face','tripping','chop-block','blindside-block','intentional-grounding','ineligible-receiver-downfield','illegal-forward-pass','illegal-use-of-hands','illegal-touching'];
+ const DEFENSIVE=['defensive-holding','defensive-pass-interference','illegal-contact','roughing-the-passer','roughing-the-kicker','running-into-kicker','leaping','face-mask','horse-collar','unnecessary-roughness','targeting'];
  const SPECIAL_TEAMS=['kickoff-out-of-bounds','fair-catch-interference','illegal-block','holding-st','illegal-touching-st','kickoff-formation'];
  const OTHER=['unsportsmanlike-conduct'];
  // Illegal hands to the face is a defensive foul in the live engine. Keep it
@@ -30,7 +30,8 @@
   if(p.enabled!=null)out.enabled=!!p.enabled;if(p.playClock!=null)out.playClock=!!p.playClock;
   if(p.grounding!=null)out.grounding=!!p.grounding;if(p.refereeCloseup!=null)out.refereeCloseup=!!p.refereeCloseup;
   if(p.realisticRules!=null)out.realisticRules=!!p.realisticRules;
-  if([25,40].includes(p.clockSeconds))out.clockSeconds=p.clockSeconds;
+  if([20,25,40].includes(p.clockSeconds))out.clockSeconds=p.clockSeconds;
+  if(p.version!=null&&Number.isFinite(Number(p.version)))out.version=Math.max(1,Math.min(2,Math.round(Number(p.version))));
   if(p.frequency!=null&&Number.isFinite(Number(p.frequency)))out.frequency=Math.max(0,Math.min(100,Number(p.frequency)));
   if(p.league!=null&&LEAGUES.includes(p.league))out.league=p.league;
   if(p.eraYear==='auto'||p.eraYear===null)out.eraYear=null;
@@ -39,13 +40,22 @@
   if(p.sliders!=null&&typeof p.sliders==='object'&&!Array.isArray(p.sliders)){const sl={};for(const k of ALL_PENALTIES){if(p.sliders[k]!=null&&Number.isFinite(Number(p.sliders[k])))sl[k]=Math.max(0,Math.min(100,Number(p.sliders[k])));}out.sliders=sl;}
   return Object.keys(out).length?out:null;
  }
- // Delay of game is the only default penalty. Every other foul, including
- // live-ball flags, intentional grounding and special-teams fouls, waits for
- // the optional realistic rules setting. Explicit configs that omit the new
- // flag keep the legacy all-rules behavior for compatibility with old callers.
+ // All penalty types are on by default. Turning realisticRules off keeps the
+ // legacy delay-of-game-only mode. Config version 2 migrates old saved
+ // defaults so existing players get live fouls and the shorter play clock.
+ const CONFIG_VERSION=2;
+ const DEFAULTS={enabled:true,frequency:15,league:'nfl',eraYear:null,preset:'balanced',playClock:true,clockSeconds:25,grounding:true,refereeCloseup:true,realisticRules:true,version:CONFIG_VERSION};
  function realisticOn(cfg){return cfg&&cfg.realisticRules!==false;}
- function get(){return Object.assign({enabled:true,frequency:50,league:'nfl',eraYear:null,preset:'balanced',sliders:{},playClock:true,clockSeconds:40,grounding:true,refereeCloseup:true,realisticRules:false},validate(load())||{});}
- function set(p){const v=validate(p);if(!v)return {ok:false,error:'invalid-penalties'};const merged={...get(),...v};if(v.sliders)merged.sliders={...get().sliders,...v.sliders};if(!save(merged))return {ok:false,error:'storage-unavailable'};return {ok:true,penalties:clone(merged)};}
+ function get(){
+  const raw=load(),clean=validate(raw)||{};
+  if(raw&&Number(raw.version||1)<CONFIG_VERSION){
+   if(clean.realisticRules===false)clean.realisticRules=true;
+   if(clean.clockSeconds===40)clean.clockSeconds=25;
+   if(clean.frequency===50)clean.frequency=15;
+  }
+  return Object.assign({},DEFAULTS,{sliders:{}},clean,{version:CONFIG_VERSION});
+ }
+ function set(p){const v=validate(p);if(!v)return {ok:false,error:'invalid-penalties'};const merged={...get(),...v,version:CONFIG_VERSION};if(v.sliders)merged.sliders={...get().sliders,...v.sliders};if(!save(merged))return {ok:false,error:'storage-unavailable'};return {ok:true,penalties:clone(merged)};}
  function clear(){const s=storage();if(s)s.removeItem(KEY);return {ok:true};}
 
  function penaltyInfo(id){
@@ -74,16 +84,16 @@
   const auto=add(era,'option','Auto (current game year)');auto.value='auto';
   for(let y=2026;y>=2002;y--){const opt=add(era,'option',String(y));opt.value=String(y);}
   era.onchange=()=>{const r=set({eraYear:era.value==='auto'?null:Number(era.value)});msg.textContent=r.ok?'Saved':'Could not save settings.';refresh();};
-  const realisticRow=add(panel,'label','Realistic rules (all penalties; off = delay of game only)','rbps-row'),realistic=add(realisticRow,'input');realistic.type='checkbox';realistic.onchange=()=>change('realisticRules',realistic.checked);
+  const realisticRow=add(panel,'label','All penalty types (off = delay of game only)','rbps-row'),realistic=add(realisticRow,'input');realistic.type='checkbox';realistic.onchange=()=>change('realisticRules',realistic.checked);
   const playClock=check('Play clock enabled','playClock');
-  const clockRow=add(panel,'label','Play clock length','rbps-row'),clock=add(clockRow,'select');for(const n of [40,25]){const opt=add(clock,'option',n+' seconds');opt.value=String(n);}clock.onchange=()=>change('clockSeconds',Number(clock.value));
-  const refereeCloseup=check('Referee close-up','refereeCloseup');
+  const clockRow=add(panel,'label','Play clock length','rbps-row'),clock=add(clockRow,'select');for(const n of [20,25,40]){const opt=add(clock,'option',n+' seconds');opt.value=String(n);}clock.onchange=()=>change('clockSeconds',Number(clock.value));
+  const refereeCloseup=check('Referee signal on penalty card','refereeCloseup');
   const grounding=check('Intentional grounding (loss of down)','grounding');
   const reviewsRow=add(panel,'label','Automatic booth reviews','rbps-row'),reviews=add(reviewsRow,'input');reviews.type='checkbox';reviews.onchange=()=>{const r=root.RBUReplayReview?.set?.({boothReviews:reviews.checked});msg.textContent=r?.ok?'Saved':'Review settings unavailable.';};
   const boothRow=add(panel,'label','Booth review window','rbps-row'),boothMinutes=add(boothRow,'select');for(const n of [1,2,3,4]){const opt=add(boothMinutes,'option',n+(n===1?' minute':' minutes'));opt.value=String(n);}boothMinutes.onchange=()=>{const r=root.RBUReplayReview?.set?.({boothFinalMinutes:Number(boothMinutes.value)});msg.textContent=r?.ok?'Saved':'Review settings unavailable.';};
   const challengeRow=add(panel,'label','Coach challenges per game','rbps-row'),challenges=add(challengeRow,'select');for(const n of [0,1,2,3]){const opt=add(challenges,'option',n===0?'Off':String(n));opt.value=String(n);}challenges.onchange=()=>{const r=root.RBUReplayReview?.set?.({challengesPerGame:Number(challenges.value)});msg.textContent=r?.ok?'Saved':'Review settings unavailable.';};
   const fairRow=add(panel,'label','Fair catch on punt returns','rbps-row'),fairCatch=add(fairRow,'input');fairCatch.type='checkbox';fairCatch.onchange=()=>{const r=root.RBUFairCatch?.set?.({fairCatch:fairCatch.checked});msg.textContent=r?.ok?'Saved':'Fair catch settings unavailable.';};
-  add(panel,'p','By default only delay of game is called. The play clock, referee animation and five-yard enforcement stay active. Turn on Realistic rules to enable false start, offside, neutral zone infraction, encroachment, illegal formation, motion, shift and too many players before the snap. Live-ball flags cover offensive and defensive holding, pass interference, illegal block in the back, illegal contact, illegal hands to the face, roughing the passer and kicker, running into the kicker, face mask, horse-collar, targeting, unnecessary roughness, illegal use of hands, ineligible receiver downfield, illegal touching, illegal forward pass, unsportsmanlike conduct, intentional grounding and special-teams rules. You accept or decline at the whistle; offsetting fouls replay the down automatically, and intentional grounding, illegal forward pass and illegal touching use loss of down. Accepted penalties restore pre-snap score and player statistics. League and era enforcement follows NFL, NCAA and high school rules from 2002-2026; UFL uses its current profile. CFL stays disabled until its field adapter is verified. Reviewable flags can be challenged, and booth reviews run automatically in the final minutes of a half and on scoring plays or turnovers. Delay of game is deterministic and ignores random frequency.','rbps-note');
+  add(panel,'p','All penalty types are on by default. The play clock starts at 25 seconds. Turn off All penalty types to call delay of game only. Before the snap, flags cover false start, offside, neutral zone infraction, encroachment, illegal formation, motion, shift and too many players. Live-ball flags cover offensive and defensive holding, pass interference, illegal block in the back, illegal contact, illegal hands to the face, roughing the passer and kicker, running into the kicker, leaping, face mask, horse-collar, targeting, unnecessary roughness, tripping, chop block, blindside block, illegal use of hands, ineligible receiver downfield, illegal touching, illegal forward pass, unsportsmanlike conduct, intentional grounding and special-teams rules. A referee on the field throws a flag, then the penalty card shows the call. You accept or decline at the whistle; offsetting fouls replay the down automatically, and intentional grounding, illegal forward pass and illegal touching use loss of down. Accepted penalties restore pre-snap score and player statistics. League and era enforcement follows NFL, NCAA and high school rules from 2002-2026; UFL uses its current profile. CFL stays disabled until its field adapter is verified. Reviewable flags can be challenged, and booth reviews run automatically in the final minutes of a half and on scoring plays or turnovers. Delay of game is deterministic and ignores random frequency.','rbps-note');
   const msg=add(panel,'p','','rbps-note');msg.setAttribute('role','status');controls={enabled,frequency,value,league,era,realistic,playClock,clock,refereeCloseup,grounding,reviews,boothMinutes,challenges,fairCatch,msg};
   function change(k,v){const result=set({[k]:v});msg.textContent=result.ok?'Saved':'Could not save settings.';refresh();}
   const back=add(panel,'button','CLOSE','rbps-btn');back.type='button';back.onclick=close;
@@ -156,7 +166,11 @@
   'illegal-forward-pass':{label:'Illegal forward pass',side:'offense',yards:5,risk:'illegal-forward-pass',lossOfDown:true},
   'illegal-use-of-hands':{label:'Illegal use of hands',side:'offense',yards:10,risk:'illegal-use-of-hands'},
   'ineligible-receiver-downfield':{label:'Ineligible receiver downfield',side:'offense',yards:5,risk:'ineligible-receiver-downfield'},
-  'illegal-touching':{label:'Illegal touching',side:'offense',yards:5,risk:'illegal-touching',lossOfDown:true}
+  'illegal-touching':{label:'Illegal touching',side:'offense',yards:5,risk:'illegal-touching',lossOfDown:true},
+  'tripping':{label:'Tripping',side:'offense',yards:10,risk:'tripping',bothSides:true},
+  'chop-block':{label:'Chop block',side:'offense',yards:15,risk:'chop-block'},
+  'blindside-block':{label:'Blindside block',side:'offense',yards:15,risk:'blindside-block'},
+  'leaping':{label:'Leaping',side:'defense',yards:15,risk:'leaping',autoFirst:true,specialTeams:true}
  };
  const GROUNDING_RULES={
   'intentional-grounding':{label:'Intentional grounding',side:'offense',yards:10,risk:'intentional-grounding',lossOfDown:true}
@@ -472,13 +486,15 @@
  const clockState=new WeakMap();
  let currentClock=null,clockNode=null,clockTimer=null;
  function now(){return root.performance?.now?.()??Date.now();}
+ function playClockSeconds(cfg){const n=Number(cfg?.clockSeconds);return [20,25,40].includes(n)?n:25;}
+ function playClockMs(cfg){return Math.round(playClockSeconds(cfg)*1000);}
  function noteFormation(ctx){
   const c=ctx?.cont;if(!c||!supported({...ctx,force:false})||Number(c.gmlpossession)!==Number(c.gmlhuman_team))return;
   const prev=clockState.get(c);if(prev?.reforming)return;
-  const signature=key(c),config=root.RBUPenaltySystem?.get?.(),regular=config?.clockSeconds===25?25:40;
+  const signature=key(c),config=root.RBUPenaltySystem?.get?.(),regular=playClockSeconds(config);
   const changed=prev&&(prev.possession!==c.gmlpossession||prev.quarter!==c.gmlquarter||prev.timeouts!==c.gmltimeouts||prev.timeouts2!==c.gmltimeouts_p2);
   if(prev&&!changed&&(ctx.force||prev.signature===signature&&prev.ball&&Number(prev.ball.gmlstate)===0)){prev.other=ctx.other??prev.other;return;}
-  clockState.set(c,{signature,other:ctx.other,remaining:(changed?25:regular)*1000,last:null,ball:null,reforming:false,possession:c.gmlpossession,quarter:c.gmlquarter,timeouts:c.gmltimeouts,timeouts2:c.gmltimeouts_p2});
+  clockState.set(c,{signature,other:ctx.other,remaining:regular*1000,last:null,ball:null,reforming:false,possession:c.gmlpossession,quarter:c.gmlquarter,timeouts:c.gmltimeouts,timeouts2:c.gmltimeouts_p2});
  }
  function getBall(){try{return root.RBDefense?.ball?.()??root.RBC27?.ball?.()??null;}catch(_){return null;}}
  function paused(c,b){
@@ -503,10 +519,10 @@
   }catch(e){
    c.gmlscrimmage=old.spot;c.gmldown=old.down;c.gmlyards=old.distance;
    root.console?.warn?.('[Expansion play clock] Unable to reform',e);
-   state.remaining=25000;state.last=null;return false;
+   state.remaining=playClockMs(cfg);state.last=null;return false;
   }finally{state.reforming=false;}
-  lastFormation.set(c,key(c));state.signature=key(c);state.remaining=25000;state.last=null;state.ball=null;
-  state.resumeAfter=now()+2400;recorded(c,event);return true;
+  lastFormation.set(c,key(c));state.signature=key(c);state.remaining=playClockMs(cfg);state.last=null;state.ball=null;
+  state.resumeAfter=now()+2400;throwFlag(event);recorded(c,event);return true;
  }
  function tick(at=now()){
   try{
@@ -523,7 +539,7 @@
    if(!state.ball)state.ball=b;
    if(state.last!==null)state.remaining=Math.max(0,state.remaining-Math.max(0,Math.min(1000,at-state.last)));
    state.last=at;
-   if(state.remaining===0){clockDisplay(0);if(!delay(c,state)){state.remaining=25000;state.last=null;}return 0;}
+   if(state.remaining===0){clockDisplay(0);if(!delay(c,state)){state.remaining=playClockMs(cfg);state.last=null;}return 0;}
    const seconds=Math.ceil(state.remaining/1000);clockDisplay(seconds);return seconds;
   }catch(e){clockDisplay(null);return null;}
  }
@@ -553,74 +569,104 @@
   if(event.specialTeams)return event.label+' · Special teams';
   return event.label+' · '+(event.offensive?'Offense':'Defense')+' · '+yardText(event.yards)+' yards';
  }
- let notice=null,timer=null;
+ const REF_SIGNAL=`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' shape-rendering='crispEdges' aria-hidden='true'><rect x='6' y='2' width='12' height='4' fill='#0d0d0d'/><rect x='6' y='5' width='12' height='1' fill='#f5f5f5'/><rect x='4' y='6' width='4' height='1' fill='#0d0d0d'/><rect x='8' y='7' width='8' height='7' fill='#b97d53'/><rect x='7' y='9' width='1' height='3' fill='#995c3e'/><rect x='16' y='9' width='1' height='3' fill='#995c3e'/><rect x='9' y='10' width='2' height='1' fill='#22242a'/><rect x='13' y='10' width='2' height='1' fill='#22242a'/><rect x='10' y='12' width='4' height='1' fill='#8f5037'/><rect x='5' y='14' width='14' height='10' fill='#101010'/><rect x='6' y='14' width='2' height='10' fill='#f5f5f5'/><rect x='10' y='14' width='2' height='10' fill='#f5f5f5'/><rect x='14' y='14' width='2' height='10' fill='#f5f5f5'/><rect x='18' y='14' width='1' height='10' fill='#f5f5f5'/><rect x='2' y='15' width='3' height='7' fill='#f5f5f5'/><rect x='2' y='18' width='3' height='1' fill='#101010'/><rect x='2' y='22' width='3' height='3' fill='#b97d53'/><rect x='19' y='6' width='3' height='9' fill='#f5f5f5'/><rect x='19' y='9' width='3' height='1' fill='#101010'/><rect x='19' y='4' width='3' height='3' fill='#b97d53'/><rect x='18' y='1' width='6' height='4' fill='#ffdc30'/><rect x='18' y='1' width='6' height='1' fill='#fff29b'/></svg>`;
+ let notice=null,timer=null,flagClearTimer=null;
+ function penaltyCardKicker(event){if(event.overturned)return 'CALL OVERTURNED';if(event.declined)return 'DECLINED';return 'PENALTY';}
  function display(event){
   const d=root.document,p=root.RBURefereePresentation?.get?.()||{};
   if(!d?.body||p.enabled===false||p.showFlags===false&&p.showAnnouncements===false&&p.showSignals===false)return;
   if(!d.getElementById('rbe-live-penalty-css')){
    const style=d.createElement('style');style.id='rbe-live-penalty-css';
-   style.textContent='#rbe-live-penalty{position:fixed;inset:0;z-index:2147482900;pointer-events:none;font-family:RBUBoot,monospace}'+
-    '#rbe-live-penalty .flag{position:absolute;left:48%;top:42%;width:18px;height:12px;background:#ffdc30;box-shadow:3px 3px #976717,-2px -2px #fff29b;transform:rotate(-18deg);animation:rbeFlagToss .48s steps(9,end) both}'+
-    '#rbe-live-penalty .call{position:absolute;left:50%;top:19%;transform:translateX(-50%);max-width:90vw;background:#141923;border:2px solid #ffda34;color:#fff;padding:8px 12px;text-align:center;font-size:clamp(10px,1.9vw,15px);box-shadow:3px 3px #000}'+
-    '#rbe-live-penalty strong{display:block;color:#ffda34;margin-bottom:4px}'+
-    '#rbe-live-penalty .ref-shot{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);width:min(72vw,420px);height:auto;aspect-ratio:16/10;overflow:hidden;background:#244d36;border:4px solid #eee;box-shadow:0 0 0 100vmax #07111baa,4px 4px #000;z-index:-1}'+
-    '#rbe-live-penalty canvas{width:100%;height:100%;image-rendering:pixelated;animation:rbeRefZoom .75s steps(12,end) both;transform-origin:50% 48%}'+
-    '@keyframes rbeRefZoom{from{transform:scale(.72)}to{transform:scale(1.18)}}'+
-    '@keyframes rbeFlagToss{0%{transform:translate(90px,-60px) rotate(80deg)}55%{transform:translate(45px,-95px) rotate(180deg)}100%{transform:translate(0,0) rotate(345deg)}}'+
-    '@media(prefers-reduced-motion:reduce){#rbe-live-penalty .flag{animation:none}}';
+   style.textContent='#rbe-live-penalty{position:fixed;left:50%;top:clamp(96px,24vh,180px);transform:translateX(-50%);z-index:2147482900;pointer-events:none;width:min(92vw,500px);display:flex;align-items:center;gap:12px;box-sizing:border-box;background:linear-gradient(160deg,#16243a,#0b1524);border:2px solid #ffda34;border-left:8px solid #ffda34;box-shadow:6px 6px #050912;color:#fff;padding:11px 14px;font-family:RBUBoot,monospace;animation:rbePenaltyIn .28s steps(5,end) both}'+
+    '#rbe-live-penalty .flag{flex:0 0 auto;width:22px;height:16px;background:#ffdc30;border:2px solid #976717;box-shadow:2px 2px #050912,-2px -2px #fff29b;transform:rotate(-12deg)}'+
+    '#rbe-live-penalty .copy{flex:1 1 auto;min-width:0}'+
+    '#rbe-live-penalty .kicker{color:#ffda34;font-size:9px;letter-spacing:.12em;margin-bottom:3px}'+
+    '#rbe-live-penalty .title{color:#fff;font-size:clamp(12px,2.2vw,16px);line-height:1.25;margin-bottom:3px}'+
+    '#rbe-live-penalty .call{color:#dbe6f5;font-size:clamp(9px,1.7vw,12px);line-height:1.45}'+
+    '#rbe-live-penalty .ref-signal{flex:0 0 auto;width:44px;height:44px;image-rendering:pixelated}'+
+    '#rbe-live-penalty .ref-signal svg{display:block;width:100%;height:100%;image-rendering:pixelated}'+
+    '@keyframes rbePenaltyIn{from{opacity:0;transform:translate(-50%,-12px) scale(.97)}to{opacity:1;transform:translate(-50%,0) scale(1)}}'+
+    '#rbe-live-penalty.after-flag{animation-delay:1.05s}'+
+    '@media(prefers-reduced-motion:reduce){#rbe-live-penalty{animation:none}}';
    d.head.appendChild(style);
   }
-  notice?.remove();root.clearTimeout?.(timer);
-  notice=d.createElement('div');notice.id='rbe-live-penalty';notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
+  notice?.remove();root.clearTimeout?.(timer);root.clearTimeout?.(flagClearTimer);notice=null;flagClearTimer=null;
+  const afterFlag=!!liveFlag;
+  notice=d.createElement('div');notice.id='rbe-live-penalty';notice.className=afterFlag?'after-flag':'';notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
   if(p.showFlags!==false){const f=d.createElement('span');f.className='flag';f.setAttribute('aria-hidden','true');notice.appendChild(f);}
-  if(p.showAnnouncements!==false){const call=d.createElement('div'),label=d.createElement('strong');call.className='call';label.textContent='FLAG ON THE PLAY';call.appendChild(label);call.appendChild(d.createTextNode(announce(event)));notice.appendChild(call);}
-  if(p.showSignals!==false&&root.RBUPenaltySystem?.get?.()?.refereeCloseup!==false){
-   const frame=d.createElement('div');frame.className='ref-shot';frame.setAttribute('aria-hidden','true');
-   const canvas=d.createElement('canvas');canvas.width=128;canvas.height=80;
-   const ctx=canvas.getContext?.('2d');
-   if(ctx&&typeof ctx.fillRect==='function'){
-    const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h);};
-    rect(0,0,128,80,'#326344');for(let x=0;x<128;x+=24)rect(x,0,12,80,'#39704b');
-    rect(0,9,128,2,'#c5d5b5');rect(0,62,128,2,'#c5d5b5');
-    for(let x=1;x<128;x+=5)rect(x,43,2,1,'#d2dbc1');
-    rect(35,75,58,3,'#203928');rect(53,52,11,23,'#1b2532');rect(65,52,11,23,'#1b2532');rect(50,72,14,4,'#e6e8e4');rect(65,72,14,4,'#e6e8e4');
-    rect(47,33,34,25,'#18212a');for(let x=49;x<80;x+=7)rect(x,34,3,22,'#f3f4ed');
-    rect(57,17,15,17,'#b97d53');rect(56,20,3,11,'#995c3e');rect(61,22,2,2,'#22242a');rect(68,22,2,2,'#22242a');rect(62,29,8,2,'#8f5037');
-    rect(54,14,21,5,'#e9ede7');rect(52,19,25,3,'#26313a');rect(57,13,16,2,'#fff');
-    rect(43,35,8,15,'#e8ebe4');rect(39,45,8,4,'#222b32');rect(41,48,9,5,'#b97d53');
-    rect(78,35,8,15,'#e8ebe4');rect(81,44,8,4,'#222b32');rect(78,48,9,5,'#b97d53');
-    if(event.id==='delay-of-game'){rect(47,43,17,5,'#e8ebe4');rect(64,47,17,5,'#e8ebe4');rect(61,43,7,5,'#b97d53');rect(59,47,7,5,'#b97d53');}
-    rect(61,33,6,3,'#e2c266');frame.appendChild(canvas);notice.appendChild(frame);
-   }
-  }
-  d.body.appendChild(notice);timer=root.setTimeout?.(()=>{notice?.remove();notice=null;},2400);
+  const copy=d.createElement('div');copy.className='copy';notice.appendChild(copy);
+  const kicker=d.createElement('div');kicker.className='kicker';kicker.textContent=penaltyCardKicker(event);copy.appendChild(kicker);
+  const title=d.createElement('div');title.className='title';title.textContent=event.offsetting?'Offsetting penalties':(event.label||'Penalty');copy.appendChild(title);
+  if(p.showAnnouncements!==false){const call=d.createElement('div');call.className='call';call.textContent=announce(event);copy.appendChild(call);}
+  if(p.showSignals!==false&&root.RBUPenaltySystem?.get?.()?.refereeCloseup!==false){const signal=d.createElement('div');signal.className='ref-signal';signal.setAttribute('aria-hidden','true');signal.innerHTML=REF_SIGNAL;notice.appendChild(signal);}
+  d.body.appendChild(notice);
+  if(afterFlag)flagClearTimer=root.setTimeout?.(()=>{removeLiveFlag();},1100);
+  timer=root.setTimeout?.(()=>{notice?.remove();notice=null;},afterFlag?4200:3000);
  }
 
  // ---- Live flags, decisions and reviews --------------------------------
  const liveState=new WeakMap();
  let liveFlag=null,liveFlagTimer=null,promptEl=null,promptTimer=null;
  function refPresentation(){try{return root.RBURefereePresentation?.get?.()||{};}catch(_){return {};}}
+ const REF_OFFICIAL=`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 44' shape-rendering='crispEdges' aria-hidden='true'><rect x='5' y='41' width='18' height='2' fill='#0a1a10' opacity='.45'/><rect x='9' y='30' width='4' height='10' fill='#141414'/><rect x='15' y='30' width='4' height='10' fill='#141414'/><rect x='10' y='31' width='1' height='9' fill='#d9d9d9'/><rect x='16' y='31' width='1' height='9' fill='#d9d9d9'/><rect x='8' y='39' width='5' height='2' fill='#f2f2f2'/><rect x='15' y='39' width='5' height='2' fill='#f2f2f2'/><rect x='7' y='16' width='14' height='15' fill='#101010'/><rect x='8' y='16' width='2' height='15' fill='#f5f5f5'/><rect x='12' y='16' width='2' height='15' fill='#f5f5f5'/><rect x='16' y='16' width='2' height='15' fill='#f5f5f5'/><rect x='19' y='16' width='1' height='15' fill='#f5f5f5'/><rect x='7' y='28' width='14' height='2' fill='#262626'/><rect x='4' y='17' width='3' height='9' fill='#f5f5f5'/><rect x='4' y='21' width='3' height='1' fill='#101010'/><rect x='4' y='25' width='3' height='4' fill='#b97d53'/><rect x='11' y='8' width='7' height='7' fill='#b97d53'/><rect x='10' y='10' width='1' height='3' fill='#995c3e'/><rect x='17' y='10' width='1' height='3' fill='#995c3e'/><rect x='12' y='11' width='2' height='1' fill='#22242a'/><rect x='15' y='11' width='2' height='1' fill='#22242a'/><rect x='13' y='14' width='4' height='1' fill='#8f5037'/><rect x='9' y='4' width='11' height='4' fill='#0d0d0d'/><rect x='9' y='7' width='12' height='1' fill='#f5f5f5'/><rect x='8' y='8' width='5' height='1' fill='#0d0d0d'/><g class='throw-arm'><rect x='21' y='4' width='4' height='14' fill='#f5f5f5'/><rect x='21' y='8' width='4' height='1' fill='#101010'/><rect x='21' y='12' width='4' height='1' fill='#101010'/><rect x='21' y='1' width='4' height='4' fill='#b97d53'/></g></svg>`;
+ function fieldBounds(){
+  const d=root.document;let r=null;
+  try{const cv=d?.getElementById?.('canvas')||d?.querySelector?.('canvas');r=cv?.getBoundingClientRect?.();}catch(_){}
+  if(!r||!Number.isFinite(r.width)||r.width<=0||!Number.isFinite(r.height)||r.height<=0){
+   const w=Number(root.innerWidth)||816,h=Number(root.innerHeight)||459;
+   return {left:0,top:0,width:w,height:h};
+  }
+  return r;
+ }
+ function officialSpot(){
+  const rect=fieldBounds(),b=getBall();
+  const nx=Number(b?.x),ny=Number(b?.y);
+  const bx=Number.isFinite(nx)?nx/960:0.5,by=Number.isFinite(ny)?ny/540:0.56;
+  const x=rect.left+rect.width*clamp(0.58+(clamp(bx,0,1)-0.5)*0.18,0.46,0.74);
+  const y=rect.top+rect.height*clamp(clamp(by,0,1),0.44,0.64);
+  const u=clamp(rect.height/600,0.72,1.45);
+  const dir=x>rect.left+rect.width*0.6?-1:1;
+  return {x,y,u,w:38*u,h:60*u,dir};
+ }
  function liveFlagCSS(d){
   if(!d?.head||d.getElementById('rbe-live-flag-css'))return;
   const st=d.createElement('style');st.id='rbe-live-flag-css';
-  st.textContent='#rbe-live-flag{position:fixed;inset:0;z-index:2147482850;pointer-events:none;font-family:RBUBoot,monospace}'+
-   '#rbe-live-flag .flag{position:absolute;left:47%;top:42%;width:20px;height:14px;background:#ffdc30;box-shadow:3px 3px #976717,-2px -2px #fff29b;transform:rotate(-18deg);animation:rbeLiveFlagToss .62s steps(10,end) both}'+
-   '#rbe-live-flag .call{position:absolute;left:50%;top:16%;transform:translateX(-50%);max-width:90vw;background:#141923;border:2px solid #ffda34;color:#fff;padding:8px 12px;text-align:center;font-size:clamp(10px,1.9vw,15px);box-shadow:3px 3px #000}'+
-   '#rbe-live-flag strong{display:block;color:#ffda34;margin-bottom:4px}'+
-   '@keyframes rbeLiveFlagToss{0%{left:12%;top:-8%;transform:rotate(120deg) scale(1.2);opacity:.4}55%{left:40%;top:34%;transform:rotate(210deg) scale(1.1);opacity:1}100%{left:47%;top:42%;transform:rotate(342deg) scale(1);opacity:1}}'+
-   '@media(prefers-reduced-motion:reduce){#rbe-live-flag .flag{animation:none}}';
+  st.textContent='#rbe-live-flag{position:fixed;inset:0;z-index:2147482850;pointer-events:none;overflow:hidden;font-family:RBUBoot,monospace}'+
+   '#rbe-live-flag .official{position:absolute;z-index:2;transform:translate(-50%,-100%);animation:rbeRefArrive .22s steps(3,end) both;filter:drop-shadow(2px 3px 0 #06140c)}'+
+   '#rbe-live-flag .ref-art{display:block;width:100%;height:100%;transform:scaleX(var(--dir,1));transform-origin:center}'+
+   '#rbe-live-flag .ref-art svg{display:block;width:100%;height:100%;overflow:visible}'+
+   '#rbe-live-flag .throw-arm{transform-box:fill-box;transform-origin:50% 100%;animation:rbeRefThrow .55s steps(7,end) .12s both}'+
+   '#rbe-live-flag .flag{position:absolute;z-index:3;box-sizing:border-box;background:#ffdc30;border:2px solid #976717;box-shadow:2px 2px #06140c,-2px -2px #fff29b;animation:rbeFlagFly .62s steps(10,end) .38s both;opacity:0}'+
+   '#rbe-live-flag .call{position:absolute;left:50%;top:clamp(96px,24vh,180px);z-index:4;width:max-content;max-width:min(92vw,520px);box-sizing:border-box;background:linear-gradient(160deg,#16243a,#0b1524);border:2px solid #ffda34;border-left:8px solid #ffda34;color:#fff;padding:10px 16px;text-align:left;box-shadow:5px 5px 0 #050912;animation:rbeCallIn .24s steps(4,end) .9s both}'+
+   '#rbe-live-flag .call strong{display:flex;align-items:center;gap:8px;color:#ffda34;margin-bottom:4px;font-size:clamp(11px,2vw,15px);letter-spacing:.06em}'+
+   '#rbe-live-flag .call strong:before{content:\'\';display:inline-block;width:14px;height:10px;background:#ffdc30;box-shadow:2px 2px #976717;transform:rotate(-12deg)}'+
+   '#rbe-live-flag .call .detail{display:block;font-size:clamp(9px,1.7vw,12px);line-height:1.45;color:#eaf2ff}'+
+   '@keyframes rbeRefArrive{0%{opacity:0;transform:translate(-50%,-92%) scale(.82)}100%{opacity:1;transform:translate(-50%,-100%) scale(1)}}'+
+   '@keyframes rbeRefThrow{0%{transform:rotate(0deg)}28%{transform:rotate(-20deg)}62%{transform:rotate(106deg)}100%{transform:rotate(124deg)}}'+
+   '@keyframes rbeFlagFly{0%{opacity:0;transform:translate(0,0) rotate(0deg) scale(.7)}10%{opacity:1}45%{opacity:1;transform:translate(var(--mx),var(--my)) rotate(210deg) scale(1.15)}100%{opacity:1;transform:translate(var(--tx),var(--ty)) rotate(420deg) scale(1)}}'+
+   '@keyframes rbeCallIn{0%{opacity:0;transform:translate(-50%,-10px)}100%{opacity:1;transform:translate(-50%,0)}}'+
+   '@media(prefers-reduced-motion:reduce){#rbe-live-flag .official,#rbe-live-flag .flag,#rbe-live-flag .call,#rbe-live-flag .throw-arm{animation:none!important;opacity:1!important}}';
   d.head.appendChild(st);
  }
  function throwFlag(event){
   const d=root.document,p=refPresentation();
   if(!d?.body||p.enabled===false||p.showFlags===false)return false;
-  liveFlagCSS(d);liveFlag?.remove();root.clearTimeout?.(liveFlagTimer);
+  liveFlagCSS(d);removeLiveFlag();
   const el=d.createElement('div');el.id='rbe-live-flag';el.className='rbe-live-flag';el.setAttribute('role','status');el.setAttribute('aria-live','assertive');
-  const flag=d.createElement('span');flag.className='flag';flag.setAttribute('aria-hidden','true');el.appendChild(flag);
-  if(p.showAnnouncements!==false){const call=d.createElement('div');call.className='call';const label=d.createElement('strong');label.textContent='FLAG ON THE PLAY';call.appendChild(label);call.appendChild(d.createTextNode(flagSummary(event)));el.appendChild(call);}
+  const rect=fieldBounds(),spot=officialSpot();
+  const ref=d.createElement('div');ref.className='ref official';ref.setAttribute('aria-hidden','true');ref.innerHTML='<span class=\'ref-art\'>'+REF_OFFICIAL+'</span>';
+  if(ref.style){ref.style.left=spot.x.toFixed(1)+'px';ref.style.top=spot.y.toFixed(1)+'px';ref.style.width=Math.round(spot.w)+'px';ref.style.height=Math.round(spot.h)+'px';ref.style.setProperty?.('--dir',String(spot.dir));}
+  el.appendChild(ref);
+  const handX=spot.x+spot.dir*spot.w*0.32,handY=spot.y-spot.h*0.93;
+  const flag=d.createElement('span');flag.className='flag';flag.setAttribute('aria-hidden','true');
+  const flyX=spot.dir*clamp(rect.width*0.17,64,190),flyY=clamp(rect.height*0.11,30,86);
+  const midX=flyX*0.55,midY=-Math.max(34,Math.abs(flyY)*0.65)-28;
+  if(flag.style){flag.style.left=handX.toFixed(1)+'px';flag.style.top=handY.toFixed(1)+'px';flag.style.width=Math.max(12,Math.round(16*spot.u))+'px';flag.style.height=Math.max(8,Math.round(11*spot.u))+'px';flag.style.setProperty?.('--mx',Math.round(midX)+'px');flag.style.setProperty?.('--my',Math.round(midY)+'px');flag.style.setProperty?.('--tx',Math.round(flyX)+'px');flag.style.setProperty?.('--ty',Math.round(flyY)+'px');}
+  el.appendChild(flag);
+  if(p.showAnnouncements!==false){const call=d.createElement('div');call.className='call';const label=d.createElement('strong');label.textContent='FLAG ON THE PLAY';const detail=d.createElement('span');detail.className='detail';detail.textContent=flagSummary(event);call.appendChild(label);call.appendChild(detail);el.appendChild(call);}
   d.body.appendChild(el);liveFlag=el;liveFlagTimer=root.setTimeout?.(()=>{liveFlag?.remove();liveFlag=null;},7000);return true;
  }
- function removeLiveFlag(){liveFlag?.remove();liveFlag=null;root.clearTimeout?.(liveFlagTimer);}
+ function removeLiveFlag(){liveFlag?.remove();liveFlag=null;root.clearTimeout?.(liveFlagTimer);root.clearTimeout?.(flagClearTimer);flagClearTimer=null;}
  function removePrompt(){promptEl?.remove();promptEl=null;root.clearTimeout?.(promptTimer);}
  function promptCSS(d){
   if(!d?.head||d.getElementById('rbe-penalty-decision-css'))return;
@@ -636,7 +682,7 @@
  }
  function promptDecision(c,st,review){
   const d=root.document;if(!d?.body||!st?.event)return false;
-  promptCSS(d);removePrompt();
+  promptCSS(d);removePrompt();removeLiveFlag();
   const e=st.event,el=d.createElement('div');el.id='rbe-penalty-decision';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Penalty decision and review');
   const card=d.createElement('div');card.className='card';el.appendChild(card);
   const title=d.createElement('h2');title.textContent=review?'CALL CONFIRMED':'FLAG ON THE PLAY';card.appendChild(title);
@@ -966,7 +1012,7 @@
     return {accepted:false,error:'reform-failed',event:e,review:opts.review||null};
    }
    lastFormation.set(c,key(c));
-   const clock=clockState.get(c);if(clock){clock.signature=key(c);clock.remaining=25000;clock.last=null;clock.ball=null;clock.resumeAfter=now()+2400;}
+   const clock=clockState.get(c);if(clock){clock.signature=key(c);clock.remaining=playClockMs(root.RBUPenaltySystem?.get?.());clock.last=null;clock.ball=null;clock.resumeAfter=now()+2400;}
    st.lastAccepted=true;st.lastOverturned=false;
    const acceptedPossession=Number.isFinite(Number(next.possession))?Number(next.possession):e.possession;
    const record={...e,accepted:true,declined:false,automatic:!!opts.automatic,review:opts.review||null,spot:next.spot,down:next.down,distance:next.distance,possession:acceptedPossession,nullifiedScore,clockRestored,statsRestored,statsRestoredCount,offsetting:!!(e.offsetting||opts.offsetting)};
@@ -992,8 +1038,8 @@
  // the rule set to that phase, records the foul and either enforces it through
  // one formation setup or returns handled:false so native keeps the result.
  const SPECIAL_RULES_BY_KIND={
-  punt:new Set(['roughing-the-kicker','running-into-kicker','fair-catch-interference','holding-st','illegal-block','illegal-touching-st','illegal-block-in-back','face-mask','horse-collar','targeting','unnecessary-roughness','unsportsmanlike-conduct']),
-  'field-goal':new Set(['roughing-the-kicker','running-into-kicker','holding-st','illegal-block','illegal-block-in-back','face-mask','horse-collar','targeting','unnecessary-roughness','unsportsmanlike-conduct']),
+  punt:new Set(['roughing-the-kicker','running-into-kicker','leaping','fair-catch-interference','holding-st','illegal-block','illegal-touching-st','illegal-block-in-back','face-mask','horse-collar','targeting','unnecessary-roughness','unsportsmanlike-conduct']),
+  'field-goal':new Set(['roughing-the-kicker','running-into-kicker','leaping','holding-st','illegal-block','illegal-block-in-back','face-mask','horse-collar','targeting','unnecessary-roughness','unsportsmanlike-conduct']),
   'kick-return':new Set(['holding-st','illegal-block','illegal-touching-st','illegal-block-in-back','face-mask','horse-collar','targeting','unnecessary-roughness','unsportsmanlike-conduct'])
  };
  const specialTeamsDone=new WeakMap();
@@ -1110,7 +1156,7 @@
    const s=situation(c),event=select(s,config,contexts(RULES,c),random);
    lastFormation.set(c,before);if(!event)return handled;
    c.gmlscrimmage=event.spot;c.gmldown=event.down;c.gmlyards=event.distance;
-   lastFormation.set(c,key(c));const clock=clockState.get(c);if(clock){clock.signature=key(c);clock.remaining=25000;clock.last=null;clock.resumeAfter=now()+2400;}recorded(c,event);
+   lastFormation.set(c,key(c));const clock=clockState.get(c);if(clock){clock.signature=key(c);clock.remaining=playClockMs(config);clock.last=null;clock.resumeAfter=now()+2400;}throwFlag(event);recorded(c,event);
   }catch(e){root.console?.warn?.('[Expansion penalties]',e);}
   // Do not consume beforeSnap: the existing engine builds the new formation.
   return handled;

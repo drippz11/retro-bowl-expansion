@@ -42,6 +42,10 @@
   'illegal-forward-pass':{base:0.5,attrs:['awareness','discipline'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true},
   'ineligible-receiver-downfield':{base:0.8,attrs:['awareness','discipline'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true},
   'illegal-touching':{base:0.6,attrs:['awareness','discipline'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true},
+  'tripping':{base:1.1,attrs:['technique','discipline'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true},
+  'chop-block':{base:0.7,attrs:['blocking','technique'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true},
+  'blindside-block':{base:0.8,attrs:['discipline','technique'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true},
+  'leaping':{base:0.3,attrs:['discipline','awareness'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true},
   'delay-of-game':{base:1.0,attrs:['awareness'],opponentAttrs:[],fatigue:false,crowd:true,coaching:true},
   'intentional-grounding':{base:0.5,attrs:['awareness'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true}
  };

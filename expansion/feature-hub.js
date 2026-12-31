@@ -235,7 +235,7 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
   ['COACHING STAFF','Manage position coaches, coordinators, recruiting coordinator and scouts. Handle contracts, salaries, specialties, development, promotions, firings, retirements, extensions and coaching trees that change native league state.','FRONT OFFICE','coachingStaff'],
   ['ABILITIES & GAMEBREAKERS','Find X-Factors and Superstars on your roster, set ability and Gamebreaker options, edit assignments, and import or export validated ability packs.','X-FACTORS • SUPERSTARS','abilities'],
   ['FOOTBALL ERAS','Choose 2002, 2004, 2010, 2014, 2021 or 2026. Open real history archives, use era rules in an active dynasty and jump into Coach Mode.','LONGEVITY','erasMode'],
-  ['PLAYBOOK DESIGNER','Build a custom offense and defense scheme, tune real CPU play-call tendencies, or apply a preset scheme.','SCHEME LAB','playbookDesigner'],
+  ['PLAYBOOK DESIGNER','Study 14 offense and 11 defense playbooks, test real CPU calls in a live Game Plan simulator, and build a custom scheme in the Scheme Lab.','COMMAND CENTER','playbookDesigner'],
   ['COMMUNITY HUB','Create and import offline share codes for uniforms, playbooks, custom scenarios and ability packs.','SHARE CODES','communityHub'],
   ['GAME STUDIO','Make pixel-style matchup posters, final score cards, player cards, championship graphics and commitment graphics. Download PNG images.','CREATE & SHARE','gameStudio'],
   ['PENALTIES','Configure penalties, the play clock and referee presentation.','OFFICIATING','penalties'],

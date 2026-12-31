@@ -6,7 +6,7 @@ Updated: 2026-12-31
 - Exhibition: Partially Functional
 - Coach Mode: Partially Functional — V0.12.0 adds a native-backed coaching staff room (coordinators, recruiting coordinator, position coaches, regional scouts) with contracts, salaries, specialties, development, promotions, firings, retirements, extensions and coaching trees.
 - Coaching Staff: Tested (native `gmlstafflist` coordinator maps, roster XP, recruiting modifiers and pool scouting; saved as `rb_coaching_staff_v1`; UI from Explore Features and Coach Mode STAFF)
-- Football Eras, Playbook Designer, Community Hub & Game Studio: Tested in unit and local browser checks (V0.14.0: six eras with real rule/archive links, custom CPU scheme designer, offline share-code hub for uniforms/playbooks/scenarios/ability packs, canvas poster studio. Historical franchise saves, online hub, route designer and gameplay capture pending)
+- Football Eras, Playbook Designer, Community Hub & Game Studio: Tested in unit and local browser checks (V0.16.0: Playbook Designer Command Center with 14 offense systems, 11 defensive packages, live Game Plan simulator and Scheme Lab; V0.14.0: six eras with real rule/archive links, custom CPU scheme designer, offline share-code hub for uniforms/playbooks/scenarios/ability packs, canvas poster studio. Historical franchise saves, online hub and gameplay capture pending)
 - Player Identity & Gamebreakers: Tested in unit/native-hook tests (V0.13.0: 101 abilities including 13 mental, six Gamebreakers, tendencies, development traits, personalities, caps, confidence/fatigue/momentum, historical presets, settings presets, card/editor/pack validation; native browser gameplay and several roadmap systems pending)
 - Career Mode: Partially Functional
 - Practice Mode: Partially Functional — V0.13.0 adds match-scoped ability testing toggle and Gamebreaker progress reset; dedicated drills pending
@@ -18,13 +18,13 @@ Updated: 2026-12-31
 - Instant Classics: Not Started
 
 ## Gameplay
-- Playbooks: Partially Functional
+- Playbooks: Functional in V0.16.0 (pre-snap Playbook Command Center with 13 native-route concepts, staff pick, custom plays and route editor; CPU scheme designer with live game plan. Formations, blockers and coverage shells are not drawn)
 - Playable Defense: Not Started
 - CPU Intelligence: Partially Functional
 - Player Attributes: Partially Functional
 - Trench Warfare: Not Started
 - Special Teams: Partially Functional — live CPU punts to the human returner now support fair catch (button or F key) that ends the play at the catch spot; unit tests and the built live-punt patch check pass. Native browser test pending.
-- Penalties: Partially Functional — offline live human and CPU offense support pre-snap and live-ball flags through one penalty engine. Accept/decline, offsetting fouls, automatic first downs, loss of down, nullified-touchdown score/clock/stat restoration, league and era enforcement, and live punt/field-goal/kick-return special-teams resolution are wired and unit-tested. Native browser checklist and the on-field targeting disqualification flow remain open.
+- Penalties: Tested in unit tests and local browser checks (V0.17.0: on-field referee flag throw, compact penalty card replacing the full-screen cutaway, tripping/chop block/blindside block/leaping, all penalty types on by default at frequency 15, 25-second default play clock with 20/25/40 options, version 2 settings migration. Human decision prompt needs a full browser drive; on-field targeting disqualification and production deploy remain open).
 - Quarter length: Tested — 1, 2, 3, 5, 7, 10, 12 and 15 minute options in native Options and Exhibition, with the morale scale and save validation updated. Unit tests pass; a full 15-minute match was not played.
 - X-Factor broadcast cards: Implemented and unit-tested — five match-owned roles, cards, markers, Vision hold control, roster picker and native skin-tone portraits. Live browser match check remains open.
 - Weather: Partially Functional
