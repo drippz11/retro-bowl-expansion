@@ -36,7 +36,8 @@ s=s.replace(playerDraw,playerDraw+`
       var rbAbility=window.RBUPlayerAbilities?.nativeProfile?.(_inst);
       var rbX=rbAbility?.gamebreaker;
       var rbStar=!rbX&&rbAbility?.abilities?.some(function(a){return a.tier==='gold'||a.tier==='platinum';});
-      if(rbX||rbStar){
+      var rbXfHidden=!!window.RBUXFactorOverlay?.represents?.(_inst);
+      if((rbX||rbStar)&&!rbXfHidden){
         var ax=_inst.x, ay=_inst.y+9;
         var ac=rbX?(rbX.active?255:16777215):make_color_rgb(245,200,76);
         var ao=make_color_rgb(10,12,18);
@@ -94,5 +95,12 @@ s=s.replace(profileAnchor,profileAnchor+`
     }
   } catch (_) {}
 `);
+
+// Native X markers and roster star sprites would overlap the X-Factor markers
+// drawn by the overlay. Hide them only for players the live overlay represents;
+// other players keep their native indicators in every mode.
+const starCall='draw_sprite_ext(_inst, YYASSET_REF(0x01000055), 0, _inst.x,';
+if(s.split(starCall).length!==3)throw Error('Native roster star anchor changed');
+s=s.split(starCall).join('if (!window.RBUXFactorOverlay?.represents?.(_inst)) '+starCall);
 
 writeFileSync(p,s);

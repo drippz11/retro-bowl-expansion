@@ -12,8 +12,8 @@ Each milestone ships only when its acceptance evidence is real: functional code 
 
 | Milestone | Scope | Ships when (acceptance evidence) | Status |
 | --- | --- | --- | --- |
-| **M0 — Officiating engine core** | Full penalty catalog, yellow flags, dead-ball/live detection, accept/decline, offsetting fouls, automatic first downs, loss of down, nullified touchdowns, clock/score/stat restoration, league and era enforcement, kickoff out-of-bounds presentation bridge, single-owner penalty rolls. | Engine enforces every listed rule family; deterministic tests cover duplicate-score/stat/freeze paths; settings expose league and era; existing penalty, review and gameplay tests pass. Native browser gameplay check remains open. | In progress: engine implemented and unit-tested (V0.8.8); event-specific detection, CPU/kicking coverage and native browser verification pending (M0.1) |
-| **M0.1 — Penalties follow-through** | CPU-possession pre-snap/live penalties, live punt/field-goal/kick return foul enforcement beyond the kickoff out-of-bounds bridge, on-field targeting disqualification flow, in-game verification of every rule. | CPU snaps can draw and atomically enforce penalties without double rolls; live punts/FGs/returns enforce special-teams fouls; browser checklist passes. | Next |
+| **M0 — Officiating engine core** | Full penalty catalog, yellow flags, dead-ball/live detection, accept/decline, offsetting fouls, automatic first downs, loss of down, nullified touchdowns, clock/score/stat restoration, league and era enforcement, kickoff out-of-bounds presentation bridge, single-owner penalty rolls. | Engine enforces every listed rule family; deterministic tests cover duplicate-score/stat/freeze paths; settings expose league and era; existing penalty, review and gameplay tests pass. Native browser gameplay check remains open. | In progress: engine, CPU-possession paths and live special-teams resolution unit-tested plus built; event-specific detection and native browser gameplay checklist pending (M0.1) |
+| **M0.1 — Penalties follow-through** | CPU-possession pre-snap/live penalties, live punt/field-goal/kick return foul enforcement beyond the kickoff out-of-bounds bridge, on-field targeting disqualification flow, in-game verification of every rule. | CPU snaps can draw and atomically enforce penalties without double rolls; live punts/FGs/returns enforce special-teams fouls; browser checklist passes. | In progress: CPU-possession and live punt/FG/kick-return special-teams resolution wired and unit/build tested; native browser penalty checklist and targeting disqualification flow pending |
 | **M1 — Reference-pack reconciliation** | Inspect RBC Remake offline ZIP and other imported packs; licensing/authorization manifest; reuse compatible code/assets; independently implement equivalents. | Packs inspected and inventoried, compatibility notes recorded, authorized assets/code integrated without replacing the native engine. | Blocked: RBC Remake ZIP is not present in the workspace |
 | **M2 — Core gameplay engine** | Playable offense/defense/special teams, advanced CPU, custom playbooks/formations/hot routes/audibles, joystick movement and throws on the run, blocking/coverage/pursuit/tackling, challenges/replays/referee reviews/chain measurements, fatigue/injuries/weather/substitutions, quarter lengths to 15 minutes, Coach Mode jump-in, practice facilities/controls. | Each gameplay slice is played in the built game, not only unit-tested; saves and pixel gameplay remain intact; Chromebook/mobile frame budget checked. | In progress (foundation and individual hooks exist) |
 | **M3 — Historical football** | NFL 2002–2026 Exhibition and Coach Mode; historical college FBS/FCS/DII seasons; authentic rosters/appearances/schedules/conferences/draft classes/era rules; BCS and CFP formats; custom playoffs and league rules; automatic Historic Moments injection; replayable personal Instant Classics. | Every playable season resolves real rosters and schedules; missing data blocks launch instead of fictional filler; season progression and rules verified in built game. | In progress |
@@ -37,8 +37,8 @@ Each milestone ships only when its acceptance evidence is real: functional code 
 - Playbooks: Partially Functional (probability adjustments only)
 - Defense: Partially Functional (CPU defense exists; playable defense not complete)
 - Sliders/Difficulty: Partially Functional (settings exist; engine hooks partial)
-- Officiating: engine implemented and unit-tested for offline human offense (V0.8.8); many live calls are risk-driven at the snap; event-specific detection, CPU-possession and live kicking fouls are next
-- Special teams penalty presentation: Kickoff out-of-bounds bridge patched into native kickoff file; built-game verification pending
+- Officiating: engine implemented and unit-tested for offline human and CPU possession; live punt, field-goal and kick-return special-teams fouls resolve atomically in the engine through native boundary patches; native browser gameplay checklist and event-specific detection remain pending
+- Special teams penalty presentation: Kickoff out-of-bounds bridge kept recorded-only; live punt/field-goal/kick-return special-teams calls wired in the built game; live browser verification pending
 
 ## Presentation
 - Broadcast networks: Partially Functional (many packages; visual verification pending)
@@ -60,7 +60,7 @@ Each milestone ships only when its acceptance evidence is real: functional code 
 - GitHub Pages: Tested (latest deploy verified)
 
 ## Next Priorities
-1. M0.1: CPU-possession penalty owner + live punt/field-goal fouls; then run the native browser penalty checklist.
+1. M0.1: run the native browser penalty checklist (CPU snaps and live punt/field-goal/kick-return calls) and add on-field targeting disqualification flow.
 2. Browser smoke tests for Exhibition, Coach, Career, Historic Moments.
 3. Finish save management UI and slot picker.
 4. Audit player appearances (Eli Manning and others).

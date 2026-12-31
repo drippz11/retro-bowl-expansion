@@ -108,13 +108,13 @@
    el('h2',null,'FEATURE TOGGLES',body);
    const toggles=[
     ['enabled','Abilities','Turns all ability modifiers on or off.'],
-    ['gamebreakers','Gamebreakers','Match-scoped activation and CPU Gamebreakers.'],
+    ['gamebreakers','Gamebreakers','X-Factor cards, match-scoped activation and CPU Gamebreakers.'],
     ['physical','Physical Abilities','Physical skills and traits.'],
     ['mental','Mental Abilities','Composure, leadership, football IQ and mental traits.'],
     ['momentum','Momentum','Shift gameplay slightly with big plays and turnovers.'],
     ['wearAndTear','Wear and Tear','Heavy workloads reduce late-game burst unless a player has recovery.'],
     ['confidence','Player Confidence','Confidence changes consistency after big plays and mistakes.'],
-    ['indicators','Ability Indicators','X and star markers under players and compact HUD badges.'],
+    ['indicators','Ability Indicators','X-Factor cards, field markers, HUD badges and hold-V Vision.'],
     ['practiceAbilities','Practice Ability Testing','Test abilities in Practice without saving progress or franchise stats.']
    ];
    for(const [key,label,help] of toggles){

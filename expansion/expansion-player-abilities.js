@@ -117,13 +117,34 @@
   'coverage':'shutdown','ball-hawking':'shutdown','run-stopping':'shutdown','edge-rushing':'shutdown','shutdown':'shutdown','pick-artist':'shutdown','edge-threat':'shutdown'
  });
  const GB_ORDER=['unstoppable','freight-train','ice-in-his-veins','clutch-kicker','field-general','shutdown'];
+ // X-Factor cards use existing Gamebreaker state and original registry names.
+ // Every role also carries baseline and active gameplay modifiers below, so a
+ // selected X-Factor always changes the game even when the player has no
+ // matching ability entry from the automatic rating assignment.
+ const XFACTOR_ROLES=Object.freeze({
+  QB:{slot:'QB',title:'Field General',icon:'star',ability:'field-general',effect:'Reads the defense and throws with better accuracy.',activeEffect:'Active: sharper reads and stronger accuracy.'},
+  WR:{slot:'WR',title:'Unstoppable',icon:'wings',ability:'unstoppable',effect:'Gets open and wins contested catches.',activeEffect:'Active: wider separation and stronger catch reach.'},
+  RB:{slot:'RB',title:'Freight Train',icon:'truck',ability:'freight-train',effect:'Breaks tackles and shrugs off dives.',activeEffect:'Active: dominant contact balance and stiff-arms.'},
+  EDGE:{slot:'EDGE',title:'Unstoppable Force',icon:'force',ability:'shutdown',requirement:'2 defensive stops (tackles, tips or breakups)',lossText:'Stays active for the match',effect:'Wins pass-rush and tackle reps. Tackles count as stops.',activeEffect:'Active: more tackle power, reach and pursuit.'},
+  CB:{slot:'CB',title:'Shutdown',icon:'eye',ability:'shutdown',requirement:'2 pass breakups or coverage stops',lossText:'1 coverage big play',effect:'Sticks in coverage and contests throws.',activeEffect:'Active: stronger coverage reach and tackling.'}
+ });
+ const XFACTOR_SIDE_ORDER=Object.freeze({offense:['QB','WR','RB'],defense:['EDGE','CB']});
  let match=null,matchController=null,matchSeq=0,coverageWatch=new Map(),identityCache=new Map(),historicalSynced=new Set();
- function freshMatch(id){return {id,players:new Map(),seen:new Set(),workload:new Map(),confidence:new Map(),momentum:{0:0,1:0},chemistry:new Map()};}
+ function freshMatch(id){return {id,players:new Map(),seen:new Set(),workload:new Map(),confidence:new Map(),momentum:{0:0,1:0},chemistry:new Map(),xLineup:[],xLineupComplete:false};}
  function beginMatch(id){if(typeof id!=='string'||!id.trim())return false;if(match?.id===id)return true;match=freshMatch(id);coverageWatch.clear();return true;}
  function equipGamebreaker(playerId,ability){
   if(!match||playerId==null||!String(playerId).trim()||!Object.hasOwn(GAMEBREAKERS,ability)||!settings().gamebreakers)return false;
   if(match.players.has(String(playerId)))return match.players.get(String(playerId)).ability===ability;
   match.players.set(String(playerId),{ability,progress:0,failures:0,active:false});return true;
+ }
+ function equipXFactor(playerId,ability,role){
+  if(!match||playerId==null||!String(playerId).trim()||!Object.hasOwn(GAMEBREAKERS,ability)||!settings().gamebreakers)return false;
+  const id=String(playerId),existing=match.players.get(id);
+  if(existing){
+   if(existing.ability===ability){if(role)existing.xRole=role;return true;}
+   return false;
+  }
+  match.players.set(id,{ability,progress:0,failures:0,active:false,xRole:role||null});return true;
  }
  function gamebreakerState(playerId){const s=match?.players.get(String(playerId));return s?Object.assign({},s,{target:activationTarget(GAMEBREAKERS[s.ability])}):null;}
  function emitGamebreaker(playerId,s,active){
@@ -297,6 +318,17 @@
   return rawAbilityWeight(playerId,names)*mood(playerId);
  }
  function abilityActive(playerId,name){const s=gamebreakerState(playerId);return !!(s?.active&&s.ability===name);}
+ function xFactorState(playerId){
+  try{
+   if(playerId==null||!settings().enabled||!settings().gamebreakers||blocked())return null;
+   if(match&&!match.xLineupComplete)ensureXFactorRoster();
+   const s=match?.players.get(String(playerId));
+   return s?.xRole?s:null;
+  }catch(_){return null;}
+ }
+ function xFactorRole(playerId){const s=xFactorState(playerId);return s?.xRole||null;}
+ function xFactorActive(playerId){try{return !!(settings().gamebreakers&&xFactorState(playerId)?.active);}catch(_){return false;}}
+ function xFactorMood(playerId){return effectScale()*fatigueFactor(playerId)*confidenceFactor(playerId);}
  function tierOf(rating){return rating>=95?'platinum':rating>=90?'gold':rating>=85?'silver':'bronze';}
  function assignRosterAbilities(players){
   if(!Array.isArray(players))return {ok:false,error:'invalid-roster'};
@@ -481,6 +513,114 @@
   const designation=gb?'GAMEBREAKER':abilities.some(a=>['gold','platinum','gamebreaker'].includes(a.tier))?'SUPERSTAR':abilities.length?'ABILITIES':null;
   return {abilities,gamebreaker:gb,designation,identity:identityCache.get(id)||null};
  }
+ function nativeSideList(asset){
+  try{
+   if(typeof root.GetWithArray==='function'&&typeof root.YYASSET_REF==='function'){
+    const list=root.GetWithArray(root.YYASSET_REF(asset));
+    if(Array.isArray(list))return list;
+    if(list&&typeof list==='object')return Object.values(list);
+   }
+  }catch(_){}
+  return [];
+ }
+ function mapNumber(map,key,fallback){const n=Number(mapGet(map,key));return Number.isFinite(n)?n:(Number.isFinite(Number(fallback))?Number(fallback):0);}
+ function playerFieldPosition(p){try{const n=Number(p?.gmlposition);if(n>=1&&n<=11)return n;return mapNumber(mapOf(p),'position',0);}catch(_){return 0;}}
+ function playerMap(p){try{const m=mapOf(p);return m&&mapIsValid(m)?m:null;}catch(_){return null;}}
+ function playerNameFor(p,id){
+  try{
+   const m=playerMap(p);
+   if(m){
+    const first=String(mapGet(m,'fname')??'').trim(),last=String(mapGet(m,'lname')??'').trim();
+    const full=(first+' '+last).trim();if(full)return {name:full,shortName:last||first};
+   }
+   const fallback=String(p?.gmlpos_name||'').trim()||String(id||'Player').replace(/^native:/,'').slice(0,18);
+   return {name:fallback,shortName:fallback};
+  }catch(_){return {name:'Player',shortName:'Player'};}
+ }
+ function xFactorScore(p,kind){
+  const speed=mapNumber(playerMap(p),'speed',p?.gmlspeed);
+  const strength=mapNumber(playerMap(p),'strength',p?.gmlstrength);
+  const skill=mapNumber(playerMap(p),'skill',p?.gmlskill);
+  const stamina=mapNumber(playerMap(p),'stamina',p?.gmlstamina);
+  if(kind==='QB')return skill*2.0+speed*0.55+stamina*0.3+strength*0.15;
+  if(kind==='WR')return speed*1.5+skill*1.2+stamina*0.2+strength*0.15;
+  if(kind==='RB')return speed*1.15+strength*1.05+skill*0.6+stamina*0.3;
+  if(kind==='EDGE')return speed*1.15+strength*1.2+skill*0.75+stamina*0.2;
+  if(kind==='CB')return speed*1.35+skill*1.05+strength*0.3+stamina*0.15;
+  return skill+speed+strength+stamina;
+ }
+ function xFactorMetaFor(role,state){
+  const meta=XFACTOR_ROLES[role];if(!meta||!state)return null;
+  const rule=GAMEBREAKERS[state.ability]||{};const same=state.ability===meta.ability;
+  return {
+   slot:meta.slot,role,icon:meta.icon,
+   title:same?meta.title:(rule.label||String(state.ability).replace(/-/g,' ')),
+   requirement:same?(meta.requirement||rule.requirement||''):(rule.requirement||''),
+   lossText:same?(meta.lossText||rule.lossText||''):(rule.lossText||''),
+   effect:same?meta.effect:(rule.effect||meta.effect),
+   activeEffect:same?meta.activeEffect:('Active: '+(rule.effect||meta.effect))
+  };
+ }
+ // The X-Factor roster belongs to the match, not to the overlay. Each role is
+ // filled once from the best eligible on-field player and stays with that
+ // player through dead balls, special teams and later plays. Missing roles
+ // retry until the normal formation appears.
+ function ensureXFactorRoster(){
+  try{
+   if(!match||blocked()||!settings().enabled||!settings().gamebreakers)return;
+   if(!Array.isArray(match.xLineup))match.xLineup=[];
+   if(match.xLineupComplete)return;
+   const off=nativeSideList(0x6c),def=nativeSideList(0x6d);
+   if(!off.length&&!def.length)return;
+   const used=new Set(match.xLineup.map(x=>x.playerId));
+   const configs=[['QB',off,[1],'offense'],['WR',off,[4,3],'offense'],['RB',off,[2],'offense'],['EDGE',def,[6,7],'defense'],['CB',def,[8,9],'defense']];
+   for(const [role,pool,positions,side] of configs){
+    if(match.xLineup.some(x=>x.role===role))continue;
+    const meta=XFACTOR_ROLES[role];if(!meta)continue;
+    let best=null,bestScore=-Infinity;
+    for(const p of pool){
+     if(!p||p.gmldead)continue;
+     const pos=playerFieldPosition(p);if(!positions.includes(pos))continue;
+     const id=nativePlayerId(p);if(!id||used.has(id))continue;
+     // Never build a card for a player whose existing Gamebreaker cannot be
+     // replaced; choose the next eligible player instead.
+     const existing=match.players.get(id);if(existing&&existing.ability!==meta.ability)continue;
+     const score=xFactorScore(p,role);
+     if(score>bestScore){best=p;bestScore=score;}
+    }
+    if(!best)continue;
+    const id=nativePlayerId(best);if(!id||!equipXFactor(id,meta.ability,role))continue;
+    const state=gamebreakerState(id);if(!state||state.xRole!==role)continue;
+    used.add(id);match.xLineup.push({side,role,slot:meta.slot,player:best,playerId:id,ability:state.ability});
+   }
+   const order=XFACTOR_SIDE_ORDER;
+   match.xLineup.sort((a,b)=>((a.side==='offense'?0:1)-(b.side==='offense'?0:1))||((order[a.side]||[]).indexOf(a.role)-(order[b.side]||[]).indexOf(b.role)));
+   match.xLineupComplete=['QB','WR','RB','EDGE','CB'].every(role=>match.xLineup.some(x=>x.role===role));
+  }catch(_){}
+ }
+ function xFactorCards(){
+  const cards=[];
+  for(const entry of match?.xLineup||[]){
+   try{
+    const state=gamebreakerState(entry.playerId);if(!state)continue;
+    const infoObj=xFactorMetaFor(entry.role,state);if(!infoObj)continue;
+    const named=playerNameFor(entry.player,entry.playerId);
+    const m=playerMap(entry.player);
+    const number=entry.player?.gmlinum??mapGet(m,'number')??mapGet(m,'num')??'';
+    cards.push(Object.assign({side:entry.side,playerId:entry.playerId,ability:state.ability,progress:Number(state.progress)||0,target:Number(state.target)||activationTarget(GAMEBREAKERS[state.ability]),active:!!state.active,name:named.name,shortName:named.shortName,number:String(number??''),player:entry.player},infoObj));
+   }catch(_){}
+  }
+  return cards;
+ }
+ function xFactorLineup(controller){
+  try{
+   const c=controller||root.RBC27?.controller?.();
+   if(!c||blocked()||!settings().enabled||!settings().gamebreakers)return [];
+   if(!match?.id&&!ensureEngineMatch())return [];
+   ensureXFactorRoster();
+   return xFactorCards();
+  }catch(_){return [];}
+ }
  function tierLabel(tier){return ({bronze:'BRONZE',silver:'SILVER',gold:'GOLD',platinum:'PLATINUM',gamebreaker:'GAMEBREAKER'})[tier]||String(tier||'unranked').toUpperCase();}
  function drawPlayerMarker(ctx,playerId,x,y,scale=1){
   const profile=profileAbilities(playerId),state=profile.gamebreaker;
@@ -599,6 +739,8 @@
    if(player)bonus+=tendencyValue(player,'read')+momentumBonus(player);
    const qb=ctx?.qb;const qid=qb?nativePlayerId(qb):null;
    if(qid)bonus+=abilityWeight(qid,['deep-accuracy'])*0.9+abilityWeight(qid,['pocket-awareness'])*0.6+abilityWeight(qid,['deep-ball-specialist'])*0.6+abilityWeight(qid,['pocket-presence'])*0.4+abilityWeight(qid,['play-action-master'])*0.4+abilityWeight(qid,['two-minute-general'])*0.4+abilityWeight(qid,['field-general'])*0.5+tendencyValue(qb,'pass')*0.5+(abilityActive(qid,'field-general')?0.6:0);
+   if(rid){const xfWr=xFactorState(rid);if(xfWr&&xfWr.xRole==='WR'&&xfWr.ability==='unstoppable')bonus+=0.65*xFactorMood(rid);}
+   if(qid){const xfQb=xFactorState(qid);if(xfQb&&xfQb.xRole==='QB'&&xfQb.ability==='field-general')bonus+=(xFactorActive(qid)?0.95:0.35)*xFactorMood(qid);}
    if(bonus<=0)return read;
    return Object.assign({},read,{quality:Number(read.quality)+Math.min(4.5,bonus)});
   }catch(_){return read;}
@@ -611,12 +753,14 @@
    if(player.gmloffense){
     const route=Math.max(abilityWeight(id,['route-running']),abilityWeight(id,['route-technician']),abilityWeight(id,['release-artist']),abilityWeight(id,['deep-threat']),abilityWeight(id,['slot-specialist']),abilityWeight(id,['possession-receiver']),abilityWeight(id,['yac-machine']));
     const hands=Math.max(abilityWeight(id,['contested-catching']),abilityWeight(id,['mossed']),abilityWeight(id,['security-blanket']),abilityWeight(id,['catch-in-traffic']),abilityWeight(id,['sure-hands']),abilityWeight(id,['jump-ball-specialist']),abilityWeight(id,['red-zone-threat']),abilityWeight(id,['receiving-back']));
-    bonus=(route*1.8+hands*1.4+tendencyValue(player,'catch')*2+tendencyValue(player,'receiving')*2+Math.max(0,momentumBonus(player))*4+(abilityActive(id,'unstoppable')?2.2:0))*actorScale(player);
-    bonus=Math.min(5.5,bonus);
+    const xf=xFactorState(id);const xfW=xf&&xf.xRole==='WR'&&xf.ability==='unstoppable'?(xFactorActive(id)?1.9:1.1)*xFactorMood(id):0;
+    bonus=(route*1.8+hands*1.4+tendencyValue(player,'catch')*2+tendencyValue(player,'receiving')*2+Math.max(0,momentumBonus(player))*4+xfW+(abilityActive(id,'unstoppable')?2.2:0))*actorScale(player);
+    bonus=Math.min(6.5,bonus);
    }else{
     const cover=Math.max(abilityWeight(id,['coverage']),abilityWeight(id,['shutdown']),abilityWeight(id,['man-coverage-specialist']),abilityWeight(id,['press-specialist']),abilityWeight(id,['zone-specialist']),abilityWeight(id,['ball-hawking']),abilityWeight(id,['ball-hawk']),abilityWeight(id,['pick-artist']),abilityWeight(id,['sideline-defender']),abilityWeight(id,['lurker']));
-    bonus=(cover*1.2+tendencyValue(player,'cover')*2+tendencyValue(player,'zone')*2+tendencyValue(player,'ball')*2+Math.max(0,momentumBonus(player))*4+(abilityActive(id,'shutdown')?1.6:0))*actorScale(player);
-    bonus=Math.min(4.2,bonus);
+    const xf=xFactorState(id);let xfD=0;if(xf){if(xf.xRole==='CB')xfD=xFactorActive(id)?1.25:0.85;else if(xf.xRole==='EDGE')xfD=xFactorActive(id)?0.55:0.3;xfD*=xFactorMood(id);}
+    bonus=(cover*1.2+tendencyValue(player,'cover')*2+tendencyValue(player,'zone')*2+tendencyValue(player,'ball')*2+Math.max(0,momentumBonus(player))*4+xfD+(abilityActive(id,'shutdown')?1.6:0))*actorScale(player);
+    bonus=Math.min(5.2,bonus);
    }
    const base=Number(value);return Number.isFinite(base)?base+bonus:value;
   }catch(_){return value;}
@@ -626,7 +770,8 @@
    if(blocked())return canSave;
    const player=ctx?.player,id=nativePlayerId(player);if(!id)return canSave;
    const w=Math.max(abilityWeight(id,['contested-catching']),abilityWeight(id,['sure-hands']),abilityWeight(id,['mossed']),abilityWeight(id,['catch-in-traffic'])),active=abilityActive(id,'unstoppable');
-   const chance=Math.min(0.7,w*0.45+(active?0.25:0)+Math.max(0,momentumBonus(player))*2);
+   const xf=xFactorState(id);const xfW=xf&&xf.xRole==='WR'&&xf.ability==='unstoppable'?(xFactorActive(id)?0.16:0.08)*xFactorMood(id):0;
+   const chance=Math.min(0.8,w*0.45+(active?0.25:0)+xfW+Math.max(0,momentumBonus(player))*2);
    return !!canSave||(chance>0&&Math.random()<chance);
   }catch(_){return canSave;}
  }
@@ -647,11 +792,19 @@
    if(blocked()||!Number.isFinite(Number(value)))return value;
    let v=Number(value);
    const target=ctx?.target,attacker=ctx?.attacker;
+   if(attacker&&!attacker.gmloffense&&target&&target.gmloffense&&match&&settings().gamebreakers){
+    const aid=nativePlayerId(attacker);
+    if(aid){const xs=match.players.get(aid);if(xs&&xs.xRole==='EDGE'&&xs.ability==='shutdown'){
+     const cont=root.RBC27?.controller?.()||matchController;
+     recordGamebreakerEvent({matchId:match.id,playId:['edge-stop',String(cont?.id??''),String(cont?.gmlsnaps??'')].join(':'),playerId:aid,kind:'coverage-stop'});
+    }}
+   }
    if(target&&target.gmloffense){
     const id=nativePlayerId(target);
     if(id){
      const hard=Math.max(abilityWeight(id,['power-running']),abilityWeight(id,['bulldozer']),abilityWeight(id,['ball-security']),abilityWeight(id,['elusive-runner']),abilityWeight(id,['human-joystick']),abilityWeight(id,['ankle-breaker']),abilityWeight(id,['workhorse']),abilityWeight(id,['goal-line-specialist']),abilityWeight(id,['outside-zone-specialist']),abilityWeight(id,['inside-zone-specialist']));
-     const mod=-hard*0.16-abilityWeight(id,['breakaway-speed'])*0.10-tendencyValue(target,'contact')*0.45-tendencyValue(target,'elusive')*0.35-(abilityActive(id,'freight-train')?0.18:0);
+     const xf=xFactorState(id);const xfRb=xf&&xf.xRole==='RB'&&xf.ability==='freight-train'?(xFactorActive(id)?0.26:0.09)*xFactorMood(id):0;
+     const mod=-hard*0.16-abilityWeight(id,['breakaway-speed'])*0.10-tendencyValue(target,'contact')*0.45-tendencyValue(target,'elusive')*0.35-xfRb-(abilityActive(id,'freight-train')?0.18:0);
      v*=1+mod*actorScale(target);
     }
    }
@@ -659,7 +812,8 @@
     const id=nativePlayerId(attacker);
     if(id){
      const w=Math.max(abilityWeight(id,['run-stopping']),abilityWeight(id,['run-destroyer']),abilityWeight(id,['block-shedder']),abilityWeight(id,['tackle-machine']),abilityWeight(id,['hit-stick']),abilityWeight(id,['inside-disruptor']),abilityWeight(id,['pursuit-specialist']),abilityWeight(id,['strip-specialist']),abilityWeight(id,['edge-threat']),abilityWeight(id,['unstoppable-force']),abilityWeight(id,['power-rusher']),abilityWeight(id,['speed-rusher']),abilityWeight(id,['edge-rushing']),abilityWeight(id,['kick-block-specialist']),abilityWeight(id,['coverage'])*0.5);
-     v*=1+(w*0.12+tendencyValue(attacker,'contact')*0.35+tendencyValue(attacker,'cover')*0.15+tendencyValue(attacker,'rush')*0.35+tendencyValue(attacker,'run')*0.35+(abilityActive(id,'shutdown')?0.12:0))*actorScale(attacker);
+     const xf=xFactorState(id);const xfD=xf?(xf.xRole==='EDGE'?(xFactorActive(id)?0.22:0.08):xf.xRole==='CB'?(xFactorActive(id)?0.09:0.04):0)*xFactorMood(id):0;
+     v*=1+(w*0.12+tendencyValue(attacker,'contact')*0.35+tendencyValue(attacker,'cover')*0.15+tendencyValue(attacker,'rush')*0.35+tendencyValue(attacker,'run')*0.35+xfD+(abilityActive(id,'shutdown')?0.12:0))*actorScale(attacker);
     }
    }
    return Math.max(0.6,Math.min(1.5,v));
@@ -670,8 +824,9 @@
    if(blocked())return value;
    const player=ctx?.player,id=nativePlayerId(player);if(!id)return value;
    const w=Math.max(abilityWeight(id,['coverage']),abilityWeight(id,['ball-hawking']),abilityWeight(id,['run-stopping']),abilityWeight(id,['edge-rushing']),abilityWeight(id,['run-destroyer']),abilityWeight(id,['tackle-machine']),abilityWeight(id,['hit-stick']),abilityWeight(id,['pursuit-specialist']),abilityWeight(id,['strip-specialist']),abilityWeight(id,['shutdown']),abilityWeight(id,['ball-hawk']),abilityWeight(id,['pick-artist']),abilityWeight(id,['awareness']),abilityWeight(id,['football-iq']));
-   const bonus=(w*2.0+tendencyValue(player,'cover')*1.5+Math.max(0,momentumBonus(player))*4+(abilityActive(id,'shutdown')?2:0))*actorScale(player);
-   const base=Number(value);return Number.isFinite(base)?base+Math.min(4,bonus):value;
+   const xf=xFactorState(id);let xfD=0;if(xf){if(xf.xRole==='EDGE')xfD=xFactorActive(id)?1.8:0.8;else if(xf.xRole==='CB')xfD=xFactorActive(id)?1.1:0.6;xfD*=xFactorMood(id);}
+   const bonus=(w*2.0+tendencyValue(player,'cover')*1.5+Math.max(0,momentumBonus(player))*4+xfD+(abilityActive(id,'shutdown')?2:0))*actorScale(player);
+   const base=Number(value);return Number.isFinite(base)?base+Math.min(5.2,bonus):value;
   }catch(_){return value;}
  }
  function stiffArmDiveModifier(can,ctx){
@@ -679,7 +834,8 @@
    if(blocked())return can;
    const player=ctx?.player,id=nativePlayerId(player);if(!id)return can;
    const w=Math.max(abilityWeight(id,['power-running']),abilityWeight(id,['breakaway-speed']),abilityWeight(id,['bulldozer']),abilityWeight(id,['human-joystick']),abilityWeight(id,['ankle-breaker']),abilityWeight(id,['ball-security']),abilityWeight(id,['goal-line-specialist']),abilityWeight(id,['outside-zone-specialist']),abilityWeight(id,['inside-zone-specialist']));
-   const chance=Math.min(0.7,w*0.22+tendencyValue(player,'contact')*0.25+tendencyValue(player,'elusive')*0.25+Math.max(0,momentumBonus(player))*2+(abilityActive(id,'freight-train')?0.25:0));
+   const xf=xFactorState(id);const xfRb=xf&&xf.xRole==='RB'&&xf.ability==='freight-train'?(xFactorActive(id)?0.14:0.07)*xFactorMood(id):0;
+   const chance=Math.min(0.82,w*0.22+tendencyValue(player,'contact')*0.25+tendencyValue(player,'elusive')*0.25+Math.max(0,momentumBonus(player))*2+xfRb+(abilityActive(id,'freight-train')?0.25:0));
    return !!can||(chance>0&&Math.random()<chance);
   }catch(_){return can;}
  }
@@ -731,7 +887,8 @@
    const id=nativePlayerId(qb);if(!id)return value;
    const ctrl=root.RBC27?.controller?.()||matchController;const iceW=(abilityActive(id,'ice-in-his-veins')||lateClose(ctrl))?abilityWeight(id,['ice-in-his-veins']):0;
    const bigW=lateClose(ctrl)?Math.max(abilityWeight(id,['big-game-performer']),abilityWeight(id,['rivalry-performer']),abilityWeight(id,['clutch'])):0;
-   const boost=abilityWeight(id,['deep-accuracy'])*0.035+abilityWeight(id,['pocket-awareness'])*0.02+abilityWeight(id,['gunslinger'])*0.02+abilityWeight(id,['quick-draw'])*0.015+abilityWeight(id,['pocket-presence'])*0.012+abilityWeight(id,['play-action-master'])*0.012+abilityWeight(id,['two-minute-general'])*0.012+iceW*0.015+bigW*0.015+abilityWeight(id,['leadership'])*0.012+abilityWeight(id,['road-warrior'])*0.012+abilityWeight(id,['field-general'])*0.01+tendencyValue(qb,'pass')*0.35+(abilityActive(id,'field-general')?0.04:0)+(abilityActive(id,'ice-in-his-veins')?0.03:0);
+   const xfQb=xFactorState(id);const xfBoost=xfQb&&xfQb.xRole==='QB'&&xfQb.ability==='field-general'?(xFactorActive(id)?0.045:0.018)*xFactorMood(id):0;
+   const boost=abilityWeight(id,['deep-accuracy'])*0.035+abilityWeight(id,['pocket-awareness'])*0.02+abilityWeight(id,['gunslinger'])*0.02+abilityWeight(id,['quick-draw'])*0.015+abilityWeight(id,['pocket-presence'])*0.012+abilityWeight(id,['play-action-master'])*0.012+abilityWeight(id,['two-minute-general'])*0.012+iceW*0.015+bigW*0.015+abilityWeight(id,['leadership'])*0.012+abilityWeight(id,['road-warrior'])*0.012+abilityWeight(id,['field-general'])*0.01+tendencyValue(qb,'pass')*0.35+xfBoost+(abilityActive(id,'field-general')?0.04:0)+(abilityActive(id,'ice-in-his-veins')?0.03:0);
    const live=Number(qb.gmlskill);
    if(boost>0&&Number.isFinite(live)){
     const base=Number.isFinite(Number(qb.rbAbilityBaseSkill))?Number(qb.rbAbilityBaseSkill):live;
@@ -747,17 +904,19 @@
    const qb=qbFromCtx(ctx);const id=qb?nativePlayerId(qb):null;if(!id)return value;
    const ctrl=root.RBC27?.controller?.()||matchController;const late=lateClose(ctrl);const iceW=(abilityActive(id,'ice-in-his-veins')||late)?abilityWeight(id,['ice-in-his-veins']):0;
    const bigW=late?Math.max(abilityWeight(id,['big-game-performer']),abilityWeight(id,['rivalry-performer']),abilityWeight(id,['clutch'])):0;
-   const bonus=abilityWeight(id,['deep-accuracy'])*0.03+abilityWeight(id,['pocket-awareness'])*0.02+abilityWeight(id,['pocket-presence'])*0.015+abilityWeight(id,['play-action-master'])*0.012+abilityWeight(id,['two-minute-general'])*0.012+abilityWeight(id,['dashing-deadeye'])*0.02+abilityWeight(id,['pressure-proof'])*0.02+abilityWeight(id,['sideline-specialist'])*0.015+abilityWeight(id,['off-platform-thrower'])*0.015+Math.max(0,abilityWeight(id,['composure']))*0.012+Math.max(0,abilityWeight(id,['clutch']))*0.012+iceW*0.02+bigW*0.015+abilityWeight(id,['leadership'])*0.012+abilityWeight(id,['road-warrior'])*0.012+abilityWeight(id,['field-general'])*0.015+tendencyValue(qb,'pass')*0.35+tendencyValue(qb,'deep')*0.15+tendencyValue(qb,'safe')*0.35+tendencyValue(qb,'checkdown')*0.35+(abilityActive(id,'field-general')?0.05:0)+(abilityActive(id,'ice-in-his-veins')?0.06:0);
-   return Math.max(0.01,Math.min(0.99,Number(value)+Math.min(0.18,bonus)*actorScale(qb)));
+   const xfQb=xFactorState(id);const xfAcc=xfQb&&xfQb.xRole==='QB'&&xfQb.ability==='field-general'?(xFactorActive(id)?0.05:0.022)*xFactorMood(id):0;
+   const bonus=abilityWeight(id,['deep-accuracy'])*0.03+abilityWeight(id,['pocket-awareness'])*0.02+abilityWeight(id,['pocket-presence'])*0.015+abilityWeight(id,['play-action-master'])*0.012+abilityWeight(id,['two-minute-general'])*0.012+abilityWeight(id,['dashing-deadeye'])*0.02+abilityWeight(id,['pressure-proof'])*0.02+abilityWeight(id,['sideline-specialist'])*0.015+abilityWeight(id,['off-platform-thrower'])*0.015+Math.max(0,abilityWeight(id,['composure']))*0.012+Math.max(0,abilityWeight(id,['clutch']))*0.012+iceW*0.02+bigW*0.015+abilityWeight(id,['leadership'])*0.012+abilityWeight(id,['road-warrior'])*0.012+abilityWeight(id,['field-general'])*0.015+tendencyValue(qb,'pass')*0.35+tendencyValue(qb,'deep')*0.15+tendencyValue(qb,'safe')*0.35+tendencyValue(qb,'checkdown')*0.35+xfAcc+(abilityActive(id,'field-general')?0.05:0)+(abilityActive(id,'ice-in-his-veins')?0.06:0);
+   return Math.max(0.01,Math.min(0.99,Number(value)+Math.min(0.24,bonus)*actorScale(qb)));
   }catch(_){return value;}
  }
  function passFlightPaceModifier(pace,ctx){
   try{
    if(blocked()||!Number.isFinite(Number(pace)))return pace;
    const qb=qbFromCtx(ctx);if(!qb)return pace;const id=nativePlayerId(qb);if(!id)return pace;
-   const bonus=abilityWeight(id,['gunslinger'])*0.03+abilityWeight(id,['quick-draw'])*0.02+tendencyValue(qb,'deep')*0.15+(abilityActive(id,'field-general')?0.015:0);
+   const xfQb=xFactorState(id);const xfPace=xfQb&&xfQb.xRole==='QB'&&xfQb.ability==='field-general'?(xFactorActive(id)?0.02:0.008)*xFactorMood(id):0;
+   const bonus=abilityWeight(id,['gunslinger'])*0.03+abilityWeight(id,['quick-draw'])*0.02+tendencyValue(qb,'deep')*0.15+xfPace+(abilityActive(id,'field-general')?0.015:0);
    if(bonus<=0)return pace;
-   return Number(pace)+Math.min(0.12,bonus)*actorScale(qb);
+   return Number(pace)+Math.min(0.16,bonus)*actorScale(qb);
   }catch(_){return pace;}
  }
  function releaseBurstModifier(scale,ctx){
@@ -833,8 +992,9 @@
    if(blocked()||!Number.isFinite(Number(share)))return share;
    const p=ctx?.player;if(!p)return share;const id=nativePlayerId(p);if(!id)return share;
    const w=Math.max(abilityWeight(id,['pursuit-specialist']),abilityWeight(id,['tackle-machine']),abilityWeight(id,['awareness']),abilityWeight(id,['football-iq']),abilityWeight(id,['qb-spy']));
-   if(w<=0)return share;
-   return Number(share)+Math.min(0.22,w*0.1)*actorScale(p);
+   const xf=xFactorState(id);const xfD=xf?(xf.xRole==='EDGE'?(xFactorActive(id)?0.14:0.05):xf.xRole==='CB'?(xFactorActive(id)?0.07:0.025):0)*xFactorMood(id):0;
+   if(w<=0&&xfD<=0)return share;
+   return Number(share)+Math.min(0.28,w*0.1+xfD)*actorScale(p);
   }catch(_){return share;}
  }
  function runPursuitTargetModifier(target,ctx){
@@ -842,9 +1002,10 @@
    if(blocked()||!target||typeof target!=='object')return target;
    const p=ctx?.player,carrier=ctx?.carrier;if(!p||!carrier)return target;const id=nativePlayerId(p);if(!id)return target;
    const w=Math.max(abilityWeight(id,['pursuit-specialist']),abilityWeight(id,['tackle-machine']),abilityWeight(id,['awareness']),abilityWeight(id,['film-room-expert']),abilityWeight(id,['qb-spy']));
-   if(w<=0)return target;
+   const xf=xFactorState(id);const xfP=xf?(xf.xRole==='EDGE'?(xFactorActive(id)?1.7:0.7):xf.xRole==='CB'?(xFactorActive(id)?0.8:0.35):0)*xFactorMood(id):0;
+   if(w<=0&&xfP<=0)return target;
    const dx=Number(carrier.x)-Number(target.x);if(!Number.isFinite(dx)||!Number.isFinite(Number(target.x)))return target;
-   const shift=Math.sign(dx)*Math.min(3.5,Math.abs(dx),w*1.8*actorScale(p));
+   const shift=Math.sign(dx)*Math.min(4.2,Math.abs(dx),(w*1.8+xfP)*actorScale(p));
    return shift?Object.assign({},target,{x:Number(target.x)+shift}):target;
   }catch(_){return target;}
  }
@@ -853,8 +1014,9 @@
    if(blocked()||!Number.isFinite(Number(delay)))return delay;
    const p=ctx?.player;if(!p||p.gmloffense)return delay;const id=nativePlayerId(p);if(!id)return delay;
    const w=Math.max(abilityWeight(id,['football-iq']),abilityWeight(id,['awareness']),abilityWeight(id,['lurker']),abilityWeight(id,['zone-specialist']),abilityWeight(id,['qb-spy']),abilityWeight(id,['film-room-expert']));
-   if(w<=0)return delay;
-   return Math.max(0,Math.round(Number(delay)-Math.min(10,w*3*actorScale(p))));
+   const xf=xFactorState(id);const xfR=xf?(xf.xRole==='EDGE'?(xFactorActive(id)?4.5:1.8):xf.xRole==='CB'?(xFactorActive(id)?2.4:0.9):0)*xFactorMood(id):0;
+   if(w<=0&&xfR<=0)return delay;
+   return Math.max(0,Math.round(Number(delay)-Math.min(12,w*3*actorScale(p)+xfR*actorScale(p))));
   }catch(_){return delay;}
  }
  function kickSweepModifier(scale,ctx){
@@ -1013,7 +1175,7 @@
   nativeSeen.delete(id);identityCache.delete(id);
   return {ok:true,removed:items.length-next.length};
  }
- root.RBUPlayerAbilities={abilities:()=>abilityIds().slice(),info:ability=>clone(info(ability)),tiers:()=>Object.keys(TIERS),validate,add,update,remove,list,clear,show,close,toggle,refresh,receiverBonus,nativePlayerId,nativeProfile,tierLabel,assignRosterAbilities,profileAbilities,drawPlayerMarker,renderProfile,updateProfilePanel,beginMatch,startMatchForController,matchId:()=>match?.id||null,equipGamebreaker,gamebreakerState,recordGamebreakerEvent,recordPlayerEvent,recordCoverageBigPlay,endMatch,equipAssignedGamebreaker,activeReceiverBonus,gamebreakerSnapshot,gamebreakers:()=>Object.keys(GAMEBREAKERS),gamebreakerInfo:ability=>GAMEBREAKERS[ability]?clone(GAMEBREAKERS[ability]):null,identityFor,identityForPlayer,settings:()=>Object.assign({},settings()),practiceAllowed,noteWorkload,recordConfidence,recordMomentum,fatigueFactor,momentumBonus,exportPack,importPack,resetPlayer,install,status:()=>installed?'receiver-read-connected':'waiting-for-engine'};
+ root.RBUPlayerAbilities={abilities:()=>abilityIds().slice(),info:ability=>clone(info(ability)),tiers:()=>Object.keys(TIERS),validate,add,update,remove,list,clear,show,close,toggle,refresh,receiverBonus,nativePlayerId,nativeProfile,tierLabel,assignRosterAbilities,profileAbilities,drawPlayerMarker,renderProfile,updateProfilePanel,beginMatch,startMatchForController,matchId:()=>match?.id||null,equipGamebreaker,equipXFactor,xFactorLineup,xFactorRole,xFactorState,xFactorActive,xFactorRoles:()=>clone(XFACTOR_ROLES),xFactorInfo:role=>XFACTOR_ROLES[role]?clone(XFACTOR_ROLES[role]):null,gamebreakerState,recordGamebreakerEvent,recordPlayerEvent,recordCoverageBigPlay,endMatch,equipAssignedGamebreaker,activeReceiverBonus,gamebreakerSnapshot,gamebreakers:()=>Object.keys(GAMEBREAKERS),gamebreakerInfo:ability=>GAMEBREAKERS[ability]?clone(GAMEBREAKERS[ability]):null,identityFor,identityForPlayer,settings:()=>Object.assign({},settings()),practiceAllowed,noteWorkload,recordConfidence,recordMomentum,fatigueFactor,momentumBonus,exportPack,importPack,resetPlayer,install,status:()=>installed?'receiver-read-connected':'waiting-for-engine'};
  if(!install()&&typeof root.setInterval==='function'){let tries=0;const timer=root.setInterval(()=>{if(install()||++tries>=80)root.clearInterval(timer);},250);}
  if(typeof root.addEventListener==='function')root.addEventListener('pagehide',()=>{stopTimers();if(profilePanel)profilePanel.remove();profilePanel=null;});
 })(window);

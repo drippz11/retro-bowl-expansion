@@ -399,6 +399,8 @@ test('feature hub exposes the abilities editor and options patch exposes abiliti
  assert.ok(root.document.body.find(e=>e.id==='rbe-ability-editor'));
  const patch=read('patch-broadcast-settings.mjs');
  assert.match(patch,/slot: "Abilities"/);assert.match(patch,/RBUAbilitySettings\?\.show/);
+ assert.match(patch,/slot: "Abilities"[^\n]*x: LEFT_X, y: ROW_Y\[3\], page: 1/);
+ assert.doesNotMatch(patch,/slot: "Abilities"[^\n]*x: RIGHT_X, y: ROW_Y\[1\]/);
  const playerPatch=read('patch-player-stat-strip.mjs');
  assert.match(playerPatch,/RBUAbilitySettings\?\.get/);assert.match(playerPatch,/indicators!==false/);
  const practice=read('practice-mode.js');

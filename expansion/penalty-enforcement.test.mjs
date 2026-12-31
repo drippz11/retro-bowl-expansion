@@ -74,8 +74,8 @@ test('delay of game is the only default penalty and realistic rules restores the
  c.gmlseconds=20;api.beforeSnap(false,{cont:c},()=>0);assert.equal(c.gmlscrimmage,-30);
 });
 
-test('skips online, practice, historic, forced relineup, CPU offense and handled setup',()=>{
- for(const opts of [{online:true},{controller:{rbExpansionSandbox:true}},{controller:{rbExpansionHistoricMomentId:'x'}},{root:{global:{gmlgamepractice:4}}},{controller:{gmlpossession:1}},{controller:{rbCFL:true}}]){
+test('skips online, practice, historic, forced relineup, invalid possession and handled setup',()=>{
+ for(const opts of [{online:true},{controller:{rbExpansionSandbox:true}},{controller:{rbExpansionHistoricMomentId:'x'}},{root:{global:{gmlgamepractice:4}}},{controller:{gmlpossession:2}},{controller:{rbCFL:true}}]){
   const {api,c}=boot(opts);api.beforeSnap(false,{cont:c},()=>0);assert.equal(c.gmlscrimmage,-25);
  }
  const {api,c}=boot();assert.equal(api.beforeSnap(true,{cont:c},()=>0),true);
@@ -227,7 +227,7 @@ test('defensive live foul accept awards an automatic first down and decline keep
  assert.equal(rec2.at(-1).data.declined,true);assert.match(rec2.at(-1).detail,/declined/);
 });
 test('live flags do not run online, in practice, or when penalties are disabled',()=>{
- for(const opts of [{online:true},{controller:{rbExpansionSandbox:true}},{root:{global:{gmlgamepractice:4}}},{controller:{gmlpossession:1}}]){
+ for(const opts of [{online:true},{controller:{rbExpansionSandbox:true}},{root:{global:{gmlgamepractice:4}}},{controller:{gmlpossession:2}}]){
   const {api,c}=liveBoot(opts);assert.equal(api.liveTick(c,()=>0),null);
  }
  const {api,c,settings,ids}=liveBoot();settings.set({enabled:false});
@@ -462,4 +462,222 @@ test('special-teams bridge records a native kickoff out-of-bounds result without
  assert.equal(api.recordSpecialTeamsFoul('offensive-holding',c,{}),null);
  settings.set({enabled:false});assert.equal(api.recordSpecialTeamsFoul('kickoff-out-of-bounds',c,{}),null);
  settings.set({enabled:true,league:'cfl'});assert.equal(api.recordSpecialTeamsFoul('kickoff-out-of-bounds',c,{}),null);
+});
+
+function specialConfig(api,settings,target,extra={}){
+ const sliders={};for(const r of api.liveRules())sliders[r.id]=0;
+ if(target)sliders[target]=100;
+ settings.set({enabled:true,frequency:100,league:'nfl',realisticRules:true,sliders,...extra});
+}
+
+test('CPU possession pre-snap snaps enforce once and never start the human play clock',()=>{
+ const {api,c,records}=boot({controller:{gmlpossession:1,gmlhuman_team:0}});
+ assert.equal(api.beforeSnap(false,{cont:c},()=>0),false);
+ assert.equal(c.gmlscrimmage,-30);assert.equal(c.gmlscrimmage,-30);assert.equal(c.gmlyards,15);assert.equal(c.gmldown,2);assert.equal(c.gmlpossession,1);
+ assert.equal(records.length,1);assert.equal(records[0].kind,'penalty');assert.equal(api.history(c).at(-1).id,'false-start');
+ assert.equal(api.tick(0),null);assert.equal(api.clockStatus(c),null);
+ api.beforeSnap(false,{cont:c},()=>0);assert.equal(c.gmlscrimmage,-30);assert.equal(records.length,1);
+});
+
+test('CPU possession live fouls auto-accept atomically without a prompt or a second roll',()=>{
+ const {api,c,ball,ids,records,reforms}=liveBoot({controller:{gmlpossession:1,gmlhuman_team:0,gmlsnaps:8},ball:{gmlstate:2}});
+ c.gmlteam_score=[7,10];
+ let calls=0;const rng=()=>{calls++;return 0;};
+ const event=api.liveTick(c,rng);
+ assert.ok(event);assert.equal(event.id,'offensive-holding');assert.equal(event.side,1);assert.equal(calls,2);
+ assert.equal(ids.get('rbe-penalty-decision'),undefined);
+ // Simulate the native CPU play result before the dead-ball tick.
+ c.gmlteam_score=[7,16];c.gmlminutes=3;c.gmlseconds=10;ball.gmlstate=4;
+ const callsBefore=calls;
+ const resolved=api.liveTick(c,rng);
+ assert.ok(resolved);assert.equal(calls,callsBefore); // no second roll for the same snap
+ assert.equal(reforms(),1);assert.equal(c.gmlscrimmage,-35);assert.equal(c.gmlyards,20);assert.equal(c.gmldown,2);assert.equal(c.gmlpossession,1);
+ assert.deepEqual(c.gmlteam_score,[7,10]);assert.equal(c.gmlminutes,4);assert.equal(c.gmlseconds,30);
+ assert.equal(ids.get('rbe-penalty-decision'),undefined);assert.equal(api.livePending(c),false);
+ const rec=records.at(-1);assert.equal(rec.kind,'penalty');assert.equal(rec.data.accepted,true);assert.equal(rec.data.automatic,true);assert.equal(rec.data.nullifiedScore,true);
+ const count=records.length;
+ assert.equal(api.liveTick(c,rng),null);assert.equal(api.resolveLive(c,true),null);
+ assert.equal(calls,callsBefore);assert.equal(reforms(),1);assert.equal(records.length,count);
+});
+
+test('live punt special-teams draw enforces roughing the kicker once and cleans up the punt before setup',()=>{
+ const {api,c,settings,records,reforms,ids}=liveBoot({controller:{gmlpossession:0,gmlhuman_team:0,gmldown:4,gmlscrimmage:-25,gmlsnaps:12}});
+ specialConfig(api,settings,'roughing-the-kicker');
+ const pv={spot:-25,down:4,distance:10,possession:0};
+ c.rbLivePunt={started:101};c.gmldown=99;
+ let calls=0,cleaned=0;const rng=()=>{calls++;return 0;};
+ const res=api.resolveSpecialTeams(c,{kind:'punt',previous:pv,key:'punt:101',random:rng,beforeApply(cont,event){
+  cleaned++;assert.equal(event.id,'roughing-the-kicker');assert.equal(cont.rbLivePunt.started,101);cont.rbLivePunt=null;cont.gmlkicking=0;
+ }});
+ assert.equal(res.handled,true);assert.equal(res.rolled,true);assert.equal(res.event.id,'roughing-the-kicker');assert.equal(res.event.specialTeams,true);
+ assert.equal(calls,2);assert.equal(cleaned,1);
+ assert.equal(c.gmlscrimmage,-10);assert.equal(c.gmldown,1);assert.equal(c.gmlyards,10);assert.equal(c.gmlpossession,0);assert.equal(c.rbLivePunt,null);assert.equal(c.gmlkicking,0);
+ assert.equal(reforms(),1);assert.equal(ids.get('rbe-penalty-decision'),undefined);
+ const rec=records.at(-1);assert.equal(rec.kind,'penalty');assert.equal(rec.data.specialTeams,true);assert.equal(rec.data.accepted,true);assert.equal(rec.data.automatic,true);
+ const h=api.history(c).at(-1);assert.equal(h.id,'roughing-the-kicker');assert.equal(h.specialTeams,true);assert.equal(h.accepted,true);
+ // Same play key cannot roll again or enforce twice.
+ const count=records.length,beforeCalls=calls;
+ const dup=api.resolveSpecialTeams(c,{kind:'punt',previous:pv,key:'punt:101',random:rng});
+ assert.equal(dup.handled,false);assert.equal(dup.duplicate,true);assert.equal(calls,beforeCalls);assert.equal(reforms(),1);assert.equal(records.length,count);
+});
+
+test('punt and field-goal rule filters keep each phase to its own special-teams fouls',()=>{
+ const {api,c,settings}=liveBoot({controller:{gmlpossession:0,gmlhuman_team:0,gmldown:4,gmlscrimmage:-25,gmlsnaps:12}});
+ const pv={spot:-25,down:4,distance:10,possession:0};
+ specialConfig(api,settings,'kickoff-out-of-bounds');
+ let result=api.resolveSpecialTeams(c,{kind:'punt',previous:pv,key:'punt:filter-oob',random:()=>0});
+ assert.equal(result.handled,false);assert.equal(result.event,null);
+ specialConfig(api,settings,'fair-catch-interference');
+ result=api.resolveSpecialTeams(c,{kind:'kick-return',previous:{spot:-20,down:1,distance:10,possession:1},key:'return:filter-fc',random:()=>0});
+ assert.equal(result.handled,false);assert.equal(result.event,null);
+ specialConfig(api,settings,'holding-st');
+ result=api.resolveSpecialTeams(c,{kind:'punt',previous:pv,key:'punt:filter-hold',random:()=>0});
+ assert.equal(result.handled,true);assert.equal(result.event.id,'holding-st');
+ assert.equal(c.gmlscrimmage,-35);assert.equal(c.gmldown,4);assert.equal(c.gmlyards,20);assert.equal(c.gmlpossession,0);
+});
+
+test('live field-goal special-teams draw enforces without awarding points or double rolling',()=>{
+ const {api,c,settings,records,reforms,ids}=liveBoot({controller:{gmlpossession:0,gmlhuman_team:0,gmldown:4,gmlscrimmage:-25,gmlyards:5,gmlsnaps:3,gmlkicking:1},ball:{gmlstate:2}});
+ specialConfig(api,settings,'roughing-the-kicker');
+ const pv={spot:-25,down:4,distance:5,possession:0};
+ const scoreBefore=[...c.gmlteam_score],clockBefore=[c.gmlminutes,c.gmlseconds];
+ let calls=0;const rng=()=>{calls++;return 0;};
+ // A live kick must not be rolled by liveTick; only the special-teams resolver rolls it.
+ assert.equal(api.liveTick(c,rng),null);assert.equal(calls,0);
+ let cleaned=0;
+ const res=api.resolveSpecialTeams(c,{kind:'field-goal',previous:pv,key:'fg:1',random:rng,beforeApply(cont){cleaned++;cont.gmlkicking=0;}});
+ assert.equal(res.handled,true);assert.equal(res.event.id,'roughing-the-kicker');assert.equal(calls,2);assert.equal(cleaned,1);
+ assert.equal(c.gmlscrimmage,-10);assert.equal(c.gmldown,1);assert.equal(c.gmlyards,10);assert.equal(c.gmlpossession,0);assert.equal(c.gmlkicking,0);
+ assert.deepEqual(c.gmlteam_score,scoreBefore);assert.deepEqual([c.gmlminutes,c.gmlseconds],clockBefore);
+ assert.equal(reforms(),1);assert.equal(ids.get('rbe-penalty-decision'),undefined);
+ const rec=records.at(-1);assert.equal(rec.data.specialTeams,true);assert.equal(rec.data.accepted,true);assert.equal(rec.data.automatic,true);
+ assert.equal(api.history(c).at(-1).id,'roughing-the-kicker');
+});
+
+test('running into the kicker on a field goal enforces five yards without an automatic first down',()=>{
+ const {api,c,settings,records,reforms}=liveBoot({controller:{gmlpossession:1,gmlhuman_team:0,gmldown:4,gmlscrimmage:-25,gmlyards:10,gmlsnaps:4,gmlkicking:1}});
+ specialConfig(api,settings,'running-into-kicker');
+ const res=api.resolveSpecialTeams(c,{kind:'field-goal',previous:{spot:-25,down:4,distance:10,possession:1},key:'fg:running',random:()=>0,beforeApply(cont){cont.gmlkicking=0;}});
+ assert.equal(res.handled,true);assert.equal(res.event.id,'running-into-kicker');assert.equal(res.event.automaticFirstDown,false);assert.equal(res.event.firstDown,false);
+ assert.equal(c.gmlscrimmage,-20);assert.equal(c.gmldown,4);assert.equal(c.gmlyards,5);assert.equal(c.gmlpossession,1);
+ assert.equal(reforms(),1);assert.equal(records.at(-1).data.accepted,true);assert.equal(api.history(c).at(-1).id,'running-into-kicker');
+});
+
+test('kick-return special-teams draw enforces holding from the return spot once',()=>{
+ const {api,c,settings,records,reforms,ids}=liveBoot({controller:{gmlpossession:1,gmlhuman_team:0,gmldown:1,gmlscrimmage:-20,gmlyards:10,gmlsnaps:15,gmlkicking:0}});
+ specialConfig(api,settings,'holding-st');
+ const pv={spot:-20,down:1,distance:10,possession:1};
+ let calls=0,cleaned=0;const rng=()=>{calls++;return 0;};
+ const res=api.resolveSpecialTeams(c,{kind:'kick-return',previous:pv,key:'return:1',random:rng,beforeApply(cont){cleaned++;cont.gmlkicking=0;}});
+ assert.equal(res.handled,true);assert.equal(res.event.id,'holding-st');assert.equal(res.event.specialTeams,true);assert.equal(calls,2);assert.equal(cleaned,1);
+ assert.equal(c.gmlscrimmage,-30);assert.equal(c.gmldown,1);assert.equal(c.gmlyards,20);assert.equal(c.gmlpossession,1);assert.equal(c.gmlkicking,0);
+ assert.equal(reforms(),1);assert.equal(ids.get('rbe-penalty-decision'),undefined);
+ const rec=records.at(-1);assert.equal(rec.data.specialTeams,true);assert.equal(rec.data.accepted,true);assert.equal(rec.data.automatic,true);
+ assert.equal(api.history(c).at(-1).id,'holding-st');
+ const before=records.length,callsBefore=calls;
+ const dup=api.resolveSpecialTeams(c,{kind:'kick-return',previous:pv,key:'return:1',random:rng});
+ assert.equal(dup.duplicate,true);assert.equal(calls,callsBefore);assert.equal(reforms(),1);assert.equal(records.length,before);
+});
+
+test('special-teams resolver is skipped online, disabled, in practice and for CFL without rolling',()=>{
+ for(const opts of [{online:true},{controller:{rbExpansionSandbox:true}},{root:{global:{gmlgamepractice:4}}},{controller:{rbCFL:true}}]){
+  const {api,c,settings}=liveBoot(opts);specialConfig(api,settings,'roughing-the-kicker');
+  let calls=0;const res=api.resolveSpecialTeams(c,{kind:'field-goal',previous:{spot:-25,down:4,distance:5,possession:0},key:'skip:'+Math.random(),random:()=>{calls++;return 0;}});
+  assert.equal(res.handled,false);assert.equal(calls,0);assert.equal(c.gmlscrimmage,-25);
+ }
+ const {api,c,reforms,settings}=liveBoot();settings.set({enabled:false});let calls=0;
+ const res=api.resolveSpecialTeams(c,{kind:'punt',previous:{spot:-25,down:4,distance:10,possession:0},key:'disabled',random:()=>{calls++;return 0;}});
+ assert.equal(res.handled,false);assert.equal(calls,0);assert.equal(reforms(),0);
+});
+
+test('kickoff out-of-bounds bridge still records without engine enforcement or double roll',()=>{
+ const {api,c,settings,records,reforms,ids}=liveBoot({controller:{gmlpossession:0,gmlhuman_team:0,gmldown:99,gmlkicking:3,gmlscrimmage:-15},ball:{gmlstate:8}});
+ specialConfig(api,settings,'kickoff-out-of-bounds');
+ const before={spot:c.gmlscrimmage,down:c.gmldown,yards:c.gmlyards,score:[...c.gmlteam_score]};
+ let calls=0;const rng=()=>{calls++;return 0;};
+ const engine=api.resolveSpecialTeams(c,{kind:'kick-return',previous:{spot:-15,down:1,distance:10,possession:0},key:'kickoff:oob-bridge',random:rng});
+ assert.equal(engine.handled,false);assert.equal(engine.event,null);assert.equal(calls,2); // rolled once, no eligible rule
+ assert.equal(c.gmlscrimmage,before.spot);assert.equal(c.gmldown,before.down);assert.equal(c.gmlyards,before.yards);assert.equal(reforms(),0);assert.equal(records.length,0);
+ const bridge=api.recordSpecialTeamsFoul('kickoff-out-of-bounds',c,{fieldSpot:-15,down:1,distance:10,possession:1,resultText:'Kickoff out of bounds. Receiving team awarded the ball at its own 35.'});
+ assert.ok(bridge);assert.equal(bridge.recordedOnly,true);assert.equal(records.length,1);assert.equal(records[0].data.specialTeams,true);assert.equal(records[0].data.recordedOnly,true);
+ assert.equal(api.history(c).at(-1).id,'kickoff-out-of-bounds');assert.equal(reforms(),0);assert.ok(ids.get('rbe-live-flag'));
+ assert.equal(c.gmlscrimmage,before.spot);assert.equal(c.gmldown,before.down);assert.equal(c.gmlyards,before.yards);
+});
+
+test('goal-line and touchdown-spot kick returns normalize distance and can enforce',()=>{
+ const {api,c,settings,reforms}=liveBoot({controller:{gmlpossession:1,gmlhuman_team:0,gmlscrimmage:45,gmldown:1,gmlyards:5,gmlsnaps:16,gmlkicking:0}});
+ specialConfig(api,settings,'holding-st');
+ let res=api.resolveSpecialTeams(c,{kind:'kick-return',previous:{spot:45,down:1,distance:10,possession:1},key:'return-goal-45',random:()=>0,beforeApply(cont){cont.gmlkicking=0;}});
+ assert.equal(res.handled,true);assert.equal(res.event.id,'holding-st');
+ assert.equal(c.gmlscrimmage,35);assert.equal(c.gmlyards,15);assert.equal(c.gmldown,1);assert.equal(c.gmlpossession,1);assert.equal(reforms(),1);
+ const b=liveBoot({controller:{gmlpossession:1,gmlhuman_team:0,gmlscrimmage:49,gmldown:1,gmlyards:1,gmlsnaps:17,gmlkicking:0}});
+ specialConfig(b.api,b.settings,'holding-st');
+ res=b.api.resolveSpecialTeams(b.c,{kind:'kick-return',previous:{spot:49,down:1,distance:10,possession:1},key:'return-td-49',random:()=>0});
+ assert.equal(res.handled,true);assert.equal(res.event.id,'holding-st');
+ assert.equal(b.c.gmlscrimmage,39);assert.equal(b.c.gmlyards,11);assert.equal(b.c.gmldown,1);assert.equal(b.c.gmlpossession,1);assert.equal(b.reforms(),1);
+});
+
+test('special-teams accepted penalty restores player stats credited during the kick',()=>{
+ const player={gmlpmap:{stat_return_attempts:0,stat_return_yards:0,stat_return_longest:0,stat_tackles:2}};
+ const ds={ds_map_exists:(m,k)=>Object.prototype.hasOwnProperty.call(m,k),ds_map_find_value:(m,k)=>m[k],
+  ds_map_set:(m,k,v)=>{m[k]=v;},ds_map_delete:(m,k)=>{delete m[k];}};
+ const {api,c,settings,ball,reforms}=liveBoot({controller:{gmlpossession:0,gmlhuman_team:0,gmldown:4,gmlscrimmage:-25,gmlyards:10,gmlsnaps:22,gmlkicking:0},
+  root:{YYASSET_REF:id=>id,GetWithArray:key=>key===0x6c?[player]:[],...ds}});
+ specialConfig(api,settings,'roughing-the-kicker');
+ const tx={started:555,kickingTeam:0,receivingTeam:1,spot:-25};
+ c.rbLivePunt=tx;c.gmldown=99;ball.gmlstate=3;
+ assert.equal(api.liveTick(c,()=>0.99),null); // observes the kick start and snapshots stats; no penalty roll
+ player.gmlpmap.stat_return_attempts=1;player.gmlpmap.stat_return_yards=20;player.gmlpmap.stat_return_longest=20;player.gmlpmap.stat_tackles=3;
+ const res=api.resolveSpecialTeams(c,{kind:'punt',previous:{spot:-25,down:4,distance:10,possession:0},key:'punt:555:0:-25',random:()=>0,beforeApply(cont){cont.rbLivePunt=null;}});
+ assert.equal(res.handled,true);assert.equal(res.event.id,'roughing-the-kicker');
+ assert.equal(player.gmlpmap.stat_return_attempts,0);assert.equal(player.gmlpmap.stat_return_yards,0);assert.equal(player.gmlpmap.stat_return_longest,0);assert.equal(player.gmlpmap.stat_tackles,2);
+ assert.equal(res.record.statsRestored,true);assert.equal(reforms(),1);
+});
+
+test('special-teams resolver checks support before rolling or native cleanup',()=>{
+ const {api,c,settings}=liveBoot({controller:{gmlpossession:0,gmlhuman_team:0,gmldown:4,gmlscrimmage:-25,gmlsnaps:23,gmlkicking:1,rbCpuTwoPointLive:true}});
+ specialConfig(api,settings,'roughing-the-kicker');
+ let calls=0,cleaned=0;
+ let res=api.resolveSpecialTeams(c,{kind:'field-goal',previous:{spot:-25,down:4,distance:5,possession:0},key:'cpu-two-point',random:()=>{calls++;return 0;},beforeApply(){cleaned++;}});
+ assert.equal(res.handled,false);assert.equal(res.rolled,false);assert.equal(calls,0);assert.equal(cleaned,0);assert.equal(c.gmlscrimmage,-25);
+ const b=liveBoot({controller:{gmlpossession:0,gmlhuman_team:0,gmldown:4,gmlscrimmage:-25,gmlsnaps:24,gmlkicking:1}});
+ specialConfig(b.api,b.settings,'roughing-the-kicker');delete b.root.gml_Script_s_set_up_play;
+ res=b.api.resolveSpecialTeams(b.c,{kind:'field-goal',previous:{spot:-25,down:4,distance:5,possession:0},key:'no-setup',random:()=>{calls++;return 0;},beforeApply(){cleaned++;}});
+ assert.equal(res.handled,false);assert.equal(res.rolled,false);assert.equal(calls,0);assert.equal(cleaned,0);assert.equal(b.c.gmlscrimmage,-25);
+});
+
+test('CPU live reform failure clears pending state so the next snap can roll once',()=>{
+ const {api,c,root,ball,ids,records}=liveBoot({controller:{gmlpossession:1,gmlhuman_team:0,gmlsnaps:30},ball:{gmlstate:2}});
+ let calls=0;const rng=()=>{calls++;return 0;};
+ let event=api.liveTick(c,rng);assert.ok(event);assert.equal(calls,2);
+ const setup=root.gml_Script_s_set_up_play;root.gml_Script_s_set_up_play=()=>{throw new Error('setup failed');};
+ ball.gmlstate=4;
+ assert.ok(api.liveTick(c,rng)); // automatic attempt fails: no prompt, state cleared
+ assert.equal(api.livePending(c),false);assert.equal(ids.get('rbe-penalty-decision'),undefined);assert.equal(records.length,0);
+ root.gml_Script_s_set_up_play=setup;
+ c.gmlsnaps=31;c.gmlscrimmage=-30;c.gmldown=2;c.gmlyards=10;c.gmlteam_score=[7,3];c.gmlminutes=4;c.gmlseconds=30;ball.gmlstate=2;
+ const next=api.liveTick(c,rng);assert.ok(next);assert.equal(next.id,'offensive-holding');assert.equal(calls,4);assert.equal(api.livePending(c),true);
+});
+
+test('special teams can draw common personal fouls on returns',()=>{
+ const {api,c,settings}=liveBoot({controller:{gmlpossession:1,gmlhuman_team:0,gmlscrimmage:-20,gmldown:1,gmlyards:10,gmlsnaps:40,gmlkicking:0}});
+ specialConfig(api,settings,'face-mask');
+ const res=api.resolveSpecialTeams(c,{kind:'kick-return',previous:{spot:-20,down:1,distance:10,possession:1},key:'return-facemask',random:()=>0});
+ assert.equal(res.handled,true);assert.equal(res.event.id,'face-mask');assert.equal(res.event.specialTeams,true);
+ assert.equal(c.gmlscrimmage,-5);assert.equal(c.gmldown,1);assert.equal(c.gmlyards,10);assert.equal(c.gmlpossession,1);
+});
+
+test('live special-teams patch markers and kickoff OOB bridge are present in the built game',{skip:!process.env.RBU_GAME_DIR},()=>{
+ const dir=process.env.RBU_GAME_DIR+'/js/';
+ const core=readFileSync(dir+'p797e7dd6b3258113143cb5c05b855c3a5586fbffad568d4c4b0789d99ab3fc98.js','utf8');
+ const punt=readFileSync(dir+'p5db43cb599862baefc23c14f5ba7bc8545bb50c9791e17f59071330acc49a23e.js','utf8');
+ const kick=readFileSync(dir+'p506fdb843a6599f0ac55b881f155bf25102065ab0ea61919fb99367b165fc48f.js','utf8');
+ assert.equal((core.match(/RBU special teams: atomic/g)||[]).length,3);
+ assert.equal((punt.match(/RBU special teams: atomic/g)||[]).length,1);
+ assert.match(core,/kind:'field-goal'/);assert.match(core,/kind:'kick-return'/);
+ assert.match(core,/distance:Math\.min\(10,Math\.max\(1,50-rbKickSpot\)\)/);
+ assert.match(core,/distance:Math\.min\(10,Math\.max\(1,50-rbKrtSpot\)\)/);
+ assert.match(core,/rbKickBallState !== 8 && rbKickBallState !== 20/);
+ assert.match(punt,/kind:'punt'/);assert.match(punt,/rbFairCatch && !tx.rbFairCatchDone/);
+ assert.match(kick,/recordSpecialTeamsFoul\('kickoff-out-of-bounds'/);
 });
