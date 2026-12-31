@@ -1,23 +1,30 @@
 # CURRENT_TASK.md
 
-Last updated: 2026-12-29
+Last updated: 2026-12-31
 Branch: main
-Latest verified live build: a614d2f8486803d32d141af1a1ba67a498d9475d (release 0.8.0)
+Release: 0.15.0 (integration inventory: `docs/INTEGRATION-INVENTORY-2026-12-31.md`)
 
 ## Current task
-Historic Moments catalog expansion and exhibition auto setup (in progress).
 
-## Next priorities (in order)
-1. Historic Moments: exact score/clock/down/distance/field-position injection remains BLOCKED on native engine property reference. Auto setup now applies teams and season where roster data exists; target state is shown in the preview bar.
-2. Indoor practice facility pixel art (Phase C1) — needs engine/asset work.
-3. Recruiting overhaul: connect recruiting actions to real native state and tests.
-4. NFL historical roster pipeline: 800 datasets (Phase B2) — needs data engineering.
-5. In-game playbook and custom play creator (Phase C2/C3).
-6. QB movement and throwing on the run (Phase C4).
-7. Interactive World View expansion + stadium economy (Phase D).
-8. Settings audit: every setting changes real behavior.
+V0.15.0 integration batch: merged newer `origin/main` work, kept the local X-Factor overlay, longer quarters, QWERTY names and live penalty follow-through, and added speech-only name normalization in commentary.
+
+## Verified in this batch
+
+- No new uploaded commentary audio, images or game packs were found in the workspace or on `origin/main`.
+- `origin/main` (six commits through `a47bb96`) merged into local `main` without conflicts.
+- Focused tests pass, including the new pronunciation regression test.
+- Generated `expansion/__pycache__/` removed.
+
+## Next priorities
+
+1. Native browser checklist for live X-Factor cards, penalties, Historic Moments and commentary timing.
+2. Obtain verified roster `Tone` sources for the 268 named players on 14 college teams that still have a blank tone. Do not infer tones from names.
+3. Browser and mobile tests for QWERTY name entry, longer quarters and broadcast packages.
+4. Complete verified historical season data and missing network presentation packages.
+5. Inspect Vitrilx `.rbcpack` only if its format and license become clear.
 
 ## Notes
-- Browser automation is unavailable; no E2E or visual tests run.
-- 11 loader tests skip without RBU_GAME_DIR.
-- Menu music remains postponed.
+
+- Historic Moments already inject teams, rosters, score, quarter, clock, down, distance, field position, possession, timeouts and phase. Do not treat this as blocked.
+- `docs/KNOWN-ISSUES.md` and `docs/INTEGRATION-INVENTORY-2026-12-31.md` are the current gap references.
+- Tests that need a built game directory still skip without `RBU_GAME_DIR`.

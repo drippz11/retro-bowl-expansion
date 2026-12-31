@@ -112,3 +112,23 @@ test('robotic and legacy novelty voices are rejected, and every network has a se
  assert.notEqual(a.analystLine('espn','score',{team:'Georgia'}),a.analystLine('cbs','score',{team:'Georgia'}));
  assert.ok(a.analystLine('fox','score',{team:'Georgia',player:'Gunner Stockton'}).length>0);
 });
+
+test('spoken calls normalize names and football abbreviations while event text stays unchanged',()=>{
+ let now=10000;const calls=[],events=[];
+ const voices=['Natural English Ryan','Natural English Andrew'].map(name=>({name,lang:'en-US',localService:true}));
+ const root={RBUClassicBroadcast:{getStyle:()=> 'espn'},performance:{now:()=>now},ds_map_find_value:(m,k)=>m?.[k],speechSynthesis:{getVoices:()=>voices,speak:u=>calls.push(u),cancel(){}},SpeechSynthesisUtterance:class{constructor(text){this.text=text}},RBUBroadcastEvents:{recordCall:e=>events.push(e)},addEventListener(){}};
+ runInNewContext(readFileSync(new URL('./stat-commentary.js',import.meta.url),'utf8'),{window:root});
+ const a=root.RBUStatCommentary;
+ assert.equal(a.speechText('St. Brown and A.J. Green Jr. vs. LSU'),'Saint Brown and A J Green Junior versus L S U');
+ assert.equal(a.speechText('Robert Griffin III threw for 300 yards.'),'Robert Griffin Three threw for 300 yards.');
+ assert.equal(a.speechText('Ohio State at Penn State'),'Ohio State at Penn State');
+ assert.equal(a.speechText('Penn St. hosts Ohio St. today'),'Penn State hosts Ohio State today');
+ assert.equal(a.speechText('John Smith Sr. at Mt. Union and Ft. Worth'),'John Smith Senior at Mount Union and Fort Worth');
+ assert.equal(a.speechText('Robert Griffin II and Eli Manning IV'),'Robert Griffin Two and Eli Manning Four');
+ const c={gmlpossession:0,gmldown:1,gmlkicking:0,gmlteam:[{name:'Georgia'},{name:'GT'}],gmlteam_score:[14,10],gmlquarter:4,gmlminutes:1,gmlseconds:30,gmlx_scrim:80,gmldrivedir:1},b={gmlstate:6,x:100,gmlxdead:100},holder={gmlpmap:{fname:'A.J.',lname:'Green Jr.'},gmloffense:1,gmlposition:2};
+ assert.equal(a.nativeCall(['td1'],c,b,holder,{},()=>a.interrupt(),2),true);
+ assert.match(calls.at(-1).text,/A J Green Junior/);assert.doesNotMatch(calls.at(-1).text,/A\.J\.|Jr\./);
+ assert.match(events.at(-1).line,/A\.J\. Green Jr\./);
+ assert.equal(a.pregame('Ohio St. vs. Penn St. with A.J. Green Jr.','espn'),true);
+ assert.equal(calls.at(-1).text,'Ohio State versus Penn State with A J Green Junior');
+});

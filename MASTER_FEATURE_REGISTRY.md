@@ -24,13 +24,15 @@ Updated: 2026-12-31
 - Player Attributes: Partially Functional
 - Trench Warfare: Not Started
 - Special Teams: Partially Functional — live CPU punts to the human returner now support fair catch (button or F key) that ends the play at the catch spot; unit tests and the built live-punt patch check pass. Native browser test pending.
-- Penalties: Partially Functional — offline live human offense supports pre-snap false start/encroachment/delay of game plus live-ball holding, pass interference, illegal formation, illegal block in the back, roughing the passer and automatic intentional grounding (loss of down, fourth-down turnover on downs). Reviewable flags support coach challenges and automatic booth reviews (final minutes, scoring plays, turnovers) with timeout and extra-challenge rules. Settings and unit tests exist; native browser test pending. CPU-offense live penalties and era-specific enforcement remain open.
+- Penalties: Partially Functional — offline live human and CPU offense support pre-snap and live-ball flags through one penalty engine. Accept/decline, offsetting fouls, automatic first downs, loss of down, nullified-touchdown score/clock/stat restoration, league and era enforcement, and live punt/field-goal/kick-return special-teams resolution are wired and unit-tested. Native browser checklist and the on-field targeting disqualification flow remain open.
+- Quarter length: Tested — 1, 2, 3, 5, 7, 10, 12 and 15 minute options in native Options and Exhibition, with the morale scale and save validation updated. Unit tests pass; a full 15-minute match was not played.
+- X-Factor broadcast cards: Implemented and unit-tested — five match-owned roles, cards, markers, Vision hold control, roster picker and native skin-tone portraits. Live browser match check remains open.
 - Weather: Partially Functional
 - Fatigue/Injuries: Partially Functional
 
 ## Presentation
 - Broadcast Networks: Partially Functional
-- Commentary: Partially Functional
+- Commentary: Partially Functional — network-specific booth voices, analyst follow-ups, player-name recognition, event feed and speech-only name normalization are unit-tested; live browser listening and timing checks remain open
 - Stadium Atmosphere: Partially Functional
 - Pregame/Halftime/Postgame: Partially Functional
 - Replays: Not Started — officiating review decisions exist, but no video replay playback yet.
@@ -73,8 +75,7 @@ Updated: 2026-12-31
 - Championship Media Week: Not Started
 - Championship Celebrations: Not Started
 
-## Football Television & Special Events
-- College GameDay: Not Started
+## Football Television & Special Events (additional shows)
 - College Football Final: Not Started
 - Heisman Ceremony: Not Started
 - College Football Awards Show: Not Started

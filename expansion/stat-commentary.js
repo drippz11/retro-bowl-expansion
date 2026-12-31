@@ -71,6 +71,28 @@
  let speakingMode='',speakingProfile='',speakingRole='',pendingFollowUp=null;
  const nameUses=new Map(),surnames=new Map();
  function surname(full){const parts=String(full).trim().split(/\s+/);if(parts.length>1&&/^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(parts.at(-1)))parts.pop();return parts.length>1?parts.at(-1):String(full);}
+ // Speak names naturally without changing the on-screen or event-feed text:
+ // "Jr." becomes "Junior", "A.J." becomes "A J", "St. Brown" becomes
+ // "Saint Brown" and football abbreviations are spelled out for the voice.
+ const spokenAbbr={LSU:'L S U',USC:'U S C',UCLA:'U C L A',UCF:'U C F',BYU:'B Y U',TCU:'T C U',SMU:'S M U',UTEP:'U T E P',UTSA:'U T S A',UNLV:'U N L V',NCAA:'N C A A',FCS:'F C S',FBS:'F B S',CFP:'C F P',NFL:'N F L',HBCU:'H B C U',MVP:'M V P',UFL:'U F L',CFL:'C F L'};
+ const stateSt=/\b(Ohio|Penn|Utah|Boise|Fresno|San Diego|Oklahoma|Kansas|Michigan|Iowa|Arizona|Washington|Oregon|Colorado|Ball|Jacksonville|Appalachian|Texas|Florida|Georgia|Mississippi|Tennessee|Troy|Middle Tennessee|New Mexico|North Carolina|South Carolina|South Dakota|North Dakota|Montana|Portland|Sacramento|Kennesaw|Weber|Idaho|Illinois|Indiana|Murray|Austin Peay|Sam Houston|McNeese|Northwestern|Youngstown|Delaware|Norfolk|Morgan) St\./g;
+ function speechText(line){
+  let out=String(line||'');
+  for(const [name,letters] of Object.entries(spokenAbbr))out=out.replace(new RegExp('\\b'+name+'\\b','g'),letters);
+  return out
+   .replace(stateSt,(_,name)=>name+' State')
+   .replace(/\bSt\.\s+(?=[A-Z])/g,'Saint ')
+   .replace(/\bMt\.\s+(?=[A-Z])/g,'Mount ')
+   .replace(/\bFt\.\s+(?=[A-Z])/g,'Fort ')
+   .replace(/\bvs\.(?=\s|$)/gi,'versus')
+   .replace(/\bJr\.?(?=\s|$|[,;:!?])/g,'Junior')
+   .replace(/\bSr\.?(?=\s|$|[,;:!?])/g,'Senior')
+   .replace(/\bIII\b/g,'Three')
+   .replace(/\bII\b/g,'Two')
+   .replace(/\bIV\b/g,'Four')
+   .replace(/\b([A-Z])\.(?=[A-Z]\.)/g,'$1 ')
+   .replace(/\b([A-Z])\.(?=\s|$|[,;:!?])/g,'$1');
+ }
  function mixNames(line,candidates,commit=true){
   let out=line;
   for(const full of new Set(candidates.filter(n=>typeof n==='string'&&n.trim()&&n.includes(' ')).sort((a,b)=>b.length-a.length))){
@@ -158,7 +180,7 @@
   }
   if(!root.speechSynthesis||typeof root.SpeechSynthesisUtterance!=='function')return false;
   try{
-   const u=new root.SpeechSynthesisUtterance(line);u.lang='en-US';u.volume=.85;
+   const u=new root.SpeechSynthesisUtterance(speechText(line));u.lang='en-US';u.volume=.85;
    const profile=recordingProfile;
    const style=crewProfiles[profile]||crewProfiles.espn;u.rate=style[0];u.pitch=style[1];
    if(live){const energy=intensity(current);u.rate*=.92+energy*.23;u.pitch*=.85+energy*.35;u.volume=.65+energy*.35;}
@@ -492,7 +514,7 @@
   try{if(root.speechSynthesis&&typeof root.SynthesisUtterance==='function'&&typeof root.speechSynthesis.speak==='function'){const u=new root.SynthesisUtterance(line);u.lang='en-US';u.volume=.85;root.speechSynthesis.speak(u);}}catch(_){}
   return rec;
  }
- root.RBUStatCommentary={registerRecording,recordingFor,observe,interrupt,nativeEvent,nativeCall,playerName,gamebreakerCall,gamebreakerCalls:()=>gamebreakerCalls.slice(),scoringPlay(c,side){return c===eventController&&scoringSnapshot?.side===side&&root.performance.now()-scoringSnapshot.at<6000?{...scoringSnapshot}:null;},capturePlayer(controller,player,name){if(typeof name==='string'&&name.trim()&&player?.gmloffense)namedPlayer={controller,player,name:name.trim().slice(0,80),at:root.performance.now()};},pregame(line,profile,studioKey){const S=root.rbuCommentary||{};if(S.cur)return false;interrupt(true);return speak(line,S,root.performance.now(),profile,true,false,true,2,'studio');},setEnabled(v){enabled=!!v;},crewProfiles,boothPreference,analystBank,activeNetwork,selectVoice,selectAnalyst,isMaleVoice,isRoboticVoice,naturalVoice,analystLine,mixNames,intensity,snapshot(){return totals?totals.map(x=>({...x})):null;}};
+ root.RBUStatCommentary={registerRecording,recordingFor,observe,interrupt,nativeEvent,nativeCall,playerName,speechText,gamebreakerCall,gamebreakerCalls:()=>gamebreakerCalls.slice(),scoringPlay(c,side){return c===eventController&&scoringSnapshot?.side===side&&root.performance.now()-scoringSnapshot.at<6000?{...scoringSnapshot}:null;},capturePlayer(controller,player,name){if(typeof name==='string'&&name.trim()&&player?.gmloffense)namedPlayer={controller,player,name:name.trim().slice(0,80),at:root.performance.now()};},pregame(line,profile,studioKey){const S=root.rbuCommentary||{};if(S.cur)return false;interrupt(true);return speak(line,S,root.performance.now(),profile,true,false,true,2,'studio');},setEnabled(v){enabled=!!v;},crewProfiles,boothPreference,analystBank,activeNetwork,selectVoice,selectAnalyst,isMaleVoice,isRoboticVoice,naturalVoice,analystLine,mixNames,intensity,snapshot(){return totals?totals.map(x=>({...x})):null;}};
  // Warm up the browser voice inventory and unlock speech on user interaction.
  root.speechSynthesis?.getVoices();
  function unlockSpeech(){try{const synth=root.speechSynthesis;if(!synth)return;synth.getVoices();if(synth.paused)synth.resume();}catch(_){}}

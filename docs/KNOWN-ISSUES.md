@@ -1,15 +1,15 @@
 # Known issues
 
-Updated: 2026-12-29
+Updated: 2026-12-31
 
 ## P2 — Moderate
 
-- **Broadcast event feed needs narrator audio on.** Full event recording is called from `stat-commentary.js` `nativeCall`, which native commentary only calls after its narrator enabled check. The feed can miss events when narrator audio is off. The event observer still runs separately. Fix: add a silent record-only path from the native commentary patch.
 - **Unsupported browser speech blocks spoken calls.** If the browser has no speech synthesis and no registered audio clip, calls cannot be spoken. The event feed still records commentary-backed events after the audit fix. Native recorded announcer audio may still play through native code.
 
 ## P3 — Minor and verification gaps
 
-- **Eleven tests skip without a built game directory.** `coach-roster-preview.test.mjs`, `coach-tools.test.mjs` and `historical-loader.test.mjs` need `RBU_GAME_DIR`. The build workflow runs them, but plain local runs skip them.
+- **Tests that need a built game directory skip without `RBU_GAME_DIR`.** `coach-roster-preview.test.mjs`, `coach-tools.test.mjs`, `historical-loader.test.mjs` and other native-hook tests need `RBU_GAME_DIR`. The build workflow runs them, but plain local runs skip them.
+- **X-Factor overlay and live penalties still need native browser checks.** Unit and source tests pass; a live match has not verified every visual, timing and penalty path.
 - **No browser E2E results in this audit.** The cloud browser was unavailable. Menus, touch controls, mobile layout, reload persistence and performance traces were not checked.
 - **No full franchise or career playthrough was done in this audit.** Season rollover, historical 2009 rules, recruiting classes and long-run simulation remain unverified by direct play.
 - **Historical roster coverage is incomplete.** No season is certified complete. Rosters keep preview labels. Six official D-II school-seasons miss a P or K in the generated coverage report. See `HISTORICAL-DATA-COVERAGE.md`.
@@ -26,3 +26,6 @@ Updated: 2026-12-29
 ## Fixed in this batch
 
 - Event feed dropped events when `speechSynthesis` was absent. Fixed in `stat-commentary.js` and covered by a new test in `broadcast-event-data.test.mjs`.
+- Event recording now runs even when commentary audio is off: the native commentary patch calls `nativeCall` with `audioOn` before its enabled check, and `broadcast-event-data.test.mjs` covers the record-only path.
+- Commentary speech now normalizes suffixes, initials, `St.`/`Mt.`/`Ft.`, `vs.` and football abbreviations for the voice only. Covered in `stats-voices.test.mjs`.
+- Historic Moments exact state injection is implemented and tested in `historical-moments.test.mjs`; stale notes calling it blocked were corrected in `docs/CURRENT_TASK.md`.

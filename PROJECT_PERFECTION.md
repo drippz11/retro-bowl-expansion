@@ -2,6 +2,8 @@
 
 Updated: 2026-12-31
 
+V0.15.0 merges newer upstream work and adds tested X-Factor broadcast cards, longer quarter options, QWERTY name entry, live penalty follow-through and speech-only name normalization in commentary. Native browser gameplay checks for the newest cards and penalties remain open. See `docs/INTEGRATION-INVENTORY-2026-12-31.md`.
+
 V0.14.0 ships a tested longevity and sharing slice: Football Eras entry hub with real rule/archive links, custom Playbook Designer schemes wired to CPU play calling, offline validated Community Hub share codes, and Game Studio PNG posters. Full historical franchise saves, route-level play design, online community features, gameplay capture and replay tools, plus the other listed longevity features, remain open.
 
 V0.13.0 ships a tested first slice of Player Identity, Gamebreakers and Football Intelligence: 101-ability registry, six match-scoped Gamebreakers, functional native modifier hooks, tendencies, development traits, personalities, skill caps, confidence/fatigue/momentum, historical presets, settings presets and validated editor. Remaining items (full card tabs, scouting reveal, skill trees, chemistry, depth roles, film room, practice drills, Career/Coach progression, stadium HFA, season-specific historical variants) are still open.

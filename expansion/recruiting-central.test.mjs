@@ -100,7 +100,7 @@ test('recruiting central reads recruiting 2.0 state and wires real actions',()=>
  assert.ok(pages.includes('<script src="js/expansion-recruiting-v2.js"></script><script src="js/expansion-recruiting-central.js"></script>'),'recruiting 2.0 loads before recruiting central');
  assert.ok(pages.includes('RBU_GAME_DIR=site/retro-bowl-ultimate/game node --test expansion/recruiting-v2-native.test.mjs'));
  assert.ok(pages.includes('node --test expansion/recruiting-v2.test.mjs expansion/recruiting-central.test.mjs'));
- assert.ok(pages.includes("EXPANSION_RELEASE: '0.14.0'"));
+ assert.ok(pages.includes("EXPANSION_RELEASE: '0.15.0'"));
  const regression=readFileSync(new URL('../.github/workflows/expansion-tests.yml',import.meta.url),'utf8');
  assert.ok(regression.includes('node --test expansion/recruiting-v2.test.mjs expansion/recruiting-central.test.mjs'),'regression workflow runs Recruiting 2.0 tests');
 });
