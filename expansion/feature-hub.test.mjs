@@ -101,6 +101,22 @@ test('penalty settings are reachable from Explore Features',()=>{
  assert.equal(opened,1);assert.equal(body.children.length,0);
 });
 
+test('uploaded uniform and GameDay tools open from Explore Features',()=>{
+ const {root,hub,body}=setup();const opened=[];
+ root.RBUUniformDesigner={show(){opened.push('uniform');}};root.RBUCollegeGameDay={show(){opened.push('gameday');}};
+ hub.guide();
+ const uniform=body.find(e=>e.textContent==='OPEN UNIFORM DESIGNER');assert.ok(uniform);uniform.click();
+ assert.deepEqual(opened,['uniform']);assert.equal(body.children.length,0);
+ hub.guide();
+ const gameday=body.find(e=>e.textContent==='OPEN COLLEGE GAMEDAY');assert.ok(gameday);gameday.click();
+ assert.deepEqual(opened,['uniform','gameday']);assert.equal(body.children.length,0);
+ delete root.RBUUniformDesigner;hub.guide();
+ body.find(e=>e.textContent==='OPEN UNIFORM DESIGNER').click();
+ assert.ok(body.find(e=>e.textContent==='Uniform Designer is still loading. Try again shortly.'));
+ assert.ok(body.find(e=>e.className==='rbe-feature-hub').open);
+ hub.close();
+});
+
 test('real penalty settings dialog opens from the modal feature guide and closes cleanly',()=>{
  const {root,hub,body}=setup();run('expansion-penalty-system.js',root);
  hub.guide();body.find(e=>e.textContent==='OPEN PENALTIES').click();

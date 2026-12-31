@@ -1,6 +1,6 @@
 # Master Feature Registry
 
-Updated: 2026-12-30
+Updated: 2026-12-31
 
 ## Core Modes
 - Exhibition: Partially Functional
@@ -34,17 +34,17 @@ Updated: 2026-12-30
 
 ## Customization
 - TeamBuilder: Not Started
-- Uniform Designer: Not Started
+- Uniform Designer: Implemented (local saved presets, live preview, Creamsicle and Midnight Blackout presets; opened from Explore Features)
 - StadiumBuilder: Not Started
 - Roster Editor: Not Started
 - League Creator: Not Started
 - Rules Editor: Partially Functional
-- Save Management: Implemented but Untested
+- Save Management: Tested (named slots, validation, full local backup export and restore; backup controls in Trophy Room)
 
 ## Living Universe
 - Storyline Central: Implemented but Untested (foundation)
 - World View: Partially Functional
-- College GameDay: Not Started
+- College GameDay: Implemented (reads current stadium preview matchup, headgear prediction and local show segments; opened from Explore Features)
 - Recruiting 2.0: Implemented (regional pipelines, official visits, scholarship offers, hidden-potential scouting, NIL budgets, commitments and decommitments, Signing Day, transfer portal and era rules; real native pool state and native save field)
 - Draft War Room: Partially Functional
 
@@ -57,7 +57,7 @@ Updated: 2026-12-30
 - Playoff Probability Projections: Not Started
 
 ## Football Television & Special Events
-- College GameDay: Not Started
+- College GameDay: Implemented (reads current stadium preview matchup, headgear prediction and local show segments; opened from Explore Features)
 - College Football Final: Not Started
 - Heisman Ceremony: Not Started
 - College Football Awards Show: Not Started

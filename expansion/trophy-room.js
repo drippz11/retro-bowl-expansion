@@ -23,7 +23,9 @@ dialog.rbe-trophy{position:fixed;inset:0;margin:0;width:100%;height:100%;max-wid
 .rbe-trophy .card{padding:14px;background:#1a2033;border:1px solid #8393ac;box-shadow:3px 3px 0 #0c1426}
 .rbe-trophy .card h2{font-size:13px;margin:0 0 6px;color:#f4d28d}
 .rbe-trophy .card p{font-size:12px;margin:4px 0;color:#cfd8e6}
-.rbe-trophy input,.rbe-trophy select{width:100%;padding:8px;background:#0d1b2d;color:#fff;border:1px solid #a9b6ca;font:inherit;min-height:36px}
+.rbe-trophy input,.rbe-trophy select,.rbe-trophy textarea{width:100%;padding:8px;background:#0d1b2d;color:#fff;border:1px solid #a9b6ca;font:inherit;min-height:36px}
+.rbe-trophy textarea{font:12px monospace;min-height:76px;resize:vertical}
+.rbe-trophy .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .rbe-trophy .note{border-left:4px solid #ffb45e;background:#3b2518;padding:8px 10px;color:#ffe2b7;font-size:12px}
 `;doc.head.appendChild(st);}
  function close(){if(!panel)return;const old=panel;panel=null;try{if(old.open)old.close();}catch(_){}old.remove?.();}
@@ -38,6 +40,19 @@ dialog.rbe-trophy{position:fixed;inset:0;margin:0;width:100%;height:100%;max-wid
   }
   return out;
  }
+ function backup(shell){
+  const card=doc.createElement('div');card.className='card';card.style.marginTop='12px';
+  const h=doc.createElement('h2');h.textContent='SAVE BACKUP & TRANSFER';card.appendChild(h);
+  const p=doc.createElement('p');p.textContent='Export compatible game and Expansion save data into one code. Restore writes matching game keys and reloads the page. Other data on this browser origin is not included or changed.';card.appendChild(p);
+  const area=doc.createElement('textarea');area.rows=3;area.placeholder='Generate a backup code, or paste a saved backup code here.';area.setAttribute('aria-label','Save backup code');card.appendChild(area);
+  const row=doc.createElement('div');row.className='row';
+  const exp=doc.createElement('button');exp.type='button';exp.className='primary';exp.textContent='GENERATE EXPORT CODE';
+  const imp=doc.createElement('button');imp.type='button';imp.textContent='RESTORE SAVE FROM CODE';
+  const msg=doc.createElement('p');msg.setAttribute('role','status');msg.style.color='#ffe2b7';
+  exp.onclick=()=>{const api=root.RBUSaveManagement;if(!api?.exportAll){msg.textContent='Save backup is unavailable.';return;}const r=api.exportAll();if(!r.ok){msg.textContent=r.error==='empty-backup'?'No compatible game or Expansion save data was found.':'Could not create a backup code on this device.';return;}area.value=r.text;if(area.select)area.select();msg.textContent='Backup code ready with '+r.count+' saved items.';};
+  imp.onclick=()=>{const api=root.RBUSaveManagement;if(!api?.importAll){msg.textContent='Save restore is unavailable.';return;}const text=area.value.trim();if(!text){msg.textContent='Paste a backup code first.';return;}if(typeof root.confirm==='function'&&!root.confirm('Restore save data from this code and reload the game?'))return;const r=api.importAll(text);if(!r.ok){msg.textContent='That backup code is not valid.';return;}msg.textContent='Save data restored ('+r.count+' items). Reloading...';try{root.location?.reload?.();}catch(_){}};
+  row.append(exp,imp);card.append(row,msg);shell.appendChild(card);
+ }
  function render(){
   if(!panel)return;const shell=panel.querySelector('.shell');if(!shell)return;
   // rebuild body after header
@@ -51,6 +66,7 @@ dialog.rbe-trophy{position:fixed;inset:0;margin:0;width:100%;height:100%;max-wid
   const detail=doc.createElement('input');detail.placeholder='Season / opponent / score';form.appendChild(detail);
   const btn=doc.createElement('button');btn.className='primary';btn.textContent='RECORD';btn.onclick=()=>{const n=name.value.trim();if(!n)return;const list=load();list.push({name:n,detail:detail.value.trim(),type:'Championship',recordedAt:Date.now()});save(list);name.value='';detail.value='';render();};form.appendChild(btn);
   shell.appendChild(form);
+  backup(shell);
   const back=doc.createElement('button');back.textContent='BACK';back.onclick=close;shell.appendChild(back);
  }
  function open(){
