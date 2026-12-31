@@ -31,7 +31,7 @@ jobs:
       - run: node --test expansion/nfl-franchise.test.mjs
       - run: node --test expansion/world-view.test.mjs
       - run: node --test expansion/building-registry.test.mjs
-      - run: node --test expansion/recruiting-central.test.mjs
+      - run: node --test expansion/recruiting-v2.test.mjs expansion/recruiting-central.test.mjs
       - run: node --test expansion/career-settings.test.mjs
       - run: node --test expansion/broadcast-event-data.test.mjs
       - run: node --test expansion/historical-postseason.test.mjs

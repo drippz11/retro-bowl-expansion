@@ -96,9 +96,11 @@ test('recruiting central reads recruiting 2.0 state and wires real actions',()=>
  view.prospects['1'].offerStatus='ACCEPTED';view.nil.available=1100000;view.nil.used=100000;
  const s2=R.snapshot();assert.equal(s2.prospects.find(p=>p.name==='Alpha Recruit').offerStatus,'ACCEPTED');assert.equal(s2.nil.used,100000);
  const src=read('recruiting-central.js'),pages=readFileSync(new URL('../.github/workflows/pages.yml',import.meta.url),'utf8');
- for(const m of ['PIPELINES','NIL BUDGET','SIGNING DAY','REGIONAL PIPELINES','SIGNING DAY COMPLETE','RUN ','setBoard','offerScholarship','revokeOffer','nilOffer','withdrawNil','scoutProspect','bookVisit','cancelVisit','decommitProspect','runSigningDay','Hidden star grade','Commitment stability','NIL offers are off'])assert.ok(src.includes(m),m);
+ for(const m of ['PIPELINES','NIL BUDGET','SIGNING DAY','REGIONAL PIPELINES','SIGNING DAY COMPLETE','RUN ','setBoard','offerScholarship','revokeOffer','nilOffer','withdrawNil','scoutProspect','bookVisit','cancelVisit','decommitProspect','runSigningDay','Hidden star grade','Commitment stability','NIL offers are off','OFFER DAY: make your offer choices in the native signing screen','SIGNING DAY IS COMPLETE. RECRUITING ACTIONS ARE CLOSED UNTIL THE NEXT CLASS.'])assert.ok(src.includes(m),m);
  assert.ok(pages.includes('<script src="js/expansion-recruiting-v2.js"></script><script src="js/expansion-recruiting-central.js"></script>'),'recruiting 2.0 loads before recruiting central');
  assert.ok(pages.includes('RBU_GAME_DIR=site/retro-bowl-ultimate/game node --test expansion/recruiting-v2-native.test.mjs'));
  assert.ok(pages.includes('node --test expansion/recruiting-v2.test.mjs expansion/recruiting-central.test.mjs'));
  assert.ok(pages.includes("EXPANSION_RELEASE: '0.10.0'"));
+ const regression=readFileSync(new URL('../.github/workflows/expansion-tests.yml',import.meta.url),'utf8');
+ assert.ok(regression.includes('node --test expansion/recruiting-v2.test.mjs expansion/recruiting-central.test.mjs'),'regression workflow runs Recruiting 2.0 tests');
 });

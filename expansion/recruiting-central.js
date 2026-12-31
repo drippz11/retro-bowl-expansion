@@ -290,8 +290,8 @@ dialog.rbu-recruiting-pixel{--gold:#ffdc8a;--line:#edf1fa;position:fixed;inset:0
    if(p.suitors.length){side.appendChild(h('p','Top schools: '+p.suitors.map(s=>s.short+' '+s.interest+'%').join('  •  ')));}
    if(v2On){
     const raw=p.raw||{};
-    if(p.status>=2){
-     side.appendChild(h('div',null,'rc-note','SIGNED. Recruiting actions are closed for this prospect.'));
+    if(p.status>=2||snap.stage==='signed'){
+     side.appendChild(h('div',null,'rc-note',snap.stage==='signed'&&p.status<2?'SIGNING DAY IS COMPLETE. RECRUITING ACTIONS ARE CLOSED UNTIL THE NEXT CLASS.':'SIGNED. Recruiting actions are closed for this prospect.'));
     }else{
      const actions=h('div',null,'rc-actions');side.appendChild(actions);
      if(p.board)sideButton(actions,'REMOVE FROM BOARD',()=>act('setBoard','REMOVED FROM BOARD',p.id,false));
@@ -423,7 +423,8 @@ dialog.rbu-recruiting-pixel{--gold:#ffdc8a;--line:#edf1fa;position:fixed;inset:0
     const run=h('button','RUN '+String(sum.label||'SIGNING DAY'),'primary');run.type='button';run.disabled=!sum.canRun;run.onclick=()=>act('runSigningDay',r=>{const latest=r.summary&&r.summary.latest;return latest?('SIGNING DAY COMPLETE: '+latest.classSize+' SIGNED, CLASS RANK #'+latest.rank+', SCORE '+latest.score):'SIGNING DAY COMPLETE';});row.appendChild(run);
     const nativeBtn=h('button','OPEN NATIVE SIGNING DAY');nativeBtn.type='button';nativeBtn.onclick=()=>openNative();row.appendChild(nativeBtn);
     main.appendChild(row);
-    if(!sum.canRun)main.appendChild(h('div',null,'rc-note',snap.stage==='season'?'Signing Day opens in the offseason after the regular season. Finish the native portal and offer rounds first.':snap.stage==='signed'?'Signing Day has already run for this class.':'Finish the transfer portal and offer rounds in the native recruiting screen, or run Signing Day when the final round is complete.'));
+    if(sum.requiresNativeOffers)main.appendChild(h('div',null,'rc-note','OFFER DAY: make your offer choices in the native signing screen. Signing Day runs there after Offer Day.'));
+    else if(!sum.canRun)main.appendChild(h('div',null,'rc-note',snap.stage==='season'?'Signing Day opens in the offseason after the regular season. Finish the native portal and offer rounds first.':snap.stage==='signed'?'Signing Day has already run for this class.':'Finish the transfer portal and offer rounds in the native recruiting screen, or run Signing Day when the final round is complete.'));
     const mine=all.filter(p=>p.isUser&&p.status>=1);
     main.appendChild(h('h3','CURRENT CLASS'));
     const ct=h('table',null,'rc-table');const ctr=h('tr');['PROSPECT','POS','STARS','STATUS','NIL','PIPELINE'].forEach(t=>ctr.appendChild(h('th',t)));ct.appendChild(ctr);

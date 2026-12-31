@@ -284,9 +284,12 @@
  function commitmentStability(c,p,s){
   let score=44;const key=String(p.id),offer=s.offers[key];
   if(offer&&offer.status==='accepted')score+=18;
-  if(c.era.nil&&offer&&offer.source==='user'){
+  if(c.era.nil&&offer&&offer.source==='user'&&offer.status==='accepted'){
    const exp=nilExpected(p),funded=fundedNil(s,p.id),ratio=clamp(funded/Math.max(1,exp),0,1.5);
    score+=-22+Math.min(36,ratio*30);
+  }else if(c.era.nil){
+   const exp=nilExpected(p),funded=fundedNil(s,p.id),ratio=clamp(funded/Math.max(1,exp),0,1.5);
+   score+=ratio>0?Math.min(24,ratio*24):4;
   }else score+=4;
   const tier=tierOf(s.pipelines[regionOf(p.st)]?.points);score+=tier*2;
   if(p.visit)score+=5;
@@ -306,6 +309,19 @@
   }
   s.decommits.push({id:p.id,from:oldUid,to:null,reason:reason||'DECOMMITTED',year:c.year,week:c.currentWeek,cal:c.cal});trimLen(s.decommits,MAX_DECOMMITS);
   addEvent(c,'decommit',{id:p.id,from:oldUid,reason:reason||'DECOMMITTED'});
+ }
+ function commitProspect(id){
+  const c=context();if(!c)return fail('NO RECRUITING');
+  if(classClosed(c))return fail('SIGNING DAY IS COMPLETE');
+  const s=sync(c),p=findProspect(c,id);if(!p)return fail('PROSPECT NOT FOUND');
+  if(p.status===2)return fail('PROSPECT ALREADY SIGNED');
+  const offer=s.offers[String(p.id)];
+  if(!offer||offer.status==='revoked'||(offer.status!=='pending'&&offer.status!=='accepted'))return fail('OFFER A SCHOLARSHIP FIRST');
+  if(p.status===1&&Number(p.to)===c.userUid)return {ok:true,already:true};
+  if(p.status===0){const chk=acceptCheck(c,p);if(!chk.ok)return fail('PROSPECT IS NOT READY TO COMMIT',chk);}
+  else if(p.status===1){const chk=flipCheck(c,p,s);if(!chk.ok)return fail('RIVAL COMMITMENT IS NOT READY TO FLIP',chk);}
+  else return fail('PROSPECT IS NOT OPEN');
+  return commitToUser(c,p,'COACH CLOSED');
  }
  function commitToUser(c,p,reason){
   const s=saved,key=String(p.id);
@@ -331,9 +347,9 @@
    if(Number(p.to)===c.userUid&&p.status===1)return;
    const key=String(p.id),offer=s.offers[key],nil=s.nil.ledger[key];
    const offered=offer&&(offer.status==='pending'||offer.status==='accepted');
-   if(!p.board&&!offered&&p.status!==0)return;
+   if(!p.board&&!offered)return;
    const tier=tierOf(s.pipelines[regionOf(p.st)]?.points);
-   let add=tier*((p.board||offered)?0.4:0.12);
+   let add=tier*0.4;
    if(offered&&offer.status==='pending')add+=0.6;
    if(s.board[key]?.priority==='HIGH')add+=0.3;
    if(c.era.nil&&nil&&nil.status==='active')add+=Math.min(1.2,(Number(nil.amount)||0)/300000);
@@ -352,12 +368,7 @@
     if(isOut(c,p))return;
     const chk=acceptCheck(c,p);if(chk.ok)commitToUser(c,p,'OFFER ACCEPTED');
    }else if(p.status===1&&Number(p.to)!==uid){
-    if(scholarshipsLeft(c)<=0)return;
-    const rival=interestOfSchool(c,p,Number(p.to))||bestRival(c,p);
-    const interest=Number(p.user)||0,edge=interest-rival;
-    const tier=tierOf(s.pipelines[regionOf(p.st)]?.points),nil=s.nil.ledger[key];
-    const strong=edge>=4&&interest>=(p.kind==='T'?56:62)&&(offer.source==='user'||(nil&&nil.status==='active')||p.visit||tier>=3||s.board[key]?.priority==='HIGH');
-    if(strong)commitToUser(c,p,'FLIPPED FROM '+shortSchool(c,Number(p.to)));
+    if(flipCheck(c,p,s).ok)commitToUser(c,p,'FLIPPED FROM '+shortSchool(c,Number(p.to)));
    }
   });
  }
@@ -443,8 +454,20 @@
 
  /* ---- Actions ------------------------------------------------------------ */
  function fail(reason,extra){return Object.assign({ok:false,reason},extra||{});}
+ function classClosed(c){return !!(c&&c.p&&c.p.stage==='signed');}
+ function sharedOfferDay(c){try{const o=c&&c.r&&typeof c.r.options==='function'?c.r.options(c.m):null;return !!(o&&o.recruitingOffers);}catch(_){return false;}}
+ function flipCheck(c,p,s){
+  const key=String(p.id),offer=s.offers[key];if(!offer||(offer.status!=='pending'&&offer.status!=='accepted'))return {ok:false,reason:'OFFER A SCHOLARSHIP FIRST'};
+  if(scholarshipsLeft(c)<=0)return {ok:false,reason:'NO SCHOLARSHIPS LEFT'};
+  const rival=interestOfSchool(c,p,Number(p.to))||bestRival(c,p);
+  const interest=Number(p.user)||0,edge=interest-rival;
+  const tier=tierOf(s.pipelines[regionOf(p.st)]?.points),nil=s.nil.ledger[key];
+  const strong=interest>=(p.kind==='T'?56:62)&&edge>=4&&(offer.source==='user'||(nil&&nil.status==='active')||p.visit||tier>=3||s.board[key]?.priority==='HIGH');
+  return {ok:strong,reason:strong?'':'RIVAL COMMITMENT IS NOT READY TO FLIP',interest,rival,edge};
+ }
  function setBoard(id,on,priority){
   const c=context();if(!c)return fail('NO RECRUITING');
+  if(classClosed(c))return fail('SIGNING DAY IS COMPLETE');
   const s=sync(c),p=findProspect(c,id);if(!p)return fail('PROSPECT NOT FOUND');
   const key=String(p.id);on=on!==false;
   if(on){
@@ -456,12 +479,14 @@
  }
  function setPriority(id,priority){
   const c=context();if(!c)return fail('NO RECRUITING');
+  if(classClosed(c))return fail('SIGNING DAY IS COMPLETE');
   const s=sync(c),p=findProspect(c,id);if(!p)return fail('PROSPECT NOT FOUND');
   const level=String(priority||'').toUpperCase();if(!['HIGH','NORMAL','LOW'].includes(level))return fail('INVALID PRIORITY');
   p.board=1;s.board[String(p.id)]={priority:level};return {ok:true,priority:level};
  }
  function offerScholarship(id){
   const c=context();if(!c)return fail('NO RECRUITING');
+  if(classClosed(c))return fail('SIGNING DAY IS COMPLETE');
   const s=sync(c),p=findProspect(c,id);if(!p)return fail('PROSPECT NOT FOUND');
   const key=String(p.id);
   if(p.kind==='T'&&!c.era.portal)return fail('TRANSFER PORTAL IS OFF BEFORE 2018');
@@ -486,6 +511,7 @@
  }
  function revokeOffer(id){
   const c=context();if(!c)return fail('NO RECRUITING');
+  if(classClosed(c))return fail('SIGNING DAY IS COMPLETE');
   const s=sync(c),p=findProspect(c,id);if(!p)return fail('PROSPECT NOT FOUND');
   const key=String(p.id),offer=s.offers[key];
   if(!offer||(offer.status!=='pending'&&offer.status!=='accepted'))return fail('NO ACTIVE OFFER');
@@ -500,6 +526,7 @@
  }
  function decommitProspect(id,reason){
   const c=context();if(!c)return fail('NO RECRUITING');
+  if(classClosed(c))return fail('SIGNING DAY IS COMPLETE');
   const s=sync(c),p=findProspect(c,id);if(!p)return fail('PROSPECT NOT FOUND');
   if(p.status===2)return fail('PROSPECT ALREADY SIGNED');
   if(p.status!==1)return fail('PROSPECT IS NOT COMMITTED');
@@ -515,6 +542,7 @@
  }
  function nilOffer(id,amount){
   const c=context();if(!c)return fail('NO RECRUITING');
+  if(classClosed(c))return fail('SIGNING DAY IS COMPLETE');
   if(!c.era.nil)return fail('NIL OFFERS ARE OFF BEFORE 2021');
   const s=sync(c),p=findProspect(c,id);if(!p)return fail('PROSPECT NOT FOUND');
   if(Number(p.from)===c.userUid)return fail('CANNOT RECRUIT YOUR OWN PLAYER');
@@ -543,6 +571,7 @@
  function withdrawNil(id){return nilOffer(id,0);}
  function scoutProspect(id){
   const c=context();if(!c)return fail('NO RECRUITING');
+  if(classClosed(c))return fail('SIGNING DAY IS COMPLETE');
   const s=sync(c),p=findProspect(c,id);if(!p)return fail('PROSPECT NOT FOUND');
   if(Number(p.from)===c.userUid)return fail('CANNOT SCOUT YOUR OWN PLAYER');
   const key=String(p.id),lvl=scoutLevel(c,p,s);
@@ -565,6 +594,7 @@
  }
  function bookVisit(id,week){
   const c=context();if(!c)return fail('NO RECRUITING');
+  if(classClosed(c))return fail('SIGNING DAY IS COMPLETE');
   const s=sync(c),p=findProspect(c,id);if(!p)return fail('PROSPECT NOT FOUND');
   week=Number(week);
   if(p.kind==='T')return fail('TRANSFERS DO NOT TAKE OFFICIAL VISITS');
@@ -599,6 +629,7 @@
  }
  function cancelVisit(id){
   const c=context();if(!c)return fail('NO RECRUITING');
+  if(classClosed(c))return fail('SIGNING DAY IS COMPLETE');
   const s=sync(c),p=findProspect(c,id);if(!p)return fail('PROSPECT NOT FOUND');
   const key=String(p.id),rec=s.visits[key];
   if(p.status===2)return fail('PROSPECT ALREADY SIGNED');
@@ -609,15 +640,17 @@
   addEvent(c,'visit_cancelled',{id:p.id});
   return {ok:true,id:p.id};
  }
- function runSigningDay(){
+ function runSigningDay(plan){
   const c=context();if(!c)return fail('NO RECRUITING');
   sync(c);
   if(c.p.stage==='signed')return fail('CLASS ALREADY SIGNED');
   if(c.p.stage==='season')return fail('SIGNING DAY OPENS IN THE OFFSEASON');
   if(/^portal/.test(String(c.p.stage||'')))return fail('FINISH THE TRANSFER PORTAL FIRST');
   if(c.p.stage!=='offerday'&&c.p.stage!=='round2')return fail('FINISH THE PORTAL AND OFFER ROUNDS FIRST');
+  if(c.p.stage==='offerday'&&sharedOfferDay(c)&&!plan)return fail('MAKE OFFER DAY CHOICES IN THE NATIVE SCREEN');
   if(typeof c.r.signingDay==='function'){
-   let res=null;try{res=c.r.signingDay(c.m,{ids:[]});}catch(e){warn(e);return fail('SIGNING DAY FAILED: '+(e&&e.message||e));}
+   const pass=plan||(c.p.stage==='round2'?{ids:[]}:null);
+   let res=null;try{res=pass?c.r.signingDay(c.m,pass):c.r.signingDay(c.m);}catch(e){warn(e);return fail('SIGNING DAY FAILED: '+(e&&e.message||e));}
    if(!res)return fail('SIGNING DAY NOT AVAILABLE');
    sync(c);
    return {ok:true,result:res,summary:signingSummary(c,saved)};
@@ -629,8 +662,9 @@
   const commits=(c.p.prospects||[]).filter(p=>Number(p.to)===c.userUid&&p.status===1);
   const signed=(c.p.prospects||[]).filter(p=>Number(p.to)===c.userUid&&p.status===2);
   const latest=s&&s.history&&s.history.length?s.history[s.history.length-1]:null;
-  const canRun=c.p.stage==='offerday'||c.p.stage==='round2';
-  return {era:c.era,label:c.era.signingDayLabel,period:c.era.signingLabel,canRun,commits:commits.length+signed.length,unsigned:commits.length,signed:signed.length,availableSpots:scholarshipsLeft(c),latest,history:s&&s.history?s.history.slice():[]};
+  const requiresNativeOffers=c.p.stage==='offerday'&&sharedOfferDay(c);
+  const canRun=c.p.stage==='round2'||(c.p.stage==='offerday'&&!requiresNativeOffers);
+  return {era:c.era,label:c.era.signingDayLabel,period:c.era.signingLabel,canRun,requiresNativeOffers,commits:commits.length+signed.length,unsigned:commits.length,signed:signed.length,availableSpots:scholarshipsLeft(c),latest,history:s&&s.history?s.history.slice():[]};
  }
  function visitBoard(){
   const c=context();if(!c)return null;const s=sync(c),upcoming=[],completed=[];
@@ -649,7 +683,7 @@
  }
  function decorate(c,s,p){
   if(!p)return null;const key=String(p.id),offer=s.offers[key]||null,nilRec=s.nil.ledger[key]||null,lvl=scoutLevel(c,p,s),si=scoutInfo(c,p,s,lvl);
-  return {id:p.id,priority:s.board[key]?.priority||null,offer:offer?{type:offer.type,status:offer.status,source:offer.source,year:offer.year}:null,offerStatus:offer?String(offer.status).toUpperCase():'NONE',nil:nilRec&&nilRec.status!=='released'?{amount:nilRec.amount,status:nilRec.status}:null,nilAmount:nilRec&&nilRec.status!=='released'?nilRec.amount:0,scout:si,pipeline:pipelineInfo(c,p,s),stability:p.status===1&&Number(p.to)===c.userUid?commitmentStability(c,p,s):(p.status===1?null:null),visit:s.visits[key]?{week:s.visits[key].week,status:s.visits[key].status,gain:s.visits[key].gain||0,win:!!s.visits[key].win}:null};
+  return {id:p.id,priority:s.board[key]?.priority||null,offer:offer?{type:offer.type,status:offer.status,source:offer.source,year:offer.year}:null,offerStatus:offer?String(offer.status).toUpperCase():'NONE',nil:nilRec&&nilRec.status!=='released'?{amount:nilRec.amount,status:nilRec.status}:null,nilAmount:nilRec&&nilRec.status!=='released'?nilRec.amount:0,scout:si,pipeline:pipelineInfo(c,p,s),stability:p.status===1&&Number(p.to)===c.userUid?commitmentStability(c,p,s):null,visit:s.visits[key]?{week:s.visits[key].week,status:s.visits[key].status,gain:s.visits[key].gain||0,win:!!s.visits[key].win}:null};
  }
  function view(){
   const c=context();if(!c)return null;const s=sync(c);
@@ -725,7 +759,9 @@
     let c0=null,key='';
     try{c0=makeCtx(pool);if(c0){sync(c0);key='S'+c0.year;}}catch(e){warn(e);}
     const res=orig.apply(this,arguments);
-    try{if(c0){c0.p=pool;finalizeSigning(c0,res,key);}}catch(e){warn(e);}
+    try{
+     if(c0){c0.p=pool;const rr=R();const defer=!!(rr&&rr.__rbv2BridgeWrapped&&typeof rr.signingDay==='function');if(!defer)finalizeSigning(c0,res,key);}
+    }catch(e){warn(e);}
     return res;
    };
   }
@@ -734,7 +770,6 @@
   const r=R();if(!r||r.__rbv2BridgeWrapped)return;
   try{Object.defineProperty(r,'__rbv2BridgeWrapped',{value:true,configurable:true});}catch(_){r.__rbv2BridgeWrapped=true;}
   const ORIGINAL={portalOn:r.portalOn,portalOpen:r.portalOpen,portalWeek:r.portalWeek,signingDay:r.signingDay};
-  ORIG.portalOn=ORIGINAL.portalOn;
   if(typeof ORIGINAL.portalOn==='function'){
    r.portalOn=function(m){const on=ORIGINAL.portalOn.apply(this,arguments);try{return !!on&&eraRules(calendarYear(m||master())).portal;}catch(_){return !!on;}};
   }
@@ -742,12 +777,12 @@
    r.portalOpen=function(m){try{if(!eraRules(calendarYear(m||master())).portal)return 0;return ORIGINAL.portalOpen.apply(this,arguments);}catch(_){return 0;}};
   }
   if(typeof ORIGINAL.portalWeek==='function'){
-   r.portalWeek=function(m,n){try{if(!eraRules(calendarYear(m||master())).portal)return null;const res=ORIGINAL.portalWeek.apply(this,arguments);const c0=makeCtx();if(c0){c0.p=c0.p;/* Core wrapper records the portal week when present. */}return res;}catch(e){warn(e);return null;}};
+   r.portalWeek=function(m,n){try{if(!eraRules(calendarYear(m||master())).portal)return null;return ORIGINAL.portalWeek.apply(this,arguments);}catch(e){warn(e);return null;}};
   }
   if(typeof ORIGINAL.signingDay==='function'){
    r.signingDay=function(m,plan){
     const res=ORIGINAL.signingDay.apply(this,arguments);
-    try{const c0=makeCtx();if(c0){sync(c0);const key='S'+c0.year;finalizeSigning(c0,res,key);}}catch(e){warn(e);}
+    try{if(res){const c0=makeCtx();if(c0){sync(c0);const key='S'+c0.year;finalizeSigning(c0,res,key);}}}catch(e){warn(e);}
     return res;
    };
   }
@@ -776,6 +811,6 @@
  install();
 
  root.RBURecruitingV2={KEY,VERSION,REGION_OF,REGION_ORDER,PIPELINE_TIERS,NIL_STEPS,ACCURACY,SCOUT_COST,install,connect:install,active,status,diagnostics,eraRules,eraYear:calendarYear,regionOf,ratingOf,scoutingReport,scoutingInfo:scoutingReport,nilExpected,
-  view,state,prospectInfo,setBoard,setPriority,toggleBoard:(id)=>{const c=context();if(!c)return fail('NO RECRUITING');const p=findProspect(c,id);return setBoard(id,!(p&&p.board),'NORMAL');},offerScholarship,offer:offerScholarship,revokeOffer,pullOffer:revokeOffer,commitProspect:(id)=>{const c=context();if(!c)return fail('NO RECRUITING');const s=sync(c),p=findProspect(c,id);if(!p)return fail('PROSPECT NOT FOUND');if(p.status===2)return fail('PROSPECT ALREADY SIGNED');if(!s.offers[String(p.id)]||s.offers[String(p.id)].status==='revoked')return fail('OFFER A SCHOLARSHIP FIRST');if(p.status===1&&Number(p.to)===c.userUid)return {ok:true,already:true};const chk=acceptCheck(c,p);if(!chk.ok&&p.status===0)return fail('PROSPECT IS NOT READY TO COMMIT',chk);return commitToUser(c,p,'COACH CLOSED');},
+  view,state,prospectInfo,setBoard,setPriority,toggleBoard:(id)=>{const c=context();if(!c)return fail('NO RECRUITING');const p=findProspect(c,id);return setBoard(id,!(p&&p.board),'NORMAL');},offerScholarship,offer:offerScholarship,revokeOffer,pullOffer:revokeOffer,commitProspect,
   decommitProspect,decommit:decommitProspect,scoutProspect,scout:scoutProspect,bookVisit,scheduleVisit:bookVisit,cancelVisit,visitBoard,visits:visitBoard,nilBudget,nilOffer,setNil:nilOffer,withdrawNil,clearNil:withdrawNil,runSigningDay,signingDay:runSigningDay,signingSummary:()=>{const c=context();return c?signingSummary(c,sync(c)):null;},eventText:signingEventText,commitmentStability:(id)=>{const c=context();if(!c)return null;const s=sync(c),p=findProspect(c,id);return p&&p.status===1?commitmentStability(c,p,s):null;}};
 })(window);

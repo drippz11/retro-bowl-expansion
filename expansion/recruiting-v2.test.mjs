@@ -73,12 +73,14 @@ function setup(opts={}){
     if(pr.status===1){pr.status=2;(classes[pr.to]=classes[pr.to]||[]).push(pr);}
     else if(pr.status===0&&pr.kind!=='T'&&Number(pr.user)>=50){const dest=Number(pr.user)-((pr.suitors||[]).reduce((m,s)=>Number(s[0])===pool.user.uid?m:Math.max(m,Number(s[1])||0),0))>=5?pool.user.uid:(pr.suitors&&pr.suitors.length?Number(pr.suitors[0][0]):-1);if(dest>=0){pr.status=2;pr.to=dest;(classes[dest]=classes[dest]||[]).push(pr);}}
    });
-   pool.stage='signed';return {classes,short:{}};
+   pool.stage='signed';
+   (opts.dropFromClass||[]).forEach(id=>{const pr=pool.prospects.find(x=>Number(x.id)===Number(id));if(!pr||pr.status!==2||pr.to!==pool.user.uid)return;const arr=classes[pool.user.uid]||[];const ix=arr.indexOf(pr);if(ix>=0)arr.splice(ix,1);pr.status=0;pr.to=-1;delete pr.walkOn;});
+   return {classes,short:{}};
   }
  };
  const R={
   active:()=>true,pool:()=>pool,schools:()=>schools,needs:()=>[],
-  options:()=>Core.options({}),
+  options:()=>Core.options(opts.recruitingOffers?{recruitingOffers:true}:{}),
   userOptions:()=>Core.options({}),
   budget:()=>opts.budget==null?300:opts.budget,
   available:()=>Math.max(0,(opts.budget==null?300:opts.budget)-(pool.stage==='season'?Number(pool.user.spent)||0:0)),
@@ -163,6 +165,12 @@ test('NIL budgets reserve and release real ledger money and reject offers outsid
  assert.equal(V.nilOffer(1,-5).ok,false);assert.equal(V.nilOffer(1,5000).ok,false);
  assert.equal(V.withdrawNil(1).ok,true);b=V.nilBudget();assert.equal(b.available,total);assert.equal(b.ledger[0].used,undefined);assert.equal(b.ledger[0].status,'released');
  assert.equal(V.nilOffer(999,50000).ok,false);
+ // NIL funding also stabilizes commitments created by the native engine (staff source).
+ const st=setup(),SV=st.V2,staff=st.pool.prospects.find(x=>x.id===6);
+ staff.status=1;staff.to=10;
+ const beforeStaff=SV.commitmentStability(6);assert.ok(beforeStaff>0);
+ const staffNil=SV.scoutingReport(6).expectedNil;assert.equal(SV.nilOffer(6,staffNil).ok,true);
+ const afterStaff=SV.commitmentStability(6);assert.ok(afterStaff>=beforeStaff+15,'NIL funding stabilizes staff-source commitment: '+beforeStaff+' -> '+afterStaff);
  const old=setup({calYear:2015}),O=old.V2;
  assert.equal(O.nilBudget().allowed,false);assert.equal(O.nilBudget().total,0);assert.equal(O.nilOffer(1,50000).ok,false);assert.match(O.nilOffer(1,50000).reason,/BEFORE 2021/);
 });
@@ -244,6 +252,7 @@ test('Signing Day signs through the native engine, records class history, and ro
  assert.equal(V.state().pipelines.MIDWEST.points,24+10+8);
  assert.ok(V.state().events.some(e=>e.t==='sign'&&e.id===5));assert.ok(V.state().events.some(e=>e.t==='signing_day'));
  assert.equal(V.runSigningDay().ok,false);assert.equal(V.runSigningDay().reason,'CLASS ALREADY SIGNED');
+ for(const r of [V.setBoard(6,true,'HIGH'),V.offerScholarship(6),V.nilOffer(6,50000),V.scoutProspect(6),V.bookVisit(6,5),V.commitProspect(6)]){assert.equal(r.ok,false);assert.equal(r.reason,'SIGNING DAY IS COMPLETE');}
  assert.equal(V.signingSummary().signed,2);assert.equal(V.signingSummary().latest.rank,2);assert.equal(V.signingSummary().label,'EARLY SIGNING DAY');
  // Roll to the next season. Annual offers/NIL reset; pipelines and class history persist.
  const points=V.state().pipelines.MIDWEST.points;
@@ -300,4 +309,43 @@ test('view and diagnostics expose UI state, pipeline bonuses and event labels',(
  assert.equal(V.scoutingInfo(6).accuracy,40);
  // Touchdown: pipeline weekly incentive applies to offered and boarded recruits when the week advances.
  const before=s.pool.prospects.find(x=>x.id===1).user;s.R.runWeek(s.master);const after=s.pool.prospects.find(x=>x.id===1).user;assert.ok(after>before);
+});
+
+test('commitProspect requires real readiness and post-signing class lifecycle stays closed',()=>{
+ const s=setup(),V=s.V2,beta=s.pool.prospects.find(x=>x.id===2),alpha=s.pool.prospects.find(x=>x.id===1);
+ beta.user=18;beta.suitors=[[20,90]];assert.equal(V.offerScholarship(2).ok,true);
+ const early=V.commitProspect(2);assert.equal(early.ok,false);assert.equal(early.reason,'RIVAL COMMITMENT IS NOT READY TO FLIP');assert.equal(beta.status,1);assert.equal(beta.to,20);
+ alpha.user=20;alpha.suitors=[[20,70]];assert.equal(V.offerScholarship(1).ok,true);
+ const notReady=V.commitProspect(1);assert.equal(notReady.ok,false);assert.equal(notReady.reason,'PROSPECT IS NOT READY TO COMMIT');
+ alpha.user=95;assert.equal(V.commitProspect(1).ok,true);assert.equal(alpha.status,1);assert.equal(alpha.to,10);
+});
+
+test('Signing Day history follows the classes actually written by the bridge and gates the closed class',()=>{
+ const s=setup({dropFromClass:[5]}),V=s.V2,eps=s.pool.prospects.find(x=>x.id===5);
+ assert.equal(V.offerScholarship(5).committed,true);
+ const expected=V.scoutingReport(5).expectedNil;assert.equal(V.nilOffer(5,expected).ok,true);
+ s.pool.stage='offerday';
+ const r=V.runSigningDay();assert.equal(r.ok,true);
+ assert.equal(eps.status,0);assert.equal(eps.to,-1);
+ const hist=V.state().history.at(-1);assert.equal(hist.classSize,1);assert.ok(!hist.signees.some(x=>x.id===5));assert.ok(hist.signees.some(x=>x.name==='Delta Kicker'));
+ assert.notEqual(V.state().nil.ledger['5']?.status,'signed');assert.notEqual(V.state().offers['5']?.status,'accepted');
+ assert.equal(V.offerScholarship(6).reason,'SIGNING DAY IS COMPLETE');
+});
+
+test('Shared Offer Day keeps the direct Signing Day action behind native offer choices',()=>{
+ const s=setup({recruitingOffers:true}),V=s.V2;
+ assert.equal(V.offerScholarship(5).committed,true);
+ s.pool.stage='offerday';
+ const sum=V.signingSummary();assert.equal(sum.requiresNativeOffers,true);assert.equal(sum.canRun,false);
+ const blocked=V.runSigningDay();assert.equal(blocked.ok,false);assert.equal(blocked.reason,'MAKE OFFER DAY CHOICES IN THE NATIVE SCREEN');
+ assert.equal(s.pool.stage,'offerday');assert.equal(V.state().history.length,0);
+ const signed=V.runSigningDay({ids:[]});assert.equal(signed.ok,true);assert.equal(s.pool.stage,'signed');assert.equal(V.state().history.at(-1).classSize,2);
+});
+
+test('pipeline weekly bonuses apply only to board and offered prospects',()=>{
+ const s=setup(),V=s.V2,quiet=s.pool.prospects.find(x=>x.id===6);
+ assert.equal(quiet.board,0);const beforeQuiet=quiet.user;
+ s.R.runWeek(s.master);assert.equal(quiet.user,beforeQuiet,'unboarded, unoffered prospect gets no pipeline weekly bonus');
+ const boarded=s.pool.prospects.find(x=>x.id===1);assert.equal(V.setBoard(1,true,'NORMAL').ok,true);const beforeBoard=boarded.user;
+ s.master.gmlweek=5;s.R.runWeek(s.master);assert.ok(boarded.user>beforeBoard,'boarded prospect gets the pipeline weekly bonus');
 });
