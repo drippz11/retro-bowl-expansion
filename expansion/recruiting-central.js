@@ -25,6 +25,8 @@
  function stageLabel(stage){return STAGES[String(stage||'')]||String(stage||'COLLEGE').toUpperCase();}
  function regionOf(code){if(!code)return 'UNKNOWN';return REGION_OF[String(code).toUpperCase()]||'INTERNATIONAL';}
  function clamp(v,lo,hi){v=Number(v);if(!Number.isFinite(v))return lo;return Math.max(lo,Math.min(hi,v));}
+ function money(v){return '$'+Math.round(Number(v)||0).toLocaleString('en-US');}
+ function shortMoney(v){const n=Number(v)||0;return n>=1000000?(n/1000000).toFixed(n%1000000?1:0)+'M':n>=1000?Math.round(n/1000)+'K':String(n);}
  function nameOfSchool(ctx,uid){const s=ctx.schools.find(x=>Number(x.uid)===Number(uid));return s?String(s.name||s.tla||('SCHOOL '+uid)):('SCHOOL #'+uid);}
  function shortSchool(ctx,uid){const s=ctx.schools.find(x=>Number(x.uid)===Number(uid));return s?String(s.tla||s.name||('#'+uid)):('#'+uid);}
  function context(){
@@ -35,7 +37,8 @@
   let hours={left:0,total:0};try{hours=r.seasonHours?.(m)||hours;}catch(_){}
   let homeGames=[];try{homeGames=r.homeGames?.(m)||[];}catch(_){}
   let portalOn=false;try{portalOn=!!r.portalOn?.(m);}catch(_){}
-  return {m,r,pool:p,userUid,schools,me,hours,homeGames,portalOn,prefs:core()?.PREF_LABEL||PREF_FALLBACK};
+  let v2=null,v2view=null;try{v2=root.RBURecruitingV2||null;if(v2&&typeof v2.view==='function')v2view=v2.view();}catch(_){v2view=null;}
+  return {m,r,pool:p,userUid,schools,me,hours,homeGames,portalOn,prefs:core()?.PREF_LABEL||PREF_FALLBACK,v2,v2view};
  }
  function chanceEstimate(p,userUid,topRival){
   if(p.status>=1)return {pct:p.to===userUid?100:0,range:0,label:p.to===userUid?'COMMITTED':'OFF BOARD'};
@@ -53,6 +56,7 @@
    const rivals=all.filter(s=>s[0]!==ctx.userUid),topRival=rivals.length?rivals[0][1]:0;
    let scouted=null;try{scouted=core()?.scouted?.(p)||null;}catch(_){}
    const scout=Number(p.scout)||0;
+   const v2p=ctx.v2view?.prospects?.[String(p.id)]||null;
    return {
     id:p.id,name:String(p.name||('PROSPECT '+p.id)),pos:String(p.pos||'ATH'),stars:Number(p.stars)||0,kind:p.kind==='T'?'TRANSFER':'HIGH SCHOOL',
     state:String(p.st||'??').toUpperCase(),region:regionOf(p.st),from:p.kind==='T'?Number(p.from):null,fromName:p.kind==='T'?nameOfSchool(ctx,p.from):null,
@@ -63,6 +67,9 @@
     prefs:(p.prefs||[]).map(k=>ctx.prefs[k]||String(k).toUpperCase()),
     suitors:all.filter(s=>s[1]>0).slice(0,5).map(s=>({uid:s[0],name:nameOfSchool(ctx,s[0]),short:shortSchool(ctx,s[0]),interest:Math.round(s[1])})),
     chance:chanceEstimate(p,ctx.userUid,topRival),
+    offerStatus:v2p?.offerStatus||'NONE',offer:v2p?.offer||null,nilAmount:v2p?.nilAmount||0,nil:v2p?.nil||null,
+    scoutInfo:v2p?.scout||null,scoutAccuracy:v2p?.scout?Number(v2p.scout.accuracy)||0:null,
+    pipeline:v2p?.pipeline||null,priority:v2p?.priority||null,stability:v2p?.stability??null,visitState:v2p?.visit||null,
     natRank:0,posRank:0,stateRank:0,raw:p
    };
   });
@@ -87,7 +94,8 @@
   const visits=base.filter(p=>(ctx.pool.user?.visits||[]).includes(p.id));
   const userRank=rankings.find(s=>s.uid===ctx.userUid)||null;
   const scholarshipsLeft=Math.max(0,Number(ctx.me.open)||0);
-  return {year:Number(ctx.pool.year)||Number(ctx.m.gmlyear)||0,week:Number(ctx.pool.week)||Number(ctx.m.gmlweek)||0,stage:ctx.pool.stage||'season',stageLabel:stageLabel(ctx.pool.stage),team:{uid:ctx.userUid,name:ctx.me.name||'YOUR PROGRAM',short:ctx.me.tla||'YOU',prestige:Number(ctx.me.prestige)||0,open:scholarshipsLeft,conference:ctx.me.conference},hours:ctx.hours,portalOn:ctx.portalOn,homeGames:ctx.homeGames,userRank,prospects:base,rankings,needs,visits};
+  const v2v=ctx.v2view||null;
+  return {year:Number(ctx.pool.year)||Number(ctx.m.gmlyear)||0,week:Number(ctx.pool.week)||Number(ctx.m.gmlweek)||0,stage:ctx.pool.stage||'season',stageLabel:stageLabel(ctx.pool.stage),team:{uid:ctx.userUid,name:ctx.me.name||'YOUR PROGRAM',short:ctx.me.tla||'YOU',prestige:Number(ctx.me.prestige)||0,open:scholarshipsLeft,conference:ctx.me.conference,scholarships:v2v?.scholarships||null},hours:ctx.hours,portalOn:ctx.portalOn,homeGames:ctx.homeGames,userRank,prospects:base,rankings,needs,visits,nil:v2v?.nil||null,era:v2v?.era||null,pipelines:v2v?.pipelines||[],signingDay:v2v?.signingDay||null,v2Events:v2v?.events||[],v2Connected:!!v2v,homeRegion:v2v?.homeRegion||null};
  }
  function snapshot(){return normalize(context());}
  function filterProspects(list,opt){
@@ -138,6 +146,7 @@ dialog.rbu-recruiting-pixel{--gold:#ffdc8a;--line:#edf1fa;position:fixed;inset:0
 .rbu-recruiting-pixel .rc-kicker{font-size:10px;color:var(--gold);letter-spacing:1.5px}
 .rbu-recruiting-pixel .rc-meta{font-size:10px;color:#d7e5ff;text-align:right;line-height:1.6}
 .rbu-recruiting-pixel .rc-bar{display:flex;gap:6px;overflow-x:auto;padding:2px;flex-shrink:0}
+.rbu-recruiting-pixel .rc-bar button{padding:6px 6px;letter-spacing:.2px}
 .rbu-recruiting-pixel button{font:11px RBUBoot,monospace!important;border:2px solid var(--line);border-radius:0!important;background:linear-gradient(#31436e,#192442);color:#fff;box-shadow:inset -2px -2px 0 #0a1024,inset 2px 2px 0 #6b7ea8,0 4px 0 #030611;padding:7px 9px;min-height:36px;cursor:pointer;text-transform:uppercase;letter-spacing:.4px;white-space:nowrap;touch-action:manipulation}
 .rbu-recruiting-pixel button:hover:not(:disabled){filter:brightness(1.18)}
 .rbu-recruiting-pixel button:active:not(:disabled){transform:translateY(2px);box-shadow:inset -2px -2px 0 #0a1024,0 1px 0 #030611}
@@ -175,7 +184,16 @@ dialog.rbu-recruiting-pixel{--gold:#ffdc8a;--line:#edf1fa;position:fixed;inset:0
 .rbu-recruiting-pixel .rc-table th{color:var(--gold);font-weight:normal;font-size:9px}
 .rbu-recruiting-pixel footer.rc-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;flex-shrink:0}
 .rbu-recruiting-pixel .rc-msg{font-size:10px;color:#ffe5a6;line-height:1.5;flex:1;min-height:1em}
-@media(max-width:800px){.rbu-recruiting-pixel .rc-shell{padding:5px;gap:5px}.rbu-recruiting-pixel .rc-body{flex-direction:column}.rbu-recruiting-pixel .rc-side{width:100%;max-height:38%;flex-shrink:0}.rbu-recruiting-pixel .rc-item,.rbu-recruiting-pixel .rc-headrow{grid-template-columns:28px 1.3fr .5fr .55fr .75fr}.rbu-recruiting-pixel .rc-item .hide-m,.rbu-recruiting-pixel .rc-headrow .hide-m{display:none}.rbu-recruiting-pixel button{font-size:9px;min-height:32px;padding:5px 7px}.rbu-recruiting-pixel .rc-meta{text-align:left}}
+.rbu-recruiting-pixel .rc-actions{display:flex;gap:4px;flex-wrap:wrap;margin:5px 0}
+.rbu-recruiting-pixel .rc-actions button{min-height:28px;padding:4px 6px;font-size:9px;box-shadow:inset -2px -2px 0 #0a1024,0 2px 0 #030611}
+.rbu-recruiting-pixel .rc-danger{background:linear-gradient(#6e2e2e,#3e1a1a)!important;border-color:#ffb4a8!important}
+.rbu-recruiting-pixel .rc-good{color:#b8ffbf!important}
+.rbu-recruiting-pixel .rc-meter{height:8px;background:#182847;border:1px solid #526a97;margin:3px 0 6px}
+.rbu-recruiting-pixel .rc-meter i{display:block;height:100%;background:#e8bd62}
+.rbu-recruiting-pixel .rc-pipe{display:grid;grid-template-columns:1fr .45fr .5fr .55fr .65fr;gap:5px;align-items:center;padding:6px 7px;border:1px solid #42567f;background:#162443;font-size:10px}
+.rbu-recruiting-pixel .rc-pipe.home{border-color:var(--gold);background:#27375f}
+.rbu-recruiting-pixel .rc-pipe b{color:var(--gold);font-weight:normal}
+@media(max-width:800px){.rbu-recruiting-pixel .rc-bar button{padding:4px 4px;font-size:8px}.rbu-recruiting-pixel .rc-shell{padding:5px;gap:5px}.rbu-recruiting-pixel .rc-body{flex-direction:column}.rbu-recruiting-pixel .rc-side{width:100%;max-height:38%;flex-shrink:0}.rbu-recruiting-pixel .rc-item,.rbu-recruiting-pixel .rc-headrow{grid-template-columns:28px 1.3fr .5fr .55fr .75fr}.rbu-recruiting-pixel .rc-item .hide-m,.rbu-recruiting-pixel .rc-headrow .hide-m{display:none}.rbu-recruiting-pixel button{font-size:9px;min-height:32px;padding:5px 7px}.rbu-recruiting-pixel .rc-meta{text-align:left}}
 @media(prefers-reduced-motion:reduce){.rbu-recruiting-pixel *{animation:none!important;transition:none!important}}
 `;d.head.appendChild(st);}
  function open(){
@@ -196,6 +214,7 @@ dialog.rbu-recruiting-pixel{--gold:#ffdc8a;--line:#edf1fa;position:fixed;inset:0
   const side=h('aside',null,'rc-side');body.appendChild(side);
   const foot=h('footer',null,'rc-foot');shell.appendChild(foot);
   const msg=h('div','','rc-msg');msg.setAttribute('role','status');foot.appendChild(msg);
+  function act(fn,okText){const args=Array.prototype.slice.call(arguments,2);const v2=root.RBURecruitingV2;if(!snap.v2Connected||!v2||typeof v2[fn]!=='function'){msg.textContent='RECRUITING 2.0 IS NOT ACTIVE';return;}let r;try{r=v2[fn].apply(v2,args);}catch(e){r={ok:false,reason:String(e&&e.message||e)};}msg.textContent=r&&r.ok?(typeof okText==='function'?okText(r):(okText||'SAVED')):(r&&r.reason||'ACTION FAILED');refresh();render();}
   let snap=initial,tab='BOARD',selId=null,pos='ALL',stars='ALL',status='ALL',region='ALL',state='ALL',sort='rank',needsPos=null;
   function refresh(){const next=snapshot();if(next){snap=next;if(selId!=null){const p=snap.prospects.find(x=>x.id===selId);if(!p)selId=null;}}}
   function setTab(t){tab=t;selId=null;state='ALL';region='ALL';needsPos=null;msg.textContent='';render();}
@@ -215,19 +234,26 @@ dialog.rbu-recruiting-pixel{--gold:#ffdc8a;--line:#edf1fa;position:fixed;inset:0
   }
   function renderHead(){
    meta.replaceChildren();meta.appendChild(h('div',snap.team.short+'  •  SEASON '+snap.year+'  •  WEEK '+snap.week));meta.appendChild(h('div','HOURS '+snap.hours.left+'/'+snap.hours.total+'  •  SCHOLARSHIPS '+snap.team.open+'  •  '+snap.stageLabel));
+   if(snap.v2Connected&&snap.nil){meta.appendChild(h('div',snap.nil.allowed?('NIL BUDGET '+money(snap.nil.available)+' FREE / '+money(snap.nil.total)+'  •  '+snap.era.signingLabel):('NIL OFF IN '+snap.era.year+' ERA  •  '+snap.era.signingLabel)));}
    bar.replaceChildren();
-   const tabs=[['BOARD','BOARD'],['NATIONAL','NATIONAL'],['STATES','STATES'],['POSITIONS','POSITIONS'],['RANKINGS','RANKINGS'],['NEEDS','NEEDS'],['VISITS','VISITS'],['PORTAL','PORTAL']];
+   const tabs=[['BOARD','BOARD'],['NATIONAL','NATIONAL'],['STATES','STATES'],['POSITIONS','POSITIONS'],['RANKINGS','RANKINGS'],['NEEDS','NEEDS'],['VISITS','VISITS'],['PORTAL','PORTAL'],['PIPELINES','PIPELINES'],['NIL','NIL BUDGET'],['SIGNING','SIGNING DAY']];
    tabs.forEach(([id,label])=>{const b=h('button',label);b.type='button';b.setAttribute('aria-pressed',String(tab===id));b.onclick=()=>setTab(id);bar.appendChild(b);});
    const openBtn=h('button','OPEN RECRUITING ACTIONS','primary');openBtn.type='button';openBtn.onclick=()=>{const ok=openNative();if(!ok){msg.textContent='Native college recruiting opens from the active college Coach Mode.';}};bar.appendChild(openBtn);
   }
+  function sideButton(row,label,fn,cls,disabled){
+   const b=h('button',label,cls||'');b.type='button';if(disabled)b.disabled=true;else b.onclick=e=>{if(e&&e.preventDefault)e.preventDefault();fn();};row.appendChild(b);return b;
+  }
   function renderSide(){
    side.replaceChildren();const p=snap.prospects.find(x=>x.id===selId);
+   const v2On=!!snap.v2Connected;
    if(!p){
-    side.appendChild(h('h2',tab==='RANKINGS'?'CLASS SNAPSHOT':tab==='NEEDS'?'ROSTER NEEDS':tab==='VISITS'?'VISIT BOARD':tab==='STATES'?'RECRUITING MAP':'RECRUITING CENTRAL'));
-    const notes={BOARD:'Prospects on your board. Use OPEN RECRUITING ACTIONS to set your board, offer scholarships, spend hours, book visits and scout in the native screen.',NATIONAL:'All high school prospects in the shared division pool. Rankings are game class ranks from the native pool, not real-world recruiting rankings.',STATES:'Select a region or state to filter prospects. Home-state and regional ties affect interest through native recruiting factors.',POSITIONS:'Select a position to see roster need and matching prospects.',RANKINGS:'Team class rankings use committed and signed prospects in the shared pool.',NEEDS:'Needs come from RBC27Recruiting.needs and include graduating players, signed recruits and depth.',VISITS:'Scheduled official visits come from the native recruiting pool.',PORTAL:'Transfer prospects use the same player identities and pool as the native transfer portal.'};
+    const title=tab==='RANKINGS'?'CLASS SNAPSHOT':tab==='NEEDS'?'ROSTER NEEDS':tab==='VISITS'?'VISIT BOARD':tab==='STATES'?'RECRUITING MAP':tab==='PIPELINES'?'REGIONAL PIPELINES':tab==='NIL'?'NIL BUDGET':tab==='SIGNING'?'SIGNING DAY':'RECRUITING CENTRAL';
+    side.appendChild(h('h2',title));
+    const notes={BOARD:'Prospects on your board. Use the action buttons on a prospect to set board priority, offer a scholarship, book a visit, scout or make an NIL offer. OPEN RECRUITING ACTIONS also opens the native screen.',NATIONAL:'All high school prospects in the shared division pool. Rankings are game class ranks from the native pool, not real-world recruiting rankings.',STATES:'Select a region or state to filter prospects. Home-state and regional ties affect interest through native recruiting factors and Recruiting 2.0 pipelines.',POSITIONS:'Select a position to see roster need and matching prospects.',RANKINGS:'Team class rankings use committed and signed prospects in the shared pool.',NEEDS:'Needs come from RBC27Recruiting.needs and include graduating players, signed recruits and depth.',VISITS:'Official visits use the native weekly visit plan. Book a home game week, then the visit adds interest, reveals full potential and grows that region pipeline.',PORTAL:'Transfer prospects use the same player identities, pool, offers and NIL ledger as the native transfer portal. Portal rules follow the selected era.',PIPELINES:'Regional pipelines grow when you land commitments, complete official visits and sign players from a region. A higher tier adds weekly interest to board and offered prospects from that region. Your home region starts with a tier 2 pipeline.',NIL:'NIL budget is set by program prestige and recruiting resources. Active NIL offers reserve money, add weekly interest and improve commitment stability. Withdraw an offer to free the money. NIL is off before 2021.',SIGNING:'Signing Day writes the class to native rosters through RBC27Recruiting. The early signing period starts in 2017; older eras use the February period. Pipeline and class history carry into later seasons.'};
     side.appendChild(h('p',notes[tab]||''));
     if(tab==='BOARD')side.appendChild(h('p','No prospect selected.'));
     if(tab==='PORTAL'&&!snap.portalOn)side.appendChild(h('p','The transfer portal is off under the current era rules.'));
+    if(!v2On&&(tab==='PIPELINES'||tab==='NIL'||tab==='SIGNING'))side.appendChild(h('p','Recruiting 2.0 is not loaded in this build.'));
     side.appendChild(h('div',null,'rc-note','Estimates show uncertainty. No commitment is guaranteed.'));
     return;
    }
@@ -236,12 +262,69 @@ dialog.rbu-recruiting-pixel{--gold:#ffdc8a;--line:#edf1fa;position:fixed;inset:0
    if(p.toName)side.appendChild(h('p','Committed to: '+p.toName+' ('+p.statusLabel+')'));
    side.appendChild(h('p','Game class ranks: National #'+p.natRank+'  •  Position #'+p.posRank+'  •  State #'+p.stateRank));
    side.appendChild(h('p','Your interest: '+p.interest+'%  •  '+p.chance.label));
-   side.appendChild(h('p','Scouting: '+(p.scout>=2?'FULL REPORT':p.scout===1?'PARTIAL REPORT':'NOT SCOUTED')));
+   const si=p.scoutInfo;
+   side.appendChild(h('p','Scouting: '+(si?si.label+' '+si.accuracy+'%':(p.scout>=2?'FULL REPORT':p.scout===1?'PARTIAL REPORT':'NOT SCOUTED'))));
    const bars=h('div',null,'rc-bars');['SPD','STR','SKL','STM'].forEach((l,i)=>bars.appendChild(h('span',l+' '+Number(p.bars[i]||0))));side.appendChild(bars);
-   if(p.pots)side.appendChild(h('p','Potential: '+p.pots.map((v,i)=>['SPD','STR','SKL','STM'][i]+' '+v).join('  ')));else side.appendChild(h('p','Potential hidden until scouted.'));
-   if(p.gem)side.appendChild(h('p','Scouted trait: '+p.gem.toUpperCase()));
+   if(si&&si.potential){
+    const labs=['SPD','STR','SKL','STM'];
+    side.appendChild(h('p','Potential: '+si.potential.map((rg,i)=>labs[i]+' '+(rg[0]===rg[1]?rg[0]:rg[0]+'-'+rg[1])).join('  ')));
+    if(si.trueStars)side.appendChild(h('p','Hidden star grade: '+si.trueStars+'★ verified (public '+p.stars+'★)','rc-good'));
+    else if(si.starsRange)side.appendChild(h('p','Hidden star grade: ESTIMATE '+si.starsRange[0]+'–'+si.starsRange[1]+'★  •  '+si.accuracy+'% accurate'));
+    if(si.accuracy>0&&si.accuracy<100&&si.grade!=null)side.appendChild(h('p','Estimated overall grade: '+si.grade+'  •  Accuracy '+si.accuracy+'%'));
+    if(si.gem)side.appendChild(h('p','Scouted trait: '+si.gem.toUpperCase()));
+   }else{
+    if(p.pots)side.appendChild(h('p','Potential: '+p.pots.map((v,i)=>['SPD','STR','SKL','STM'][i]+' '+v).join('  ')));
+    else side.appendChild(h('p','Potential hidden until scouted.'));
+    if(p.gem)side.appendChild(h('p','Scouted trait: '+p.gem.toUpperCase()));
+   }
+   if(p.pipeline)side.appendChild(h('p','Pipeline: '+p.pipeline.region+' TIER '+p.pipeline.tier+(p.pipeline.isHome?' (HOME)':'')+'  •  +'+p.pipeline.weeklyBonus+' weekly interest  •  '+p.pipeline.points+' pts (next tier '+p.pipeline.nextAt+')'));
+   if(v2On){
+    side.appendChild(h('p','Scholarship: '+(p.offer?String(p.offer.status).toUpperCase():'NONE')+(p.priority?'  •  Board priority: '+p.priority:'')));
+    if(snap.nil&&snap.nil.allowed)side.appendChild(h('p','NIL offer: '+(p.nil&&p.nil.amount?money(p.nil.amount)+' ('+String(p.nil.status).toUpperCase()+')':'NONE')+'  •  Budget free '+money(snap.nil.available)));
+    else if(snap.nil)side.appendChild(h('p','NIL offers are off in '+snap.era.year+' era rules.'));
+    if(p.stability!=null){side.appendChild(h('p','Commitment stability: '+p.stability+'%'));const m=h('div',null,'rc-meter');const i=h('i');i.style.width=clamp(p.stability,0,100)+'%';m.appendChild(i);side.appendChild(m);}
+    if(p.visitState&&p.visitState.status==='booked')side.appendChild(h('p','Official visit: WEEK '+p.visitState.week+' (BOOKED)'));
+    else if(p.visitState&&p.visitState.status==='completed')side.appendChild(h('p','Official visit: WEEK '+p.visitState.week+' (COMPLETED'+(p.visitState.gain?' +'+p.visitState.gain+' interest':'')+')'));
+   }
    if(p.prefs.length)side.appendChild(h('p','Motivations: '+p.prefs.join('  •  ')));
    if(p.suitors.length){side.appendChild(h('p','Top schools: '+p.suitors.map(s=>s.short+' '+s.interest+'%').join('  •  ')));}
+   if(v2On){
+    const raw=p.raw||{};
+    if(p.status>=2){
+     side.appendChild(h('div',null,'rc-note','SIGNED. Recruiting actions are closed for this prospect.'));
+    }else{
+     const actions=h('div',null,'rc-actions');side.appendChild(actions);
+     if(p.board)sideButton(actions,'REMOVE FROM BOARD',()=>act('setBoard','REMOVED FROM BOARD',p.id,false));
+     else sideButton(actions,'ADD TO BOARD',()=>act('setBoard','ADDED TO BOARD',p.id,true,p.priority||'NORMAL'));
+     if(p.board){[['HIGH','HIGH'],['NORMAL','NORMAL'],['LOW','LOW']].forEach(([v,l])=>sideButton(actions,'PRIORITY '+l,()=>act('setPriority','PRIORITY SET',p.id,v),p.priority===v?'primary':''));}
+     const own=Number(raw.from)===Number(snap.team.uid);
+     const hasOffer=p.offerStatus==='PENDING'||p.offerStatus==='ACCEPTED';
+     const left=snap.team.scholarships?Number(snap.team.scholarships.left):Number(snap.team.open);
+     if(!own){
+      if(hasOffer)sideButton(actions,'REVOKE OFFER',()=>act('revokeOffer','OFFER REVOKED',p.id),'rc-danger');
+      else sideButton(actions,'OFFER SCHOLARSHIP',()=>act('offerScholarship','SCHOLARSHIP OFFERED',p.id),'primary',left<=0&&p.status===0);
+     }
+     if(p.status===0&&p.offerStatus==='PENDING')sideButton(actions,'CLOSE COMMITMENT',()=>act('commitProspect','COMMITMENT CHECKED',p.id));
+     if(p.status===1&&p.isUser)sideButton(actions,'RELEASE COMMITMENT',()=>act('decommitProspect','COMMITMENT RELEASED',p.id,'COACH RELEASE'),'rc-danger');
+     if(!own&&snap.nil&&snap.nil.allowed){
+      const cur=Number(p.nilAmount)||0;
+      [50000,150000,300000].forEach(inc=>sideButton(actions,'NIL +$'+shortMoney(inc),()=>act('nilOffer','NIL OFFER UPDATED',p.id,cur+inc)));
+      if(cur>0)sideButton(actions,'CLEAR NIL',()=>act('withdrawNil','NIL OFFER WITHDRAWN',p.id),'rc-danger');
+     }
+     if(!own){
+      if(si&&si.level>=3)sideButton(actions,'SCOUTED 100%',()=>{},'',true);
+      else sideButton(actions,'SCOUT (5H)',()=>act('scoutProspect','SCOUTING REPORT UPDATED',p.id));
+     }
+     if(!own&&p.kind!=='TRANSFER'){
+      if(p.visitState&&p.visitState.status==='booked')sideButton(actions,'CANCEL VISIT WK '+p.visitState.week,()=>act('cancelVisit','VISIT CANCELLED',p.id),'rc-danger');
+      else if(!(Number(raw.visit)>0)){
+       const homes=(snap.homeGames||[]).filter(g=>Number(g.week)>=Number(snap.week)&&Number(g.week)>=5).slice(0,3);
+       homes.forEach(g=>sideButton(actions,'OFFICIAL VISIT WK '+g.week+' VS '+g.opp,()=>act('bookVisit','OFFICIAL VISIT BOOKED',p.id,g.week)));
+       if(!homes.length)side.appendChild(h('p','No remaining home games for an official visit.'));
+      }else side.appendChild(h('p','Official visit already completed (WEEK '+raw.visit+').'));
+     }
+    }
+   }
    const row=h('div',null,'rc-row');
    const openP=h('button','OPEN ACTIONS','primary');openP.type='button';openP.onclick=()=>openNative();row.appendChild(openP);
    const clear=h('button','CLEAR SELECTION');clear.type='button';clear.onclick=()=>{selId=null;render();};row.appendChild(clear);
@@ -301,6 +384,62 @@ dialog.rbu-recruiting-pixel{--gold:#ffdc8a;--line:#edf1fa;position:fixed;inset:0
     POS.forEach(pp=>{const list=all.filter(p=>p.pos===pp),top=list[0];const b=h('button',null,'rc-item'+(pos===pp?' sel':''));b.type='button';b.appendChild(h('span',String(list.length),'rk'));b.appendChild(h('span',pp+' — '+(top?top.name+' '+top.stars+'★':'NO PROSPECTS'),'nm'));b.appendChild(h('span',top?top.state:'','sm'));b.appendChild(h('span',top?top.natRank:'','sm'));b.appendChild(h('span',top?top.interest+'%':'','sm'));b.appendChild(h('span','','sm'));b.onclick=()=>{needsPos=pp;pos=pp;render();};rowWrap.appendChild(b);});
     main.appendChild(rowWrap);
     if(needsPos&&needsPos!=='ALL'){main.appendChild(h('div',null,'rc-info',needsPos+' prospects ('+currentList().length+'):'));main.appendChild(listHead());const wrap=h('div',null,'rc-list');currentList().slice(0,60).forEach(p=>wrap.appendChild(prospectRow(p)));main.appendChild(wrap);}
+    renderSide();return;
+   }
+   if(tab==='PIPELINES'){
+    main.appendChild(h('h2','REGIONAL PIPELINES'));
+    if(!snap.v2Connected){main.appendChild(h('div',null,'rc-note','Recruiting 2.0 is not loaded in this build.'));renderSide();return;}
+    main.appendChild(h('div',null,'rc-info','Home region: '+snap.homeRegion+' (starts at tier 2). Pipeline points grow from commitments (+6, +10 for 4-5★), official visits (+3) and signings (+4, +8 for 4-5★).'));
+    const head=h('div',null,'rc-pipe');['REGION','TIER','POINTS','NEXT TIER','WEEKLY BONUS'].forEach(t=>head.appendChild(h('b',t)));main.appendChild(head);
+    const wrap=h('div',null,'rc-list');
+    (snap.pipelines||[]).forEach(pl=>{const row=h('div',null,'rc-pipe'+(pl.region===snap.homeRegion?' home':''));const vals=[pl.region+(pl.region===snap.homeRegion?' (HOME)':''),'TIER '+pl.tier,String(pl.points),pl.nextAt>pl.points?(pl.nextAt+' ('+(pl.nextAt-pl.points)+' TO GO)'):'MAX','+'+pl.weeklyBonus+' INTEREST'];vals.forEach((v,i)=>row.appendChild(i===0?h('b',v):h('span',v)));wrap.appendChild(row);});
+    main.appendChild(wrap);
+    if(snap.era&&snap.era.restrictions&&snap.era.restrictions.length)main.appendChild(h('div',null,'rc-note','ERA RESTRICTIONS: '+snap.era.restrictions.join('  •  ')+'.'));
+    renderSide();return;
+   }
+   if(tab==='NIL'){
+    main.appendChild(h('h2','NIL BUDGET AND OFFERS'));
+    if(!snap.v2Connected){main.appendChild(h('div',null,'rc-note','Recruiting 2.0 is not loaded in this build.'));renderSide();return;}
+    const nil=snap.nil||{};
+    if(!nil.allowed){main.appendChild(h('div',null,'rc-note','NIL OFFERS ARE OFF BEFORE 2021. Switch to 2021 or later in era rules to use NIL budgets.'));if(snap.era&&snap.era.restrictions&&snap.era.restrictions.length)main.appendChild(h('div',null,'rc-info','ERA RESTRICTIONS: '+snap.era.restrictions.join('  •  ')+'.'));renderSide();return;}
+    main.appendChild(h('div',null,'rc-info','Total budget: '+money(nil.total)+'  •  Reserved or signed: '+money(nil.used)+'  •  Free: '+money(nil.available)));
+    const bar=h('div',null,'rc-meter');const fill=h('i');fill.style.width=(nil.total?clamp(nil.used/nil.total*100,0,100):0)+'%';bar.appendChild(fill);main.appendChild(bar);
+    const table=h('table',null,'rc-table');const tr=h('tr');['PROSPECT','POSITION','STATUS','AMOUNT','ACTIONS'].forEach(t=>tr.appendChild(h('th',t)));table.appendChild(tr);
+    const entries=nil.ledger||[];
+    if(!entries.length){const er=h('tr');const td=h('td','No NIL offers yet. Select a prospect and use the NIL offer buttons to reserve budget.');td.colSpan=5;er.appendChild(td);table.appendChild(er);}
+    entries.forEach(e=>{const er=h('tr');[e.name||('PROSPECT '+e.id),e.pos||'-',String(e.status||'').toUpperCase(),money(e.amount)].forEach(v=>er.appendChild(h('td',v)));const td=h('td');if(e.status==='active'){const b=h('button','WITHDRAW');b.type='button';b.onclick=()=>act('withdrawNil','NIL OFFER WITHDRAWN',Number(e.id));td.appendChild(b);}else td.textContent='-';er.appendChild(td);table.appendChild(er);});
+    main.appendChild(table);
+    if(snap.era&&snap.era.restrictions&&snap.era.restrictions.length)main.appendChild(h('div',null,'rc-note','ERA RESTRICTIONS: '+snap.era.restrictions.join('  •  ')+'.'));
+    renderSide();return;
+   }
+   if(tab==='SIGNING'){
+    main.appendChild(h('h2','SIGNING DAY'));
+    if(!snap.v2Connected){main.appendChild(h('div',null,'rc-note','Recruiting 2.0 is not loaded in this build.'));renderSide();return;}
+    const sum=snap.signingDay||{};
+    main.appendChild(h('div',null,'rc-info','PERIOD: '+sum.period+'  •  ERA '+snap.era.year+'  •  OFFICIAL VISIT LIMIT '+snap.era.officialVisitLimit));
+    if(snap.era.restrictions&&snap.era.restrictions.length)main.appendChild(h('div',null,'rc-note','ERA RESTRICTIONS: '+snap.era.restrictions.join('  •  ')+'.'));
+    main.appendChild(h('div',null,'rc-info','In this class: '+sum.commits+' committed or signed  •  Verbal commitments: '+sum.unsigned+'  •  Signed: '+sum.signed+'  •  Open spots: '+sum.availableSpots));
+    const row=h('div',null,'rc-row');
+    const run=h('button','RUN '+String(sum.label||'SIGNING DAY'),'primary');run.type='button';run.disabled=!sum.canRun;run.onclick=()=>act('runSigningDay',r=>{const latest=r.summary&&r.summary.latest;return latest?('SIGNING DAY COMPLETE: '+latest.classSize+' SIGNED, CLASS RANK #'+latest.rank+', SCORE '+latest.score):'SIGNING DAY COMPLETE';});row.appendChild(run);
+    const nativeBtn=h('button','OPEN NATIVE SIGNING DAY');nativeBtn.type='button';nativeBtn.onclick=()=>openNative();row.appendChild(nativeBtn);
+    main.appendChild(row);
+    if(!sum.canRun)main.appendChild(h('div',null,'rc-note',snap.stage==='season'?'Signing Day opens in the offseason after the regular season. Finish the native portal and offer rounds first.':snap.stage==='signed'?'Signing Day has already run for this class.':'Finish the transfer portal and offer rounds in the native recruiting screen, or run Signing Day when the final round is complete.'));
+    const mine=all.filter(p=>p.isUser&&p.status>=1);
+    main.appendChild(h('h3','CURRENT CLASS'));
+    const ct=h('table',null,'rc-table');const ctr=h('tr');['PROSPECT','POS','STARS','STATUS','NIL','PIPELINE'].forEach(t=>ctr.appendChild(h('th',t)));ct.appendChild(ctr);
+    if(!mine.length){const er=h('tr');const td=h('td','No commitments in this class yet.');td.colSpan=6;er.appendChild(td);ct.appendChild(er);}
+    mine.forEach(p=>{const tr=h('tr');[p.name,p.pos,p.stars+'★',p.statusLabel,p.nilAmount?money(p.nilAmount):'-',(p.pipeline?p.pipeline.region:p.region)].forEach(v=>tr.appendChild(h('td',String(v))));ct.appendChild(tr);});
+    main.appendChild(ct);
+    if(sum.latest){const lt=sum.latest;main.appendChild(h('h3','LATEST SIGNED CLASS'));
+     main.appendChild(h('div',null,'rc-info','Year '+lt.calendarYear+'  •  Class rank #'+lt.rank+'  •  Score '+lt.score+'  •  '+lt.classSize+' signees  •  '+lt.blueChips+' blue chips  •  '+lt.transfers+' transfers'));
+     const st=h('table',null,'rc-table');const str=h('tr');['SIGNEE','POS','STARS','TYPE','NIL','PIPELINE'].forEach(t=>str.appendChild(h('th',t)));st.appendChild(str);
+     (lt.signees||[]).forEach(sg=>{const tr=h('tr');[sg.name,sg.pos,String(sg.stars)+'★',sg.kind,sg.nil?money(sg.nil):'-',sg.pipeline].forEach(v=>tr.appendChild(h('td',String(v))));st.appendChild(tr);});
+     main.appendChild(st);
+    }
+    if((sum.history||[]).length){main.appendChild(h('h3','CLASS HISTORY'));const ht=h('table',null,'rc-table');const htr=h('tr');['YEAR','RANK','SCORE','CLASS','4-5★','TRANSFERS'].forEach(t=>htr.appendChild(h('th',t)));ht.appendChild(htr);
+     sum.history.slice().reverse().forEach(hc=>{const tr=h('tr');[hc.calendarYear,'#'+hc.rank,hc.score,hc.classSize,hc.blueChips,hc.transfers].forEach(v=>tr.appendChild(h('td',String(v))));ht.appendChild(tr);});main.appendChild(ht);
+    }
+    if((snap.v2Events||[]).length){main.appendChild(h('h3','RECENT RECRUITING EVENTS'));const ew=h('div',null,'rc-list');snap.v2Events.forEach(e=>ew.appendChild(h('div',null,'rc-info',String(e.label||e.t)+'  •  '+(e.name||'')+'  •  Y'+e.year+' WK '+e.week)));main.appendChild(ew);}
     renderSide();return;
    }
    if(tab==='PORTAL'&&!snap.portalOn){main.appendChild(h('h2','TRANSFER PORTAL'));main.appendChild(h('div',null,'rc-note','The transfer portal is off under the current era rules. Historical seasons use the era-specific transfer system.'));renderSide();return;}

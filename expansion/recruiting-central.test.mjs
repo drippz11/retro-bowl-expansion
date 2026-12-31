@@ -73,3 +73,32 @@ test('recruiting central opens the native recruiting actions and has pixel UI wi
  assert.doesNotMatch(patch,/slot: "RecruitingCentral"/);const nav=read("coach-dashboard.js");assert.match(nav,/RBURecruitingCentral\?\.open/);assert.match(nav,/RBURecruitingCentral\?\.canOpen/);
  assert.ok(pages.includes('js/expansion-recruiting-central.js"></script>'),'workflow loads recruiting central script');
 });
+test('recruiting central reads recruiting 2.0 state and wires real actions',()=>{
+ const {root,R,pool}=setup();
+ const era={year:2026,portal:true,nil:true,earlySigning:true,officialVisitLimit:5,signingLabel:'EARLY SIGNING PERIOD',signingDayLabel:'EARLY SIGNING DAY',portalLabel:'TRANSFER PORTAL',restrictions:[]};
+ const view={homeRegion:'MIDWEST',era,
+  pipelines:[{region:'MIDWEST',tier:2,points:24,nextAt:48,commits:0,signings:0,visits:0,isHome:true,weeklyBonus:1}],
+  nil:{allowed:true,year:3,total:1200000,used:50000,available:1150000,engaged:true,ledger:[{id:1,key:'1',name:'Alpha Recruit',pos:'QB',amount:50000,status:'active',year:3,week:4}],steps:[50000,150000,300000]},
+  scholarships:{open:5,used:1,left:4},
+  signingDay:{era,label:'EARLY SIGNING DAY',period:'EARLY SIGNING PERIOD',canRun:false,commits:2,unsigned:1,signed:1,availableSpots:4,latest:null,history:[]},
+  prospects:{
+   '1':{offerStatus:'PENDING',offer:{id:1,status:'pending'},nilAmount:50000,nil:{amount:50000,status:'active'},scout:{level:1,label:'REGIONAL REPORT',accuracy:40,potential:[[7,9],[6,8],[7,9],[6,8]],starsRange:[3,5],gem:null},pipeline:{region:'MIDWEST',tier:2,points:24,nextAt:48,isHome:true,weeklyBonus:1},priority:'HIGH',stability:null,visit:{status:'booked',week:5,gain:0}},
+   '4':{offerStatus:'ACCEPTED',offer:{id:4,status:'accepted'},nilAmount:0,nil:null,scout:{level:3,label:'VERIFIED REPORT',accuracy:100,potential:[[5,5],[6,6],[6,6],[5,5]],starsRange:[2,2],trueStars:2,gem:null},pipeline:{region:'WEST',tier:1,points:10,nextAt:24,isHome:false,weeklyBonus:0.4},priority:null,stability:76,visit:null}
+  },
+  events:[{t:'offer',label:'SCHOLARSHIP OFFERED',name:'Alpha Recruit',year:3,week:4}]};
+ root.RBURecruitingV2={view:()=>view};
+ const s=R.snapshot();
+ assert.equal(s.v2Connected,true);assert.equal(s.homeRegion,'MIDWEST');assert.equal(s.era.signingLabel,'EARLY SIGNING PERIOD');
+ assert.equal(s.nil.total,1200000);assert.equal(s.nil.available,1150000);assert.equal(s.pipelines[0].region,'MIDWEST');assert.equal(s.signingDay.label,'EARLY SIGNING DAY');assert.equal(s.team.scholarships.left,4);
+ const a=s.prospects.find(p=>p.name==='Alpha Recruit'),d=s.prospects.find(p=>p.name==='Delta Kicker');
+ assert.equal(a.offerStatus,'PENDING');assert.equal(a.nilAmount,50000);assert.equal(a.scoutAccuracy,40);assert.equal(a.pipeline.region,'MIDWEST');assert.equal(a.priority,'HIGH');assert.equal(a.visitState.status,'booked');
+ assert.equal(d.offerStatus,'ACCEPTED');assert.equal(d.scoutAccuracy,100);assert.equal(d.stability,76);assert.equal(d.pipeline.region,'WEST');
+ view.prospects['1'].offerStatus='ACCEPTED';view.nil.available=1100000;view.nil.used=100000;
+ const s2=R.snapshot();assert.equal(s2.prospects.find(p=>p.name==='Alpha Recruit').offerStatus,'ACCEPTED');assert.equal(s2.nil.used,100000);
+ const src=read('recruiting-central.js'),pages=readFileSync(new URL('../.github/workflows/pages.yml',import.meta.url),'utf8');
+ for(const m of ['PIPELINES','NIL BUDGET','SIGNING DAY','REGIONAL PIPELINES','SIGNING DAY COMPLETE','RUN ','setBoard','offerScholarship','revokeOffer','nilOffer','withdrawNil','scoutProspect','bookVisit','cancelVisit','decommitProspect','runSigningDay','Hidden star grade','Commitment stability','NIL offers are off'])assert.ok(src.includes(m),m);
+ assert.ok(pages.includes('<script src="js/expansion-recruiting-v2.js"></script><script src="js/expansion-recruiting-central.js"></script>'),'recruiting 2.0 loads before recruiting central');
+ assert.ok(pages.includes('RBU_GAME_DIR=site/retro-bowl-ultimate/game node --test expansion/recruiting-v2-native.test.mjs'));
+ assert.ok(pages.includes('node --test expansion/recruiting-v2.test.mjs expansion/recruiting-central.test.mjs'));
+ assert.ok(pages.includes("EXPANSION_RELEASE: '0.10.0'"));
+});

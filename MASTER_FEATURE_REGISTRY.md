@@ -45,7 +45,7 @@ Updated: 2026-12-30
 - Storyline Central: Implemented but Untested (foundation)
 - World View: Partially Functional
 - College GameDay: Not Started
-- Recruiting 2.0: Partially Functional
+- Recruiting 2.0: Implemented (regional pipelines, official visits, scholarship offers, hidden-potential scouting, NIL budgets, commitments and decommitments, Signing Day, transfer portal and era rules; real native pool state and native save field)
 - Draft War Room: Partially Functional
 
 ## CFP Rankings Reveal
