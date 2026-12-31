@@ -62,6 +62,7 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
   }
   if(native(3)){launchPractice();waiting=null;return;}
   if(sc)hub.cancelPreview?.();
+  note.textContent='Exhibition is not available yet. Retrying for up to 30 seconds. Close to cancel.';
  }
  function fixture(){const g=root.global;return g?.gmlexhibition&&g.rbCollegeExhibition?(g.rbCollegeExhibitionSnapshot||g.gmlexh_fix):null;}
  function sandboxActive(){try{return !!fixture()&&!root.RBC27?.online?.()&&!!root.RBC27?.controller?.()?.rbExpansionSandbox;}catch(_){return false;}}
