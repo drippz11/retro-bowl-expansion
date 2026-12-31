@@ -326,7 +326,7 @@
   if(side==='nfl')items.splice(items.length-1,0,{id:'dynasty',label:'DYNASTY',short:'DYNASTY',available:()=>root.RBC27DynastyIntel?.canOpen?.(),open:()=>root.RBC27DynastyIntel?.toggle?.()});
   return items.filter(x=>{try{return !!x.available();}catch(_){return false;}});
  }
- let header;
+ let header,historyStamp='';
  let strip=null,signature='',status=null,timer=null;
  function install(){
   const css=doc.createElement('style');css.id='rbe-coach-dashboard-css';css.textContent=`
@@ -372,7 +372,7 @@
    const title=doc.createElement('span');title.textContent='RETRO BOWL EXPANSION';header.appendChild(title);
    if(showTool)top('GAMEDAY',showTool.open);
    else top('CITY',()=>root.RBEWorldView?.open?.());
-   top('AWARDS',()=>root.RBUTrophyRoom?.open?.());
+   top('AWARDS',()=>root.RBUTrophyRoom?.awards?.(side));
   }
   for(const item of items){
    if(split&&(item===showTool||item===studioTool||(!showTool&&item.id==="world")))continue;
@@ -396,6 +396,9 @@
   const canvas=doc.querySelector?.('canvas#canvas')||doc.querySelector?.('canvas');
   const rect=canvas?.getBoundingClientRect?.();if(!rect||rect.width<200||rect.height<160){hide();return;}
   const items=tools(side);if(!items.length){hide();return;}
+  const master=root.RBC27.master();
+  const stamp=[root.RBC27Saves?.active?.(),master.gmlmyteam_id,master.gmlyear,master.gmlweek,side].join('/');
+  if(historyStamp!==stamp&&root.RBUTrophyRoom?.capture){root.RBUTrophyRoom.capture(master);historyStamp=stamp;}
   if(!strip)install();
   render(items,side);
   strip.style.pointerEvents='auto';

@@ -135,6 +135,11 @@ insertKitHook('yyInst(_inst, _other, labelObj).gmltext = rb_uni_label(_inst, _ot
       yyInst(_inst,_other,labelObj).gmltext=kit.name.toUpperCase().slice(0,5);
     }
   }`);
+// Archive confirmed player honors before the engine clears the season flags.
+const awardHook='gml_Script_s_add_cv_entry_from_key(__yy__v1767, _inst, gmlpmap, ds_map_find_value(gmlpmap, "award_recieved"));';
+if(s.split(awardHook).length!==2)throw Error('Season award hook changed');
+s=s.replace(awardHook,awardHook+`
+  try { window.RBUTrophyRoom?.honor(__yy__v1767,gmlpmap,ds_map_find_value(gmlpmap,"award_recieved")); } catch(e){console.warn('[Awards]',e);}`);
 writeFileSync(p,s);
 
 

@@ -92,3 +92,14 @@ test('Coach kits follow the active school and map to the native player palette',
  master.gmlmyteam_id=23;assert.equal(api.coachTeam(),'Other');
  root.RBC27.online=()=>true;assert.equal(api.kits('Tennessee Tech').length,0);
 });
+
+test('Team races are projections and only confirmed honors enter the archive',()=>{
+ const p={fname:'Alex',lname:'Gray',age:18,position:1,season_games:3,season_yards:600,season_touchdowns:6};
+ const m={gmlco_mode:true,gmlyear:2,gmlmyteam:{name:'Tech'},gmlroster:[p,{position:2,lname:'Lee',season_games:1,season_yards:40}],gmlhistory:[{name:'Tech',year:1,subdivision:'FCS',subdivision_champ:'win',won_bowl:-1,conf_champ_win:22},{name:'Tech',year:2,subdivision_champ:'loss'}]};
+ const root=load('trophy-room.js',{localStorage:storage(),ds_list_size:l=>l.length,ds_list_find_value:(l,i)=>l[i],ds_map_exists:(o,k)=>k in o,ds_map_find_value:(o,k)=>o[k],gml_Script_s_rookie_age_internal:()=>18});
+ const api=root.RBUTrophyRoom,races=api.ballot(m,'college');
+ assert.equal(races.length,12);assert.equal(races[1].ranked[0].name,'Alex Gray');assert.equal(races[5].ranked[0].name,'Lee');
+ assert.equal(api.list().length,0);
+ for(let i=0;i<2;i++){api.capture(m);api.honor(m,p,'cv_QuarterbackPOTY');}
+ assert.equal(api.list().length,3);assert.equal(api.list()[2].name,'QUARTERBACK PLAYER OF THE YEAR');
+});
