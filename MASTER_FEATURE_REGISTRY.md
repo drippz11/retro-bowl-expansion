@@ -20,15 +20,16 @@ Updated: 2026-12-31
 ## Gameplay
 - Playbooks: Functional in V0.16.0 (pre-snap Playbook Command Center with 13 native-route concepts, staff pick, custom plays and route editor; CPU scheme designer with live game plan. Formations, blockers and coverage shells are not drawn)
 - Playable Defense: Not Started
-- CPU Intelligence: Partially Functional
+- CPU Intelligence: Functional in V0.18.0 (Football IQ: 10 offensive and 15 defensive schemes with team identities; CPU play-calling via native offense.call using scheme, situation, weather, roster talent, tempo and recent calls; scheme, repetition and halftime adjustments via native defense coverage/front/blitz hooks; CPU timeout logic; human fourth-down advice; scheme-fit development XP when the dynasty master exposes the user team. Local browser checks pass; production release check remains. True Coach Mode simulation jump-in, CPU fourth-down overrides, full individual box scores/records links and full broadcast/commentary integration remain open)
 - Player Attributes: Partially Functional
 - Trench Warfare: Not Started
 - Special Teams: Partially Functional — live CPU punts to the human returner now support fair catch (button or F key) that ends the play at the catch spot; unit tests and the built live-punt patch check pass. Native browser test pending.
 - Penalties: Tested in unit tests and local browser checks (V0.17.0: on-field referee flag throw, compact penalty card replacing the full-screen cutaway, tripping/chop block/blindside block/leaping, all penalty types on by default at frequency 15, 25-second default play clock with 20/25/40 options, version 2 settings migration. Human decision prompt needs a full browser drive; on-field targeting disqualification and production deploy remain open).
 - Quarter length: Tested — 1, 2, 3, 5, 7, 10, 12 and 15 minute options in native Options and Exhibition, with the morale scale and save validation updated. Unit tests pass; a full 15-minute match was not played.
 - X-Factor broadcast cards: Implemented and unit-tested — five match-owned roles, cards, markers, Vision hold control, roster picker and native skin-tone portraits. Live browser match check remains open.
-- Weather: Partially Functional
-- Fatigue/Injuries: Partially Functional
+- Weather: Functional in V0.18.0 for passing accuracy, kick distance, CPU run bias and human QB comfort, with indoor stadiums ignoring outdoor weather; ball security, traction, fatigue and visibility effects are not wired. Crowd noise drives away passing, QB comfort and false-start risk. Local browser and production checks pending.
+- Fatigue/Injuries: Partially Functional — sideline panel reads real roster condition, injury status and projected starters built from roster ratings (not a native depth chart); progressive in-game fatigue, manual substitutions, depth-chart editing and injury timelines are not wired.
+- Film Room: Functional in V0.18.0 (native player stat box, team stats, third down, red zone, drives, key plays, grades, Player of the Game, leaders, penalties, tracked tendencies and play-by-play; last finished game saved locally. Local browser and production checks pending)
 
 ## Presentation
 - Broadcast Networks: Partially Functional

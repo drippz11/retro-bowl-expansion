@@ -465,7 +465,9 @@
   const margin=Math.abs((Number(score[0])||0)-(Number(score[1])||0));
   const close=q>=4&&secs<=300&&margin<=8;
   const red=Number(c.gmlscrimmage)>=35;
-  return {pressure:close?70:35,crowdNoise:clamp((red?35:15)+(close?35:0),0,100)};
+  let crowdNoise=clamp((red?35:15)+(close?35:0),0,100);
+  try{const iq=root.RBUFootballIQ;if(typeof iq?.crowdNoise==='function'){const off=Number(c.gmlpossession);const value=Number(iq.crowdNoise(c,off===0||off===1?off:Number(c.gmlhuman_team)));if(Number.isFinite(value)&&value>=0)crowdNoise=clamp(value,0,100);}}catch(_){}
+  return {pressure:close?70:35,crowdNoise};
  }
  function contexts(table=RULES,c){
   const intelligence=root.RBUIntelligentPenalties?.get?.()||{};
@@ -499,6 +501,7 @@
  function getBall(){try{return root.RBDefense?.ball?.()??root.RBC27?.ball?.()??null;}catch(_){return null;}}
  function paused(c,b){
   if(root.document?.hidden||root.document?.querySelector?.('dialog[open]')||root.global?.gmlreplay_do)return true;
+  try{if(root.RBUFootballIQ?.isOpen?.())return true;}catch(_){}
   try{return !!root.gml_Script_s_is_paused_or_just_unpaused?.(b,c);}catch(_){return true;}
  }
  function clockDisplay(seconds){
