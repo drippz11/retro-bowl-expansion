@@ -19,7 +19,12 @@ This is the permanent roadmap. Every requested feature stays here, including old
 - Deploy through a pull request. Verify the live build before announcing deployment.
 - Version labels: current release remains `0.7.2`; `0.7.3` is reserved for the planned menu music update. Do not advance to `0.7.3` before that work.
 
-## Current batch — V0.13.0 Player Identity, Gamebreakers and Football Intelligence
+## Current batch — V0.14.0 Long Game, Playbook Designer, Community Hub and Game Studio
+
+- Implemented and tested slice: six Football Eras entry cards linked to real college/NFL archives and dynasty rule profiles; Playbook Designer custom offense/defense schemes wired to the real CPU pass-call engine; offline Community Hub share codes with checksum, validation and real apply paths for uniforms, playbooks, custom scenarios and ability packs; Game Studio canvas PNG templates with native match score loading.
+- Remaining from the longevity/sharing roadmap: native historical franchise saves and era transitions (expansion teams, uniforms, equipment, broadcast evolution); full route/blocking/option/motion play designer; online Community Hub with accounts, searching, ratings and weekly features plus roster/league sharing; gameplay screenshot mode, cinematic replays and automatic highlight reels; advanced pre-snap controls, signature animations, Road to the Super Bowl, Commissioner Mode, dynamic rivalries, Ultimate Challenge Mode, coaching legacy, player legacies, Broadcast Director, expanded equipment and the Football Encyclopedia.
+
+## Previous batch — V0.13.0 Player Identity, Gamebreakers and Football Intelligence
 
 - Deployed/implemented slice: 101-ability central registry, five tiers, six match-scoped Gamebreakers (Unstoppable, Freight Train, Field General, Shutdown, Ice in His Veins, Clutch Kicker), functional native modifier hooks, deterministic tendencies/development traits/personalities/skill caps, confidence/fatigue/momentum, 15 historical player presets, settings screen with five presets, player card/editor and validated pack import/export.
 - Remaining roadmap work from the mega update: full ten-tab card, advanced scouting reveal/combine, position skill trees and development point spending, chemistry and locker-room systems, depth-chart roles/packages, weekly game plans/film room, practice drills and custom matchups, Career Mode ability progression, coaching ability trees, stadium-specific home-field pressure and penalty integration, full wear substitution AI, and season-specific historical ability variants.
@@ -405,7 +410,7 @@ Audit date: 2026-12-29. Full report: `docs/AUDIT-2026-12-29.md`. Support docs: `
 - Node before the new regression: 147 tests, 136 pass, 11 skip, 0 fail. After the new regression: 148 tests, 137 pass, 11 skip, 0 fail. Python: 5 scripts pass.
 - No secrets found. No `eval`, `new Function`, `innerHTML` or HTML injection found in expansion JavaScript.
 - Cloud browser was unavailable. No real browser playthrough, screenshots, mobile, Chromebook or E2E tests were done.
-- 11 tests need a built game directory; they run in the build workflow but skip in a plain local run.
+- 12 tests need a built game directory; they run in the build workflow but skip in a plain local run.
 
 ### Authoritative feature register
 
@@ -437,7 +442,7 @@ Audit date: 2026-12-29. Full report: `docs/AUDIT-2026-12-29.md`. Support docs: `
 - P1 major bugs confirmed by available tests: none.
 - P2 fixed: broadcast events were dropped when speech synthesis was absent. Added regression test.
 - P2 open: event feed needs narrator audio on. Add silent record path in a later batch.
-- P3 open: 11 tests skip locally; stale docs fixed in this batch; browser/device checks missing; historical data partial.
+- P3 open: 12 tests skip locally; stale docs fixed in this batch; browser/device checks missing; historical data partial.
 - P4 open: visual polish and timing review not done.
 
 ### Next batches (priority order)

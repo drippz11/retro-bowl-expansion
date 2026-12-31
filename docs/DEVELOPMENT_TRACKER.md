@@ -10,6 +10,7 @@ NOT STARTED / IN PROGRESS / IMPLEMENTED / TESTED / DEPLOYED / BLOCKED
 | Feature | Phase | Status | Notes |
 |---|---|---|---|
 | Audit previous fixes (kickers at QB, transfer schedules, duplicate cards, roster order, fight songs) | A | NOT STARTED | No browser automation available; manual verification pending |
+| Football Eras, Playbook Designer, Community Hub share codes and Game Studio posters | V0.14.0 | TESTED | 12 new long-game tests; local browser check of all four overlays and PNG export; full historical saves, route designer, online hub and gameplay capture still pending |
 | Player identity, 101 abilities, six Gamebreakers and native ability hooks | V0.13.0 | TESTED | 11 new ability-system tests, 101/101 baseline comparisons, existing ability tests pass; live browser check and remaining mega-update systems pending |
 | Campus View navigation + building registry | B | DEPLOYED | Commit a76f5dd |
 | Practice Mode foundation (exhibition-based) | C | DEPLOYED | Commit a2abe86; custom scenario injection not wired |
