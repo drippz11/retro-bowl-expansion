@@ -72,7 +72,9 @@
   function offer(player, controller, role) {
     const key = role + ':' + player.id + ':' + (controller.rbDefensePlanSerial || 0);
     if (target !== key) {
-      reset();
+      // A defender switch should keep the thumb already steering this snap.
+      if (role !== 'defender' || !target?.startsWith('defender:') ||
+          target.split(':')[2] !== key.split(':')[2] || Date.now() > activeUntil) reset();
       target = key;
     }
     activeUntil = Date.now() + 180;
@@ -85,6 +87,17 @@
 
   // QB Scramble can offer control independently of the optional defense runtime.
   root.RBUJoystick = {
+    switchPosition(w, h, safeLeft) {
+      if (size === 'off' || base.style.display !== 'block' || !target?.startsWith('defender:')) return null;
+      const canvas = document.getElementById('canvas')?.getBoundingClientRect();
+      const stick = base.getBoundingClientRect();
+      const gw = Number(root.display_get_gui_width?.()), gh = Number(root.display_get_gui_height?.());
+      if (!canvas?.width || !canvas.height || !stick.width || !stick.height ||
+          !(gw > w && gh > h) || !Number.isFinite(gw + gh)) return null;
+      const x = (stick.left + stick.width / 2 - canvas.left) * gw / canvas.width - w / 2;
+      const y = (stick.top - canvas.top - 12) * gh / canvas.height - h;
+      return {x: Math.round(Math.max(safeLeft, Math.min(gw - w, x))), y: Math.max(0, Math.floor(y))};
+    },
     offerQB(player) {
       if (size === 'off' || root.global?.gmlgamepad || root.RBC27?.online?.()) return null;
       const key = 'qb:' + player.id;
@@ -116,10 +129,11 @@
     const api = root.RBC27;
     const defense = root.RBDefense;
     if (!installed && api?.hook && typeof defense?.steer === 'function') {
-      api.hook('s_get_destination', 'expansion/joystick', native => function (player) {
-        const result = native.apply(this, arguments);
-        if (size !== 'off' && !api.online() && !root.global?.gmlgamepad) offense(player);
-        return result;
+      // The native touch controller owns s_get_destination and calls this
+      // modifier after route movement. Leave its other listeners intact.
+      api.modifiers('control.cpuReceiverOffense').add('expansion/joystick', (value, ctx) => {
+        if (size !== 'off' && !api.online() && !root.global?.gmlgamepad && ctx?.player) offense(ctx.player);
+        return value;
       });
       const nativeSteer = defense.steer;
       defense.steer = function (player) {

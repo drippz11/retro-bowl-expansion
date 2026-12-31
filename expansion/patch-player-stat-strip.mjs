@@ -117,3 +117,13 @@ function rbDrawRosterStar(player,sprite,frame,x,enabled,y,...style){
 
 writeFileSync(p,s);
 
+
+// The native SWITCH control uses switchRect for both drawing and hit testing.
+// Keep its safe-area corner when the expansion stick isn't on screen.
+const switchPath=join(base,'js/p1c35e76e75e1a6501f53bb1cdbedd288270bf24065bf42d2a0fd00f274053cd8.js');
+const controls=readFileSync(switchPath,'utf8');
+const corner='var x = cornerX(), y = cornerY(SWITCH_H);';
+if(controls.split(corner).length!==2)throw Error('Defense SWITCH layout anchor changed');
+writeFileSync(switchPath,controls.replace(corner,corner+`
+    var pos = root.RBUJoystick?.switchPosition?.(SWITCH_W, SWITCH_H, x);
+    if (pos) { x = pos.x; y = Math.min(y, pos.y); }`));
