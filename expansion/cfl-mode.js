@@ -208,7 +208,10 @@
     });
     // The home screen sits over the game; put it away for the match.
     if (window.RBC27Home) window.RBC27Home.close();
-    var options = { ufl: true, cfl: canadian };
+    var fixture = myGame();
+    var options = { ufl: true, cfl: canadian, leagueArt: {
+      home: identity(fixture.home), away: identity(fixture.away)
+    } };
     if (state.me && me) {
       options.career = { id: state.me.id, fields: me.fields };
       window.RBC27LeaguePos = me.pos;   // you control only your position
@@ -232,10 +235,10 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   function identity(id) {
     var c = CLUBS[id];
-    return { uid: BASE + id, name: c.name, mascot: c.mascot, primary: '#' + c.primary, secondary: '#' + c.secondary };
+    return { code: c.code, uid: BASE + id, name: c.name, mascot: c.mascot, primary: '#' + c.primary, secondary: '#' + c.secondary };
   }
   function logo(id, x, y, w, h) {
-    var art = window.RBC27HighSchoolFields, url = logos[id];
+    var art = window.RBC27HighSchoolFields, url = window.RBC27Logos?.url?.(identity(id)) || logos[id];
     if (!url && art) url = logos[id] = art.menuLogoUrl(identity(id));
     return url ? '<img alt="" src="' + url + '" style="' + window.RBC27UI.at(x, y, w, h) + ';object-fit:contain;image-rendering:pixelated">' : '';
   }
@@ -473,7 +476,7 @@
     career: open,
     team: function (uid) {
       var c = CLUBS[Number(uid) - BASE];
-      return c ? { uid: Number(uid), name: c.name, mascot: c.mascot, primary: '#' + c.primary, secondary: '#' + c.secondary } : null;
+      return c ? { code: c.code, uid: Number(uid), name: c.name, mascot: c.mascot, primary: '#' + c.primary, secondary: '#' + c.secondary } : null;
     },
     state: function () { return state; }
   };

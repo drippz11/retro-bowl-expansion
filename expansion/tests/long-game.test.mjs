@@ -217,7 +217,10 @@ test('Game Studio overlay opens and tolerates an unavailable preview context',()
 
 test('Feature Hub and production workflow wire the new longevity and sharing modules',()=>{
  const hub=read('feature-hub.js');
- for(const token of ['FOOTBALL ERAS','PLAYBOOK DESIGNER','COMMUNITY HUB','GAME STUDIO','row===\'erasMode\'','row===\'playbookDesigner\'','row===\'communityHub\'','row===\'gameStudio\'','root.RBUFootballEras.show','root.RBUPlaybooks?.show','root.RBUCommunityCreations?.show','root.RBUGameStudio?.show'])assert.ok(hub.includes(token),token);
+ assert.ok(!hub.includes('GAME STUDIO'));
+ const coach=read('coach-dashboard.js');
+ for(const token of ["label:'STUDIO UPDATES'",'root.RBUGameStudio','studio(side,false)'])assert.ok(coach.includes(token),token);
+ for(const token of ['FOOTBALL ERAS','PLAYBOOK DESIGNER','COMMUNITY HUB','row===\'erasMode\'','row===\'playbookDesigner\'','row===\'communityHub\'','root.RBUFootballEras.show','root.RBUPlaybooks?.show','root.RBUCommunityCreations?.show'])assert.ok(hub.includes(token),token);
  const pages=read('../.github/workflows/pages.yml');
  for(const token of ["EXPANSION_RELEASE: '0.18.0'",'node --test expansion/ryan-playbook.test.mjs','node --test expansion/ryan-native-hook.test.mjs','node --test expansion/playbook-system.test.mjs expansion/playbook-designer-ui.test.mjs','node --test expansion/tests/long-game.test.mjs','node --test expansion/football-intelligence.test.mjs','cp expansion/era-mode.js','cp expansion/game-studio.js','cp expansion/football-intelligence.js','js/expansion-era-mode.js','js/expansion-game-studio.js','js/expansion-community-creations.js','js/expansion-playbook-system.js','js/expansion-football-intelligence.js'])assert.ok(pages.includes(token),token);
  const injection=pages.split('\n').find(l=>l.includes('src="js/expansion-feature-hub.js"'));

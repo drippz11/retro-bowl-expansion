@@ -33,7 +33,7 @@ test('dashboard stays hidden during loading, overlays and modal dialogs, then re
  const loading=document.createElement('div');loading.id='rbu-boot';document.body.appendChild(loading);
  nav.update();assert.equal(nodes.has('rbe-coach-dashboard'),false);
  loading.hidden=true;nav.update();const strip=nodes.get('rbe-coach-dashboard');assert.ok(strip&&!strip.hidden);
- assert.equal(strip.style.top,'115px');assert.equal(strip.style.left,'500px');assert.equal(strip.style.height,'22px');assert.equal(strip.children.length,5);
+ assert.equal(strip.style.top,'461px');assert.equal(strip.style.left,'500px');assert.equal(strip.style.height,'37px');assert.equal(strip.children.length,5);
  const buttons=strip.children.filter(e=>e.tag==='button');assert.deepEqual(buttons.map(e=>e.attrs['aria-label']),['RULES','RECRUITING','STAFF','CAMPUS']);
  buttons[1].events.click();assert.deepEqual(x.calls,['recruiting']);assert.equal(strip.hidden,true);
  x.modal(true);nav.update();assert.equal(strip.hidden,true);x.modal(false);nav.update();assert.equal(strip.hidden,false);
@@ -58,4 +58,33 @@ test('GameDay routes college only and the roster editor opens in both leagues',(
  nav.tools('nfl').find(t=>t.id==='xfactors').open();
  assert.equal(nav.tools('nfl').some(t=>t.id==='gameday'),false);
  assert.deepEqual(calls,['show','abilities']);
+});
+
+test('Studio and ticker read the recorded college and NFL weekly scores',()=>{
+ const {nav,root,master}=setup();
+ Object.assign(root,{ds_list_size:l=>l.length,ds_list_find_value:(l,i)=>l[i],ds_map_exists:(m,k)=>k in m,ds_map_find_value:(m,k)=>m[k]});
+ master.gmlteamlist=[{uid:22,name:'East'},{uid:33,name:'West'}];
+ master.gmlweek=4;
+ master.gmlschedule=[{week:4,away_team:22,home_team:33,away_score:54,home_score:17},{week:5,away_team:22,home_team:33}];
+ assert.equal(nav.weeklyGames('college').length,1);
+ assert.equal(nav.result(nav.weeklyGames('college')[0]),'East 54  •  West 17   FINAL');
+ const fixture={away:0,home:1,a:null,h:null};
+ root.RBC27ProLeague={state:()=>({week:1,weeks:[[fixture]]}),team:id=>['East','West'][id]};
+ assert.equal(nav.weeklyGames('nfl')[0].final,false);
+ Object.assign(fixture,{a:54,h:17});
+ assert.equal(nav.result(nav.weeklyGames('nfl')[0]),nav.result(nav.weeklyGames('college')[0]));
+});
+
+test('Coach shortcuts stay within the 22-unit gap above the native controls',()=>{
+ const {root,nav,nodes,document}=setup();
+ root.display_get_gui_height=()=>270;
+ root.YYASSET_REF=i=>i;
+ root.GetWithArray=id=>id===20?[{y:222},{y:222},{y:245},{y:80}]:[];
+ for(const scale of [1.4,2,4]){
+  document.querySelector('canvas').getBoundingClientRect=()=>({left:0,top:10,width:480*scale,height:270*scale});
+  nav.update();
+  const style=nodes.get('rbe-coach-dashboard').style;
+  assert.ok(parseFloat(style.top)>=10+200*scale);
+  assert.ok(parseFloat(style.top)+parseFloat(style.height)<10+222*scale);
+ }
 });

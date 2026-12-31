@@ -38,6 +38,15 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
 .rbe-feature-hub .fh-footer{margin-top:auto;padding-top:14px;border-top:1px solid #687c9b}
 #rbe-moment-preview{position:fixed;z-index:35;left:50%;top:3px;transform:translateX(-50%);max-width:90%;background:#132842;color:white;border:2px solid #f1cb78;font:11px RBUBoot,monospace;padding:6px 10px;text-align:center;line-height:1.4;display:flex;align-items:center;gap:8px}
 #rbe-moment-preview button{background:#253b5b;color:#fff;border:1px solid #ccc;padding:5px;cursor:pointer}
+#rbm button[id^="rbe-tab-"] b{font:inherit!important;white-space:normal;letter-spacing:.04em}
+.rbe-feature-hub .fh-nav button{font-family:RBUBoot,monospace;background:#392951;border:3px solid #f5f2ef;border-radius:4px;box-shadow:-3px 4px #595761;color:white}
+.rbe-feature-hub .fh-nav{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.rbe-feature-hub .fh-nav button{padding:9px 3px;font-size:clamp(9px,1vw,13px);min-height:42px}
+.rbe-feature-hub .fh-nav button[aria-pressed=true]{background:#f1cc75;color:#10213b}
+.rbe-feature-hub .fh-category{grid-template-columns:repeat(3,minmax(0,1fr))}
+.rbe-feature-hub .fh-category .fh-card{min-width:0;overflow-wrap:anywhere}
+@media(max-width:850px){.rbe-feature-hub .fh-nav{grid-template-columns:repeat(3,1fr)}.rbe-feature-hub .fh-category{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.rbe-feature-hub .fh-category{grid-template-columns:1fr}}
 @media(max-width:600px){.rbe-feature-hub .fh-shell{gap:12px}.rbe-feature-hub .fh-card{padding:12px}.rbe-feature-hub h1{font-size:19px}}
 `;doc.head.appendChild(st);
  }
@@ -230,23 +239,49 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
   ['CFL','Choose a Canadian club and play for the Grey Cup. Generated rosters.','9 TEAMS','CFL'],
   ['UFL','Play a custom 14-week spring season. Generated rosters.','8 TEAMS','UFL'],
   ['CONTINUE','Return to your coaching or player saves using the save-slot menus.','YOUR SAVES',0],
-  ['UNIFORM DESIGNER','Design home, away, alternate and throwback uniforms with a live preview. Saved designs stay on this device.','TEAM LOOK','uniforms'],
-  ['COLLEGE GAMEDAY','Preview the active stadium matchup or next scheduled game, pick a headgear winner and save show segments.','PREGAME SHOW','gameday'],
   ['COACHING STAFF','Manage position coaches, coordinators, recruiting coordinator and scouts. Handle contracts, salaries, specialties, development, promotions, firings, retirements, extensions and coaching trees that change native league state.','FRONT OFFICE','coachingStaff'],
   ['ABILITIES & GAMEBREAKERS','Find X-Factors and Superstars on your roster, set ability and Gamebreaker options, edit assignments, and import or export validated ability packs.','X-FACTORS • SUPERSTARS','abilities'],
   ['FOOTBALL ERAS','Choose 2002, 2004, 2010, 2014, 2021 or 2026. Open real history archives, use era rules in an active dynasty and jump into Coach Mode.','LONGEVITY','erasMode'],
-  ['PLAYBOOK DESIGNER','Study 14 offense and 11 defense playbooks, test real CPU calls in a live Game Plan simulator, and build a custom scheme in the Scheme Lab.','COMMAND CENTER','playbookDesigner'],
+  ['PLAYBOOK DESIGNER','Build a custom offense and defense scheme, tune real CPU play-call tendencies, or apply a preset scheme.','SCHEME LAB','playbookDesigner'],
   ['COMMUNITY HUB','Create and import offline share codes for uniforms, playbooks, custom scenarios and ability packs.','SHARE CODES','communityHub'],
-  ['GAME STUDIO','Make pixel-style matchup posters, final score cards, player cards, championship graphics and commitment graphics. Download PNG images.','CREATE & SHARE','gameStudio'],
   ['PENALTIES','Configure penalties, the play clock and referee presentation.','OFFICIATING','penalties'],
   ['FOOTBALL IQ','Team schemes, weather and crowd models, opponent scouting, game plans, live sideline tools and a Film Room built from native game data.','COACHING & FILM','footballIQ'],
   ['GAME SETTINGS','Adjust broadcast, commentary, weather, difficulty and other presentation controls. Mode-specific features appear in their own dashboards.','OPTIONS',5]
  ];
- function guide(){
-  const s=screen('EXPLORE THE GAME','RETRO BOWL EXPANSION');if(!s)return false;
-  add(s,'p','Choose a mode. The coach dashboard has dedicated shortcuts to league rules, recruiting or NFL franchise tools, and the optional campus or city.');
-  const g=add(s,'div',null,'fh-grid');for(const [name,desc,tag,row] of features){const c=card(g,name,desc,tag);btn(c,row==='moments'?'BROWSE MOMENTS':name==='PRACTICE MODE'?'OPEN PRACTICE':name==='TROPHY ROOM'?'OPEN TROPHY ROOM':'OPEN '+name,()=>{if(row==='light'||row==='local'){close();row==='light'?performanceMenu():leagueRoom();}else if(row==='CFL'||row==='UFL'){const league=root['RBC27'+row];if(!league?.open||!root.RBC27FranchiseCore||!root.RBC27UI){add(c,'p','League controls are still loading. Try again shortly.');return;}close();league.open();}else if(row==='moments'){close();history();}else if(row==='cfbCentury'){if(root.RBUCFBCentury?.open?.())close();else add(c,'p','College history is unavailable.');}else if(row==='nflArchive'){close();nflArchive();}else if(row==='nflEraArchive'){if(!root.RBUNFLEraData?.open){add(c,'p','Historical data is still loading.');return;}close();root.RBUNFLEraData.open();}else if(row==='penalties'){if(!root.RBUPenaltySystem?.show){add(c,'p','Penalty settings are still loading.');return;}try{if(root.RBUPenaltySystem.show()!==false)close();else add(c,'p','Could not open penalty settings. Please retry.');}catch(_){add(c,'p','Could not open penalty settings. Please retry.');}}else if(name==='PRACTICE MODE'){close();root.RBEPracticeMode?.open?.();}else if(name==='TROPHY ROOM'){close();root.RBUTrophyRoom?.open?.();}else if(row==='uniforms'){if(!root.RBUUniformDesigner?.show){add(c,'p','Uniform Designer is still loading. Try again shortly.');return;}close();root.RBUUniformDesigner.show();}else if(row==='gameday'){if(!root.RBUCollegeGameDay?.show){add(c,'p','College GameDay is still loading. Try again shortly.');return;}close();root.RBUCollegeGameDay.show();}else if(row==='coachingStaff'){if(!root.RBUCoachingStaff?.open){add(c,'p','Coaching Staff is still loading. Try again shortly.');return;}if(root.RBUCoachingStaff.open())close();else add(c,'p','Coaching Staff is available in an active Coach Mode dynasty.');}else if(row==='abilities'){if(!root.RBUAbilityEditor?.show){add(c,'p','Abilities interface is still loading. Try again shortly.');return;}if(root.RBUAbilityEditor.show()!==false)close();else add(c,'p','Ability editor could not open. Try again.');}else if(row==='erasMode'){if(!root.RBUFootballEras?.show){add(c,'p','Football Eras is still loading. Try again shortly.');return;}if(root.RBUFootballEras.show()!==false)close();else add(c,'p','Football Eras could not open. Try again.');}else if(row==='playbookDesigner'){if(!root.RBUPlaybooks?.show){add(c,'p','Playbook Designer is still loading. Try again shortly.');return;}if(root.RBUPlaybooks.show()!==false)close();else add(c,'p','Playbook Designer could not open. Try again.');}else if(row==='communityHub'){if(!root.RBUCommunityCreations?.show){add(c,'p','Community Hub is still loading. Try again shortly.');return;}if(root.RBUCommunityCreations.show()!==false)close();else add(c,'p','Community Hub could not open. Try again.');}else if(row==='gameStudio'){if(!root.RBUGameStudio?.show){add(c,'p','Game Studio is still loading. Try again shortly.');return;}if(root.RBUGameStudio.show()!==false)close();else add(c,'p','Game Studio could not open. Try again.');}else if(row==='footballIQ'){if(!root.RBUFootballIQ?.show){add(c,'p','Football IQ is still loading. Try again shortly.');return;}close();root.RBUFootballIQ.show('film');}else native(row);},true);}
+ const sections = [
+  ['PLAY', [0, 1, 2, 3, 'PRACTICE MODE']],
+  ['HISTORY', ['cfbCentury', 'nflEraArchive', 'nflArchive', 'moments', 'erasMode', 'TROPHY ROOM']],
+  ['ALTERNATE LEAGUES', ['UFL', 'CFL', 'local']],
+  ['TEAM', ['coachingStaff', 'abilities', 'playbookDesigner', 'footballIQ']],
+  ['COMMUNITY', ['communityHub']],
+  ['OPTIONS', [5, 'penalties', 'light']]
+ ];
+ function guide(initial = 'PLAY'){
+  const s=screen('MAIN MENU','RETRO BOWL EXPANSION');
+  if(!s)return false;
+  const nav=add(s,'nav',null,'fh-nav');
+  const groups=new Map();
+  function select(label){
+   for(const [name,group] of groups){
+    group.grid.hidden=name!==label;
+    group.button.setAttribute('aria-pressed',String(name===label));
+   }
+   panel.scrollTop=0;
+  }
+  for(const [label,keys] of sections){
+   const button=btn(nav,label,()=>select(label));
+   const grid=add(s,'div',null,'fh-grid fh-category');
+   groups.set(label,{grid,button});
+   for(const key of keys){
+    const feature=features.find(([name,,,row])=>(row??name)===key);
+    launchCard(grid,...feature);
+   }
+  }
+  select(groups.has(initial)?initial:'PLAY');
   return true;
+ }
+ function launchCard(g,name,desc,tag,row){
+  const c=card(g,name,desc,tag);btn(c,row==='moments'?'BROWSE MOMENTS':name==='PRACTICE MODE'?'OPEN PRACTICE':name==='TROPHY ROOM'?'OPEN TROPHY ROOM':'OPEN '+name,()=>{if(row==='light'||row==='local'){close();row==='light'?performanceMenu():leagueRoom();}else if(row==='CFL'||row==='UFL'){const league=root['RBC27'+row];if(!league?.open||!root.RBC27FranchiseCore||!root.RBC27UI){add(c,'p','League controls are still loading. Try again shortly.');return;}close();league.open();}else if(row==='moments'){close();history();}else if(row==='cfbCentury'){if(root.RBUCFBCentury?.open?.())close();else add(c,'p','College history is unavailable.');}else if(row==='nflArchive'){close();nflArchive();}else if(row==='nflEraArchive'){if(!root.RBUNFLEraData?.open){add(c,'p','Historical data is still loading.');return;}close();root.RBUNFLEraData.open();}else if(row==='penalties'){if(!root.RBUPenaltySystem?.show){add(c,'p','Penalty settings are still loading.');return;}try{if(root.RBUPenaltySystem.show()!==false)close();else add(c,'p','Could not open penalty settings. Please retry.');}catch(_){add(c,'p','Could not open penalty settings. Please retry.');}}else if(name==='PRACTICE MODE'){close();root.RBEPracticeMode?.open?.();}else if(name==='TROPHY ROOM'){close();root.RBUTrophyRoom?.open?.();}else if(row==='coachingStaff'){if(!root.RBUCoachingStaff?.open){add(c,'p','Coaching Staff is still loading. Try again shortly.');return;}if(root.RBUCoachingStaff.open())close();else add(c,'p','Coaching Staff is available in an active Coach Mode dynasty.');}else if(row==='abilities'){if(!root.RBUAbilityEditor?.show){add(c,'p','Abilities interface is still loading. Try again shortly.');return;}if(root.RBUAbilityEditor.show()!==false)close();else add(c,'p','Ability editor could not open. Try again.');}else if(row==='erasMode'){if(!root.RBUFootballEras?.show){add(c,'p','Football Eras is still loading. Try again shortly.');return;}if(root.RBUFootballEras.show()!==false)close();else add(c,'p','Football Eras could not open. Try again.');}else if(row==='playbookDesigner'){if(!root.RBUPlaybooks?.show){add(c,'p','Playbook Designer is still loading. Try again shortly.');return;}if(root.RBUPlaybooks.show()!==false)close();else add(c,'p','Playbook Designer could not open. Try again.');}else if(row==='communityHub'){if(!root.RBUCommunityCreations?.show){add(c,'p','Community Hub is still loading. Try again shortly.');return;}if(root.RBUCommunityCreations.show()!==false)close();else add(c,'p','Community Hub could not open. Try again.');}else if(row==='footballIQ'){if(!root.RBUFootballIQ?.show){add(c,'p','Football IQ is still loading. Try again shortly.');return;}close();root.RBUFootballIQ.show('film');}else native(row);},true);
  }
  function cancelPreview(){root.RBUExhibitionYearUI?.cancelMoment?.();preview=null;previewBar?.remove();previewBar=null;}
  function prepareMoment(sc){
@@ -255,7 +290,7 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
   return true;
  }
  function history(){
-  const api=moments(),s=screen('HISTORIC MOMENTS','EXTRAS / FOOTBALL ARCHIVE');if(!s)return false;
+  const api=moments(),s=screen('HISTORIC MOMENTS','HISTORY');if(!s)return false;
   add(s,'p','Play Moment starts at the selected situation. Alternate finishes allow current lineups when archives are missing. Season selections use 24 players per team. Custom scenarios open Exhibition setup. Custom snap settings are not yet wired into gameplay.');
   const controls=add(s,'div',null,'fh-row'),filter=add(controls,'select');filter.setAttribute('aria-label','Filter historical moments');Object.assign(filter.style,{maxWidth:'225px'});
   for(const [v,t] of [['all','All matchups'],['nfl','NFL'],['college','College'],['custom','Custom scenarios']]){const o=add(filter,'option',t);o.value=v;}filter.value='all';
@@ -289,7 +324,7 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
   return true;
  }
  function nflArchive(){
-  const s=screen('NFL ROSTER ARCHIVE','EXPLORE FEATURES / NFL');
+  const s=screen('NFL ROSTER ARCHIVE','HISTORY / NFL');
   if(!s)return false;
   add(s,'p','Browse team rosters from 1967 onward. Photos appear where the source has an image. Teams and player totals depend on the season records.');
   const controls=add(s,'div',null,'fh-row');
@@ -402,19 +437,86 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
    close();},true);
   refresh();return true;
  }
+ let syncHome=()=>{};
  function mount(){
-  if(installed||!doc)return;const menu=doc.getElementById('rbm'),UI=root.RBC27UI;
-  const coach=menu?.querySelector('[data-row="1"]'),career=menu?.querySelector('[data-row="2"]');
-  if(!menu||!UI?.at||!coach||!career)return;
+  if(installed||!doc)return;
+  const menu=doc.getElementById('rbm'),UI=root.RBC27UI;
+  if(!menu||!UI?.gp||!menu.querySelector('[data-row="1"]'))return;
   css();installed=true;
-  for(const [e,x,caption] of [[coach,164,'RECRUIT • BUILD • WIN'],[career,319,'CREATE YOUR PLAYER • GO PRO']]){e.style.height=UI.gp(80);const small=e.querySelector('small');if(small)small.textContent=caption;}
-  for(const [id,label,x,fn] of [['rbe-moments','HISTORIC MOMENTS',164,history],['rbe-discover','EXPLORE FEATURES',319,guide]]){
-   const e=node('button',label,'rbc-ui-btn rbm-small');e.type='button';e.id=id;e.setAttribute('style',UI.at(x,138,147,28));e.onclick=ev=>{ev.stopPropagation();fn();};menu.appendChild(e);
+  const style=add(doc.head,'style');
+  style.textContent=`
+  #rbm:not(.rbm-app-open)>:not(#rbe-main):not(#rbm-app){display:none!important}
+  #rbc-home.rbh-show-slots #rbm>h1{display:block!important}
+  #rbe-main{position:absolute;inset:0;display:grid;grid-template-rows:17% 68% 15%;font:var(--small) RBUBoot,monospace;color:white;text-align:center;background:linear-gradient(155deg,#33195288,#081d41bb);text-transform:uppercase}
+  #rbe-main nav,#rbe-main footer{display:flex;align-items:center;justify-content:center;gap:1.3%;background:#110f2b99}
+  #rbe-main button{font:inherit;color:white;background:#362558;border:var(--rim) solid white;box-shadow:calc(-1 * var(--rim)) var(--rim) #666475;cursor:pointer;padding:0 1%;line-height:1.35;white-space:normal;text-transform:uppercase;border-radius:var(--rim)}
+  #rbe-main button:hover,#rbe-main button:focus-visible{background:#574087}
+  #rbe-main button[aria-pressed=true]{background:#dce2f5;color:#20173e}
+  #rbe-main nav button,#rbe-main footer button{height:58%;min-width:11%}
+  #rbe-main section{display:grid;padding:1.6% 3%;grid-template-columns:repeat(2,1fr);grid-auto-rows:1fr;gap:5% 3%;min-height:0}
+  #rbe-main section button{font-size:var(--big);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8%;min-height:0}
+  #rbe-main small{font:var(--small)/1.25 RBUBoot,monospace;color:#ffdc82}
+  #rbe-main .save{grid-row:span 3;gap:5%;background:linear-gradient(#38285f,#201941);font-size:var(--medium)}
+  #rbe-main .pitch{display:flex;width:96%;height:32%;align-items:center;justify-content:space-evenly;background:repeating-linear-gradient(90deg,#ffffff77 0 1%,transparent 1% 12.5%),linear-gradient(#276235,#42894b);text-shadow:2px 2px #12172d}
+  #rbe-main img{height:80%;max-width:32%;object-fit:contain;image-rendering:pixelated}
+  #rbe-main footer strong{color:#ffde71;font-size:var(--medium);margin:0 2%}
+  #rbe-main .fh-card{display:flex;align-items:stretch;justify-content:center;min-height:0}
+  #rbe-main .fh-card>:not(button):not(p:last-child){display:none}
+  #rbe-main .fh-card button{width:100%;font-size:var(--medium)}
+  #rbe-main .fh-card p:last-child{position:absolute;bottom:13%;background:#140c26;padding:1%;z-index:2}
+  `;
+  const shell=add(menu,'div');shell.id='rbe-main';
+  for(const [k,v] of Object.entries({rim:1.5,small:6.5,medium:9,big:13}))shell.style.setProperty('--'+k,UI.gp(v));
+  const nav=add(shell,'nav'),page=add(shell,'section'),foot=add(shell,'footer');
+  const tabs=new Map(),get=id=>doc.getElementById('rbh-'+id);
+  let selected='',stamp='',last=0;
+  function home(){
+   const read=id=>get(id)?.textContent?.trim()||'';
+   const team=read('team'),line=read('line1'),week=read('line2'),next=read('next');
+   const icons=['me','opp'].map(id=>get(id)?.hidden?'':get(id)?.getAttribute('src'));
+   let slot;
+   try{const saves=root.RBC27Saves;slot=saves.list().find(s=>s.active&&!s.empty)||saves.list().find(s=>!s.empty);}catch{}
+   const key=JSON.stringify([team,line,week,next,icons,slot?.slot,slot?.week]);
+   if(stamp===key)return;
+   stamp=key;page.replaceChildren();
+   const save=btn(page,'',()=>native(slot?0:1));save.className='save';
+   add(save,'small',slot?'CONTINUE • SLOT '+slot.slot:'RETRO BOWL EXPANSION');
+   add(save,'span',slot&&team&&team!=='WELCOME'?team:slot?.school|| (slot?'YOUR SAVES':'BUILD YOUR DYNASTY'));
+   if(slot)add(save,'small',[line,week&&!week.includes('LOADING')?week:'YEAR '+slot.year+' • WEEK '+slot.week].filter(Boolean).join(' • '));
+   const field=add(save,'span',null,'pitch');
+   if(slot&&icons.every(Boolean)){
+    icons.forEach((url,i)=>{if(i)add(field,'span','VS');const img=add(field,'img');img.alt='';img.src=url;});
+   }else{
+    const logo=doc.getElementById('rbm-logo');if(logo?.src)add(field,'img').src=logo.src;
+    add(field,'span',slot?'GAME WEEK':'KICKOFF');
+   }
+   if(slot&&next)add(save,'small',next);
+   add(save,'span',slot?'PLAY / SWITCH':'START COACH MODE');
+   for(const [row,name,sub] of [[1,'COACH MODE','HIGH SCHOOL • COLLEGE • NFL'],[2,'MY CAREER','YOUR PLAYER'],[3,'EXHIBITION','PLAY A GAME']]){
+    const b=btn(page,name,()=>native(row));add(b,'small',sub);
+   }
   }
+  function show(label){
+   selected=label;stamp='';page.replaceChildren();
+   for(const [name,b] of tabs)b.setAttribute('aria-pressed',String(name===label));
+   if(label==='HOME')return home();
+   for(const key of sections.find(([name])=>name===label)[1]){
+    const f=features.find(([name,,,row])=>(row??name)===key);
+    launchCard(page,...f);
+    const b=page.lastElementChild.querySelector('button');b.textContent=f[0];add(b,'small',f[2]);
+   }
+   if(label==='COMMUNITY')btn(page,'DISCORD',()=>menu.querySelector('[data-app="open"]')?.click());
+  }
+  for(const label of ['HOME',...sections.map(s=>s[0])])tabs.set(label,btn(nav,label,()=>show(label)));
+  btn(foot,'HOW TO PLAY',()=>native(4));
+  add(foot,'strong','RETRO BOWL EXPANSION');
+  btn(foot,'CREDITS',()=>native(6));
+  show('HOME');
+  syncHome=()=>{if(selected==='HOME'&&menu.getClientRects().length&&Date.now()-last>1200){last=Date.now();home();}};
  }
  function currentRoom(){try{return root.room_get_name(root.g_pBuiltIn.get_current_room());}catch(_){return '';}}
  function update(){
-  if(!doc?.body)return;mount();resumePicker();checkAttempt();
+  if(!doc?.body)return;mount();syncHome();resumePicker();checkAttempt();
   const side=root.RBECoachDashboard?.activeSide?.();
   if(!side)setupShown=false;
   if(side&&!panel&&!setupShown&&rules()?.needsSetup?.()){setupShown=setup(side);}
@@ -436,4 +538,3 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
  root.RBEFeatureHub={trackMoment,get lowEffects(){return lowEffects;},guide,history,setup,overview,update,close,prepareMoment,cancelPreview};
  if(doc?.body&&root.setInterval){update();const timer=root.setInterval(update,250);root.addEventListener?.('pagehide',()=>{root.clearInterval?.(timer);close();});}
 })(window);
-

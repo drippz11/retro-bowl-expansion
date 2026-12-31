@@ -127,3 +127,6 @@ if(controls.split(corner).length!==2)throw Error('Defense SWITCH layout anchor c
 writeFileSync(switchPath,controls.replace(corner,corner+`
     var pos = root.RBUJoystick?.switchPosition?.(SWITCH_W, SWITCH_H, x);
     if (pos) { x = pos.x; y = Math.min(y, pos.y); }`));
+
+import {patchLeagueArt} from './patch-league-art.mjs';
+patchLeagueArt(base);
