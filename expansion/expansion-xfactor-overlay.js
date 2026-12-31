@@ -108,6 +108,18 @@
  function online(){try{return typeof root.RBC27?.online==='function'&&!!root.RBC27.online();}catch(_){return false;}}
  function practiceBlocked(){try{const s=settings();return !!(root.RBEPracticeMode?.active?.()||root.RBC27CareerStart?.practice?.())&&!s.practiceAbilities;}catch(_){return false;}}
  function modalsOpen(){try{const d=root.document;if(!d?.querySelector)return false;if(d.querySelector('dialog[open]'))return true;const o=d.getElementById?.('rbpa-overlay');if(o&&String(o.className||'').split(/\s+/).includes('rbpa-open'))return true;const hub=d.getElementById?.('rbe-feature-hub');if(hub&&hub.open)return true;return false;}catch(_){return false;}}
+ // Match the playbook's pre-snap check on both sides of the ball.
+ function preSnap(){
+  try{
+   const c=root.RBC27?.controller?.();
+   if(c?.gmlstate!==2||Number(c.gmlkicking)!==0)return false;
+   const balls=root.GetWithArray(root.YYASSET_REF(0x6f));
+   for(const id in balls){
+    if(Object.prototype.hasOwnProperty.call(balls,id)&&balls[id])return balls[id].gmlstate===0;
+   }
+  }catch(_){}
+  return false;
+ }
  function gameActive(){
   try{
    const s=settings();
@@ -116,8 +128,7 @@
    if(root.RBUPregame?.active?.())return false;
    const room=Number(root.g_pBuiltIn?.room);
    if(root.g_pBuiltIn&&Number.isFinite(room)&&room!==17)return false;
-   const c=root.RBC27?.controller?.();
-   if(!c||typeof c.gmlstate!=='number')return false;
+   if(!preSnap())return false;
    return !!root.document?.getElementById?.('canvas');
   }catch(_){return false;}
  }
@@ -231,7 +242,7 @@
   }catch(_){}
  }
  function setVision(v){
-  vision=!!v;
+  vision=!!v&&lastActive&&preSnap();
   try{if(rootEl){if(vision)rootEl.classList.add('rbuxf-vision-on');else rootEl.classList.remove('rbuxf-vision-on');}}catch(_){}
  }
  function rebuildCards(doc){
@@ -354,6 +365,7 @@
  function refreshNow(force){
   try{
    if(destroyed||!installed)return {visible:false,cards:[],vision};
+   const wasActive=lastActive;
    const active=gameActive();
    if(!active){lastActive=false;setVision(false);try{rootEl.style.display='none';rootEl.classList.remove('rbuxf-on');}catch(_){}hideAllMarkers();return {visible:false,cards:[],vision};}
    const rect=canvasRect();if(!rect){lastActive=false;setVision(false);try{rootEl.style.display='none';rootEl.classList.remove('rbuxf-on');}catch(_){}hideAllMarkers();return {visible:false,cards:[],vision};}
@@ -373,7 +385,7 @@
     if(bottomInset!==lastBottomInset){lastBottomInset=bottomInset;if(cards.length){rebuildCards(doc);updateAnchors(rect);}}
    }catch(_){}
    const nowMs=now();
-   if(typeof api?.xFactorLineup==='function'&&(force||!cards.length||nowMs-lastLineupAt>=280)){
+   if(typeof api?.xFactorLineup==='function'&&(force||!wasActive||!cards.length||nowMs-lastLineupAt>=280)){
     lastLineupAt=nowMs;
     let next=[];try{next=api.xFactorLineup(root.RBC27.controller())||[];}catch(_){next=[];}
     cards=Array.isArray(next)?next:[];
@@ -425,7 +437,7 @@
  function represents(player){
   try{
    if(!installed||!lastActive||!player)return false;
-   for(const c of cards){const p=c?.player;if(!p)continue;if(p===player)return true;if(p.gmlpmap&&player.gmlpmap&&p.gmlpmap===player.gmlpmap)return true;}
+   for(const c of cards){const p=c?.player;if(!p)continue;if(p===player||(p.gmlpmap&&p.gmlpmap===player.gmlpmap))return preSnap();}
    return false;
   }catch(_){return false;}
  }
