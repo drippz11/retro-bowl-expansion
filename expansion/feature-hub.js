@@ -436,33 +436,86 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
    close();},true);
   refresh();return true;
  }
+ let syncHome=()=>{};
  function mount(){
-  if(installed||!doc)return;const menu=doc.getElementById('rbm'),UI=root.RBC27UI;
-  const coach=menu?.querySelector('[data-row="1"]'),career=menu?.querySelector('[data-row="2"]');
-  if(!menu||!UI?.at||!coach||!career)return;
+  if(installed||!doc)return;
+  const menu=doc.getElementById('rbm'),UI=root.RBC27UI;
+  if(!menu||!UI?.gp||!menu.querySelector('[data-row="1"]'))return;
   css();installed=true;
-  for(const button of [coach,career]){
-   button.style.height=UI.gp(50);
-   const small=button.querySelector('small');
-   if(small)small.style.display='none';
+  const style=add(doc.head,'style');
+  style.textContent=`
+  #rbm:not(.rbm-app-open)>:not(#rbe-main):not(#rbm-app){display:none!important}
+  #rbc-home.rbh-show-slots #rbm>h1{display:block!important}
+  #rbe-main{position:absolute;inset:0;display:grid;grid-template-rows:17% 68% 15%;font:var(--small) RBUBoot,monospace;color:white;text-align:center;background:linear-gradient(155deg,#33195288,#081d41bb);text-transform:uppercase}
+  #rbe-main nav,#rbe-main footer{display:flex;align-items:center;justify-content:center;gap:1.3%;background:#110f2b99}
+  #rbe-main button{font:inherit;color:white;background:#362558;border:var(--rim) solid white;box-shadow:calc(-1 * var(--rim)) var(--rim) #666475;cursor:pointer;padding:0 1%;line-height:1.35;white-space:normal;text-transform:uppercase;border-radius:var(--rim)}
+  #rbe-main button:hover,#rbe-main button:focus-visible{background:#574087}
+  #rbe-main button[aria-pressed=true]{background:#dce2f5;color:#20173e}
+  #rbe-main nav button,#rbe-main footer button{height:58%;min-width:11%}
+  #rbe-main section{display:grid;padding:1.6% 3%;grid-template-columns:repeat(2,1fr);grid-auto-rows:1fr;gap:5% 3%;min-height:0}
+  #rbe-main section button{font-size:var(--big);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8%;min-height:0}
+  #rbe-main small{font:var(--small)/1.25 RBUBoot,monospace;color:#ffdc82}
+  #rbe-main .save{grid-row:span 3;gap:5%;background:linear-gradient(#38285f,#201941);font-size:var(--medium)}
+  #rbe-main .pitch{display:flex;width:96%;height:32%;align-items:center;justify-content:space-evenly;background:repeating-linear-gradient(90deg,#ffffff77 0 1%,transparent 1% 12.5%),linear-gradient(#276235,#42894b);text-shadow:2px 2px #12172d}
+  #rbe-main img{height:80%;max-width:32%;object-fit:contain;image-rendering:pixelated}
+  #rbe-main footer strong{color:#ffde71;font-size:var(--medium);margin:0 2%}
+  #rbe-main .fh-card{display:flex;align-items:stretch;justify-content:center;min-height:0}
+  #rbe-main .fh-card>:not(button):not(p:last-child){display:none}
+  #rbe-main .fh-card button{width:100%;font-size:var(--medium)}
+  #rbe-main .fh-card p:last-child{position:absolute;bottom:13%;background:#140c26;padding:1%;z-index:2}
+  `;
+  const shell=add(menu,'div');shell.id='rbe-main';
+  for(const [k,v] of Object.entries({rim:1.5,small:6.5,medium:9,big:13}))shell.style.setProperty('--'+k,UI.gp(v));
+  const nav=add(shell,'nav'),page=add(shell,'section'),foot=add(shell,'footer');
+  const tabs=new Map(),get=id=>doc.getElementById('rbh-'+id);
+  let selected='',stamp='',last=0;
+  function home(){
+   const read=id=>get(id)?.textContent?.trim()||'';
+   const team=read('team'),line=read('line1'),week=read('line2'),next=read('next');
+   const icons=['me','opp'].map(id=>get(id)?.hidden?'':get(id)?.getAttribute('src'));
+   let slot;
+   try{const saves=root.RBC27Saves;slot=saves.list().find(s=>s.active&&!s.empty)||saves.list().find(s=>!s.empty);}catch{}
+   const key=JSON.stringify([team,line,week,next,icons,slot?.slot,slot?.week]);
+   if(stamp===key)return;
+   stamp=key;page.replaceChildren();
+   const save=btn(page,'',()=>native(slot?0:1));save.className='save';
+   add(save,'small',slot?'CONTINUE • SLOT '+slot.slot:'RETRO BOWL EXPANSION');
+   add(save,'span',slot&&team&&team!=='WELCOME'?team:slot?.school|| (slot?'YOUR SAVES':'BUILD YOUR DYNASTY'));
+   if(slot)add(save,'small',[line,week&&!week.includes('LOADING')?week:'YEAR '+slot.year+' • WEEK '+slot.week].filter(Boolean).join(' • '));
+   const field=add(save,'span',null,'pitch');
+   if(slot&&icons.every(Boolean)){
+    icons.forEach((url,i)=>{if(i)add(field,'span','VS');const img=add(field,'img');img.alt='';img.src=url;});
+   }else{
+    const logo=doc.getElementById('rbm-logo');if(logo?.src)add(field,'img').src=logo.src;
+    add(field,'span',slot?'GAME WEEK':'KICKOFF');
+   }
+   if(slot&&next)add(save,'small',next);
+   add(save,'span',slot?'PLAY / SWITCH':'START COACH MODE');
+   for(const [row,name,sub] of [[1,'COACH MODE','HIGH SCHOOL • COLLEGE • NFL'],[2,'MY CAREER','YOUR PLAYER'],[3,'EXHIBITION','PLAY A GAME']]){
+    const b=btn(page,name,()=>native(row));add(b,'small',sub);
+   }
   }
-  sections.forEach(([label],index)=>{
-   const x=164+(index%3)*102;
-   const y=106+Math.floor(index/3)*32;
-   const tab=node('button',label,'rbc-ui-btn rbm-small');
-   tab.type='button';
-   tab.id='rbe-tab-'+label.toLowerCase().replace(/ /g,'-');
-   tab.setAttribute('style',UI.at(x,y,98,28));
-   tab.textContent='';
-   add(tab,'b',label);
-   Object.assign(tab.style,{fontFamily:'RBUBoot, monospace',fontSize:UI.gp(label==='ALTERNATE LEAGUES'?6:7),whiteSpace:'normal',lineHeight:'1.25',padding:'0 2px'});
-   tab.onclick=event=>{event.stopPropagation();guide(label);};
-   menu.appendChild(tab);
-  });
+  function show(label){
+   selected=label;stamp='';page.replaceChildren();
+   for(const [name,b] of tabs)b.setAttribute('aria-pressed',String(name===label));
+   if(label==='HOME')return home();
+   for(const key of sections.find(([name])=>name===label)[1]){
+    const f=features.find(([name,,,row])=>(row??name)===key);
+    launchCard(page,...f);
+    const b=page.lastElementChild.querySelector('button');b.textContent=f[0];add(b,'small',f[2]);
+   }
+   if(label==='COMMUNITY')btn(page,'DISCORD',()=>menu.querySelector('[data-app="open"]')?.click());
+  }
+  for(const label of ['HOME',...sections.map(s=>s[0])])tabs.set(label,btn(nav,label,()=>show(label)));
+  btn(foot,'HOW TO PLAY',()=>native(4));
+  add(foot,'strong','RETRO BOWL EXPANSION');
+  btn(foot,'CREDITS',()=>native(6));
+  show('HOME');
+  syncHome=()=>{if(selected==='HOME'&&menu.getClientRects().length&&Date.now()-last>1200){last=Date.now();home();}};
  }
  function currentRoom(){try{return root.room_get_name(root.g_pBuiltIn.get_current_room());}catch(_){return '';}}
  function update(){
-  if(!doc?.body)return;mount();resumePicker();checkAttempt();
+  if(!doc?.body)return;mount();syncHome();resumePicker();checkAttempt();
   const side=root.RBECoachDashboard?.activeSide?.();
   if(!side)setupShown=false;
   if(side&&!panel&&!setupShown&&rules()?.needsSetup?.()){setupShown=setup(side);}
@@ -484,4 +537,3 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
  root.RBEFeatureHub={trackMoment,get lowEffects(){return lowEffects;},guide,history,setup,overview,update,close,prepareMoment,cancelPreview};
  if(doc?.body&&root.setInterval){update();const timer=root.setInterval(update,250);root.addEventListener?.('pagehide',()=>{root.clearInterval?.(timer);close();});}
 })(window);
-
