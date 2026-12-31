@@ -15,20 +15,20 @@ function nativeSetup(){
   ds_map_find_first:m=>{if(!m||!m.data)return -4;const it=m.data.keys();const r=it.next();return r.done?-4:r.value;},
   ds_map_find_next:(m,k)=>{if(!m||!m.data)return -4;const keys=[...m.data.keys()];const i=keys.indexOf(k);return i<0||i===keys.length-1?-4:keys[i+1];},
   RBC27:{online:()=>online,controller:()=>controller,modifiers:name=>{if(!mods.has(name))mods.set(name,new Map());const m=mods.get(name);return {add:(id,fn)=>{m.set(id,fn);return true;}};}},
-  document:{createElement:tag=>({tag,className:'',textContent:'',children:[],appendChild(c){this.children.push(c);}})}
+  document:{createElement:tag=>({tag,className:'',textContent:'',children:[],appendChild(c){this.children.push(c);}}),addEventListener(){}}
  };
  vm.runInNewContext(source,{window:root});
  let seq=0;
  function player(fields,handle){
   const m=handle||{data:new Map()};
   for(const [k,v] of Object.entries(fields))m.data.set(k,v);
-  return {gmlpmap:m,id:++seq,gmloffense:fields.position!==8&&fields.position!==9};
+  return {gmlpmap:m,id:++seq,gmloffense:fields.position!==8&&fields.position!==9,gmlposition:fields.gmlposition??fields.position};
  }
  function apply(name,value,ctx){let v=value;for(const fn of mods.get(name)?.values()||[])v=fn(v,ctx);return v;}
  return {api:root.RBUPlayerAbilities,root,player,apply,mods,setController:c=>{controller=c;},online:v=>{online=v;},data};
 }
 
-test('native identity comes from the native player map and survives team transfers and profiles',()=>{
+test('native identity resolves the same player across handles and teams and drops stale recycled maps',()=>{
  const s=nativeSetup();
  const fields={fname:'Kj',lname:'Bolden',position:8,randnum:17,teamid:3,skin:2,face_x:1,face_y:2,skill:10,speed:10,strength:6,stamina:8};
  const p=s.player(fields);
@@ -43,9 +43,18 @@ test('native identity comes from the native player map and survives team transfe
  // Same name at another position or with another face/randnum is not the same player.
  assert.notEqual(s.api.nativePlayerId(s.player({...fields,position:4,teamid:9})),id);
  assert.notEqual(s.api.nativePlayerId(s.player({...fields,randnum:18,teamid:9})),id);
- // A recycled map keeps its stored identity even if display fields change.
- p.gmlpmap.data.set('lname','Bolden Jr');
- assert.equal(s.api.nativePlayerId(p),id);
+ // Native roster loaders recycle a map handle for the next team or historical
+ // roster. The cached id must follow the current occupant, not the old one.
+ const old=s.api.nativeProfile(p);
+ assert.ok(old.abilities.length>0);
+ for(const [k,v] of Object.entries({fname:'New',lname:'Corner',position:8,randnum:999,teamid:4,skin:5,face_x:2,face_y:3,skill:4,speed:5,strength:4,stamina:5}))p.gmlpmap.data.set(k,v);
+ const id2=s.api.nativePlayerId(p);
+ assert.notEqual(id2,id);
+ assert.equal(p.gmlpmap.data.get('rb_ability_id'),id2);
+ const next=s.api.nativeProfile(p);
+ assert.equal(next.abilities.length,0);
+ assert.equal(next.designation,null);
+ assert.equal(s.api.list().filter(a=>a.playerId===id).length,0);
  // Non-player sentinels never resolve.
  assert.equal(s.api.nativePlayerId(null),null);
  assert.equal(s.api.nativePlayerId({gmlpmap:-4}),null);
@@ -111,6 +120,14 @@ test('native modifiers register once, change gameplay values for human and CPU p
  s.online(true);
  assert.equal(s.apply('receiverRead',{player:wr,quality:5},{player:wr,defenders:[db],qb}).quality,5);
  assert.equal(s.apply('catch.reach',10,{player:db,ball:{}}),10);
+ s.online(false);
+ // Practice mode excludes every ability modifier, marker and progress event.
+ s.root.RBEPracticeMode={active:()=>true};
+ assert.equal(s.apply('receiverRead',{player:wr,quality:5},{player:wr,defenders:[db],qb}).quality,5);
+ assert.equal(s.apply('catch.reach',10,{player:db,ball:{}}),10);
+ assert.equal(s.apply('tackle.strength',1,{attacker:db,target:wr}),1);
+ s.root.RBEPracticeMode={active:()=>false};
+ assert.ok(s.apply('receiverRead',{player:wr,quality:5},{player:wr,defenders:[db],qb}).quality>5);
 });
 
 test('Gamebreaker progress is match-scoped, tracks coverage stops once per play, activates and resets between games',()=>{

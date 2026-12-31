@@ -132,6 +132,13 @@
  }
  function activeReceiverBonus(playerId,matchId){if(!match||match.id!==matchId)return 0;const s=gamebreakerState(playerId);return s?.active&&s.ability==='unstoppable'?1.5:0;}
  function gamebreakerSnapshot(){return match?{matchId:match.id,players:[...match.players.keys()].map(playerId=>({playerId,...gamebreakerState(playerId)}))}:null;}
+ function pruneAuto(playerId){
+  try{
+   const items=all();let removed=0;
+   for(let i=items.length-1;i>=0;i--){const a=items[i];if(a&&a.id.startsWith('auto:')&&a.playerId!=null&&String(a.playerId)===String(playerId)){items.splice(i,1);removed++;}}
+   if(removed)save(items);
+  }catch(_){}
+ }
  function autoPlayId(kind,ctx){
   if(ctx&&ctx.playId!=null)return String(ctx.playId);
   const c=root.RBC27?.controller?.()||{},b=ctx?.ball||null;
@@ -144,7 +151,7 @@
  }
  function recordCoverageBigPlay(receiverId,yards){
   try{
-   if(online()||!match||receiverId==null||!Number.isFinite(Number(yards))||Number(yards)<25)return null;
+   if(online()||practice()||!match||receiverId==null||!Number.isFinite(Number(yards))||Number(yards)<25)return null;
    const w=coverageWatch.get(String(receiverId));if(!w)return null;
    const playId=coveragePlayId();if(w.playId!==playId)return null;
    if(!match.players.has(w.playerId))equipAssignedGamebreaker(w.playerId);
@@ -153,7 +160,7 @@
  }
  function recordPlayerEvent(player,kind,ctx={}){
   try{
-   if(player==null||!kind||online())return null;
+   if(player==null||!kind||online()||practice())return null;
    const id=nativePlayerId(player);if(!id)return null;
    const mid=match?.id||ensureEngineMatch();if(!mid)return null;
    if(!match?.players.has(String(id))){if(!equipAssignedGamebreaker(id))return null;}
@@ -219,16 +226,22 @@
    const m=mapOf(p);
    if(m==null||m===-4)return p&&typeof p==='object'&&!('gmlpmap' in p)&&p.id!=null&&!hasNativeRuntime?String(p.id):null;
    if(!mapIsValid(m))return null;
-   const stored=mapGet(m,'rb_ability_id');
-   if(typeof stored==='string'&&stored.trim())return stored;
    const first=String(mapGet(m,'fname')??'').trim(),last=String(mapGet(m,'lname')??'').trim();
    if(!first||!last){
     if(p&&typeof p==='object'&&!('gmlpmap' in p)&&p.id!=null&&!hasNativeRuntime)return String(p.id);
     return null;
    }
    const pos=Number(mapGet(m,'position')),rand=mapGet(m,'randnum'),skin=mapGet(m,'skin'),fx=mapGet(m,'face_x'),fy=mapGet(m,'face_y');
-   const id='native:'+JSON.stringify([first,last,Number.isFinite(pos)?pos:'',rand??'',skin??'',fx??'',fy??'']);
-   if(typeof root.ds_map_set==='function'){try{root.ds_map_set(m,'rb_ability_id',id);}catch(_){}}
+   const fingerprint=JSON.stringify([first,last,Number.isFinite(pos)?pos:'',rand??'',skin??'',fx??'',fy??'']);
+   const id='native:'+fingerprint;
+   const previous=mapGet(m,'rb_ability_id');
+   // Native roster loaders recycle map handles and overwrite the occupant's
+   // fields. Only reuse the cached id when it still names the current
+   // occupant; otherwise the old id is stale and must not leak abilities.
+   if(previous!==id){
+    if(typeof previous==='string'&&previous.trim())pruneAuto(previous);
+    if(typeof root.ds_map_set==='function'){try{root.ds_map_set(m,'rb_ability_id',id);}catch(_){}}
+   }
    return id;
   }catch(_){return null;}
  }
@@ -368,7 +381,7 @@
  // this module never takes a second hook owner.
  function receiverReadModifier(read,ctx){
   try{
-   if(online()||!read||!Number.isFinite(Number(read.quality)))return read;
+   if(online()||practice()||!read||!Number.isFinite(Number(read.quality)))return read;
    const player=ctx?.player||read.player;const rid=nativePlayerId(player);
    if(match&&rid&&Array.isArray(ctx?.defenders)&&Number.isFinite(Number(player?.x))&&Number.isFinite(Number(player?.y))){
     let nearest=null,nd=Infinity;
@@ -384,7 +397,7 @@
  }
  function catchReachModifier(value,ctx){
   try{
-   if(online())return value;
+   if(online()||practice())return value;
    const player=ctx?.player,id=nativePlayerId(player);if(!id)return value;
    let bonus=0;
    if(player.gmloffense){
@@ -397,7 +410,7 @@
  }
  function catchSaveBobbleModifier(canSave,ctx){
   try{
-   if(online())return canSave;
+   if(online()||practice())return canSave;
    const player=ctx?.player,id=nativePlayerId(player);if(!id)return canSave;
    const w=abilityWeight(id,['contested-catching']),active=abilityActive(id,'unstoppable');
    const chance=Math.min(0.65,w*0.45+(active?0.25:0));
@@ -406,19 +419,19 @@
  }
  function catchBreakupModifier(value,ctx){
   try{
-   if(!online()&&ctx?.player)recordPlayerEvent(ctx.player,'coverage-stop',{playId:coveragePlayId(ctx)});
+   if(!online()&&!practice()&&ctx?.player)recordPlayerEvent(ctx.player,'coverage-stop',{playId:coveragePlayId(ctx)});
    return value;
   }catch(_){return value;}
  }
  function catchTippedModifier(tipped,ctx){
   try{
-   if(!online()&&tipped&&ctx?.inst&&!ctx.inst.gmloffense)recordPlayerEvent(ctx.inst,'coverage-stop',{playId:coveragePlayId(ctx)});
+   if(!online()&&!practice()&&tipped&&ctx?.inst&&!ctx.inst.gmloffense)recordPlayerEvent(ctx.inst,'coverage-stop',{playId:coveragePlayId(ctx)});
    return tipped;
   }catch(_){return tipped;}
  }
  function tackleStrengthModifier(value,ctx){
   try{
-   if(online()||!Number.isFinite(Number(value)))return value;
+   if(online()||practice()||!Number.isFinite(Number(value)))return value;
    let v=Number(value);
    const target=ctx?.target,attacker=ctx?.attacker;
    if(target&&target.gmloffense){
@@ -440,7 +453,7 @@
  }
  function tackleReachModifier(value,ctx){
   try{
-   if(online())return value;
+   if(online()||practice())return value;
    const player=ctx?.player,id=nativePlayerId(player);if(!id)return value;
    const w=Math.max(abilityWeight(id,['coverage']),abilityWeight(id,['ball-hawking']),abilityWeight(id,['run-stopping']),abilityWeight(id,['edge-rushing']));
    const bonus=w*2.2+(abilityActive(id,'shutdown')?2:0);
@@ -449,7 +462,7 @@
  }
  function stiffArmDiveModifier(can,ctx){
   try{
-   if(online())return can;
+   if(online()||practice())return can;
    const player=ctx?.player,id=nativePlayerId(player);if(!id)return can;
    const w=Math.max(abilityWeight(id,['power-running']),abilityWeight(id,['breakaway-speed']));
    const chance=Math.min(0.65,w*0.22+(abilityActive(id,'freight-train')?0.25:0));
@@ -467,7 +480,7 @@
  }
  function passPrepareModifier(value,ctx){
   try{
-   if(online())return value;
+   if(online()||practice())return value;
    const b=ctx?.ball;if(!b)return value;
    let qb=null;
    try{if(b.gmlholder!=null&&b.gmlholder!==-4&&typeof root.GetWithArray==='function')qb=(root.GetWithArray(b.gmlholder)||[])[0]||null;}catch(_){}
@@ -482,7 +495,7 @@
  }
  function passCpuAccuracyModifier(value,ctx){
   try{
-   if(online()||!Number.isFinite(Number(value)))return value;
+   if(online()||practice()||!Number.isFinite(Number(value)))return value;
    const qb=offenseQuarterback(),id=nativePlayerId(qb);if(!id)return value;
    const bonus=abilityWeight(id,['deep-accuracy'])*0.03+abilityWeight(id,['pocket-awareness'])*0.02+(abilityActive(id,'field-general')?0.05:0);
    return Math.max(0.01,Math.min(0.99,Number(value)+bonus));
