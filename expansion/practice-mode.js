@@ -78,6 +78,7 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
   if(!c||typeof root.gml_Script_btn_response_quit_exhibition_confirm!=='function')return {ok:false,error:'native-exit-unavailable'};
   try{
    root.gml_Script_btn_response_quit_exhibition_confirm(c,c);
+   try{root.RBUPlayerAbilities?.endMatch?.();}catch(_){}
    c.rbExpansionSandbox=false;sandboxJob=null;endSession();return {ok:true};
   }catch(e){return {ok:false,error:String(e?.message||e)};}
  }
@@ -110,6 +111,7 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
   if(pauseDialog)return;
   const d=pauseDialog=doc.createElement('div');d.className='rbe-practice-dialog';
   const settings=root.RBUPracticeSettings.get();
+  const abilitySettings=root.RBUAbilitySettings?.get?.()||{};
   d.innerHTML=`<strong>PRACTICE MENU</strong>
 <label>Down<select id="rbe-pm-down">${[1,2,3,4].map(n=>`<option value="${n}" ${settings.down===n?'selected':''}>${n}</option>`).join('')}</select></label>
 <label>Distance<input id="rbe-pm-distance" type="number" min="1" max="99" value="${settings.distance}"></label>
@@ -124,10 +126,12 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
 <label>Timeouts<input id="rbe-pm-timeouts" type="number" min="0" max="3" value="${settings.timeouts}"></label>
 <label>Defense (saved preference; no-defense and stationary not supported yet)<select id="rbe-pm-defense"><option value="active" ${settings.defense==='active'?'selected':''}>Active</option><option value="stationary" ${settings.defense==='stationary'?'selected':''}>Stationary</option><option value="none" ${settings.defense==='none'?'selected':''}>No defense</option></select></label>
 <label><input id="rbe-pm-auto" type="checkbox" ${settings.autoReset?'checked':''}> Automatic reset</label>
+<label><input id="rbe-pm-abilities" type="checkbox" ${abilitySettings.practiceAbilities?'checked':''}> Test abilities and Gamebreakers in practice (match-scoped; no franchise progress saved)</label>
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
 <button id="rbe-pm-apply">APPLY SITUATION</button>
 <button id="rbe-pm-repeat">REPEAT LAST PLAY</button>
 <button id="rbe-pm-reset">RESET PRACTICE</button>
+<button id="rbe-pm-gb-reset">RESET GAMEBREAKER PROGRESS</button>
 <button id="rbe-pm-close">CLOSE MENU</button>
 <button id="rbe-pm-exit">EXIT PRACTICE</button>
 </div><p id="rbe-pm-status" role="status"></p>`;
@@ -164,6 +168,15 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
   d.querySelector('#rbe-pm-apply').onclick=()=>report(applySituation(read()));
   d.querySelector('#rbe-pm-repeat').onclick=()=>report(repeatPlay());
   d.querySelector('#rbe-pm-reset').onclick=()=>report(resetPractice());
+  d.querySelector('#rbe-pm-abilities').onchange=(e)=>{
+   const r=root.RBUAbilitySettings?.set?.({practiceAbilities:!!e.target.checked});
+   d.querySelector('#rbe-pm-status').textContent=r?.ok?('Practice ability testing '+(e.target.checked?'ON. Abilities are match-scoped only.':'OFF. Abilities stay off in practice.')):'Could not update practice ability testing.';
+   if(!e.target.checked){try{root.RBUPlayerAbilities?.endMatch?.();}catch(_){}}
+  };
+  d.querySelector('#rbe-pm-gb-reset').onclick=()=>{
+   try{root.RBUPlayerAbilities?.endMatch?.();}catch(_){}
+   d.querySelector('#rbe-pm-status').textContent='Gamebreaker progress reset for this practice session.';
+  };
   d.querySelector('#rbe-pm-close').onclick=closePauseDialog;
   d.querySelector('#rbe-pm-exit').onclick=()=>{const result=exitPractice();if(!result.ok)report(result);};
  }

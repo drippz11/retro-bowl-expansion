@@ -19,6 +19,11 @@ This is the permanent roadmap. Every requested feature stays here, including old
 - Deploy through a pull request. Verify the live build before announcing deployment.
 - Version labels: current release remains `0.7.2`; `0.7.3` is reserved for the planned menu music update. Do not advance to `0.7.3` before that work.
 
+## Current batch — V0.13.0 Player Identity, Gamebreakers and Football Intelligence
+
+- Deployed/implemented slice: 101-ability central registry, five tiers, six match-scoped Gamebreakers (Unstoppable, Freight Train, Field General, Shutdown, Ice in His Veins, Clutch Kicker), functional native modifier hooks, deterministic tendencies/development traits/personalities/skill caps, confidence/fatigue/momentum, 15 historical player presets, settings screen with five presets, player card/editor and validated pack import/export.
+- Remaining roadmap work from the mega update: full ten-tab card, advanced scouting reveal/combine, position skill trees and development point spending, chemistry and locker-room systems, depth-chart roles/packages, weekly game plans/film room, practice drills and custom matchups, Career Mode ability progression, coaching ability trees, stadium-specific home-field pressure and penalty integration, full wear substitution AI, and season-specific historical ability variants.
+
 ## OpenHands transition audit (2026-12-29)
 
 - No open pull requests exist.

@@ -69,7 +69,7 @@ test('abilities auto-assign from native ratings into bronze, gold and platinum t
  assert.equal(q.designation,'SUPERSTAR');
  assert.equal(q.gamebreaker,null);
  assert.equal(JSON.stringify(q.abilities.map(a=>[a.ability,a.tier,a.rating])),JSON.stringify([['deep-accuracy','gold',90],['pocket-awareness','gold',90]]));
- assert.equal(d.designation,'X-FACTOR');
+ assert.equal(d.designation,'GAMEBREAKER');
  assert.equal(d.gamebreaker.ability,'shutdown');
  assert.equal(d.gamebreaker.progress,0);
  assert.equal(d.gamebreaker.target,2);

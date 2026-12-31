@@ -182,7 +182,8 @@
  // player instance or clear the ball holder at the whistle.
  // Gamebreaker events are independent of speech. Use only explicit native
  // player IDs; never substitute a name or a recycled roster map handle.
- let abilityController=null,abilityMatchId='',abilityMatchSeq=0,abilityPlaySeq=0,abilityEndedSeq=0,passerSnapshot=null,targetSnapshot=null;
+ let abilityController=null,abilityMatchId='',abilityMatchSeq=0,abilityPlaySeq=0,abilityEndedSeq=0,abilityKickKey='',passerSnapshot=null,targetSnapshot=null;
+ let gamebreakerCalls=[];
  function abilityPlayerId(p){
   const id=root.RBUPlayerAbilities?.nativePlayerId?.(p)??p?.id;
   return (typeof id==='string'&&id.trim())||(typeof id==='number'&&Number.isFinite(id))?String(id):null;
@@ -192,14 +193,27 @@
   if(!api)return;
   const online=typeof root.RBC27?.online==='function'&&root.RBC27.online();
   const practice=!!(root.RBC27CareerStart?.practice?.()||root.RBEPracticeMode?.active?.());
-  if(online||practice){try{api.endMatch?.();}catch(_){}abilityController=null;abilityMatchId='';abilityPlaySeq=0;abilityEndedSeq=0;return;}
+  const practiceBlocked=practice&&!(api.practiceAllowed?.());
+  const late=Number(c?.gmlquarter)>=4&&(Number(c?.gmlquarter)>4||Math.abs(Number(c?.gmlteam_score?.[0]||0)-Number(c?.gmlteam_score?.[1]||0))<=8);
+  if(online||practiceBlocked){try{api.endMatch?.();}catch(_){}abilityController=null;abilityMatchId='';abilityPlaySeq=0;abilityEndedSeq=0;abilityKickKey='';return;}
   if(typeof api.startMatchForController==='function'){
    const mid=api.startMatchForController(c);
    if(!mid){return;}
-   if(abilityController!==c){abilityController=c;abilityPlaySeq=0;abilityEndedSeq=0;}
+   if(abilityController!==c){abilityController=c;abilityPlaySeq=0;abilityEndedSeq=0;abilityKickKey='';}
    abilityMatchId=mid;
   }else{
    if(abilityController!==c){abilityController=c;abilityMatchId='native-'+(++abilityMatchSeq);abilityPlaySeq=0;abilityEndedSeq=0;api.beginMatch(abilityMatchId);}
+  }
+  if(kickSnapshot&&kickSnapshot.playerId&&(st===14||st===15)){
+   const kk=abilityMatchId+':'+abilityPlaySeq+':kick';
+   if(kk!==abilityKickKey){
+    abilityKickKey=kk;const made=st===14;
+    api.equipAssignedGamebreaker?.(kickSnapshot.playerId);
+    api.recordGamebreakerEvent({matchId:abilityMatchId,playId:String(abilityPlaySeq)+':kick',playerId:kickSnapshot.playerId,kind:made?(late?'clutch-field-goal':'field-goal'):'missed-field-goal',yards:kickSnapshot.yards});
+    api.recordConfidence?.(kickSnapshot.playerId,made?2:-4);
+    api.noteWorkload?.(kickSnapshot.playerId,'kick',1);
+    if(made)api.recordMomentum?.(Number(kickSnapshot.side)===1?1:0,1);
+   }
   }
   const terminal=st===4||st===6||st===7||st===8||st===9||st===10||st===11||st===12||st===21;
   const prevWasTerminal=eventState===4||eventState===6||eventState===7||eventState===8||eventState===9||eventState===10||eventState===11||eventState===12||eventState===21;
@@ -214,6 +228,8 @@
   if(intercept&&passerSnapshot&&passerSnapshot.playerId){
    api.equipAssignedGamebreaker?.(passerSnapshot.playerId);
    api.recordGamebreakerEvent({matchId:abilityMatchId,playId:snapPlay+':int',playerId:passerSnapshot.playerId,kind:'interception'});
+   api.recordConfidence?.(passerSnapshot.playerId,-5);
+   if(passerSnapshot.side!=null)api.recordMomentum?.(Number(passerSnapshot.side)===1?0:1,4);
   }
   const carrier=carrierSnapshot;
   const hasCarrier=!!carrier&&carrier.playerId!=null&&carrier.down>=1&&carrier.down<=4;
@@ -226,27 +242,44 @@
   if(isCatch&&yards!=null){
    api.equipAssignedGamebreaker?.(carrier.playerId);
    api.recordGamebreakerEvent({matchId:abilityMatchId,playId:snapPlay,playerId:carrier.playerId,kind:'reception',yards});
+   api.noteWorkload?.(carrier.playerId,'reception',1);
+   api.recordConfidence?.(carrier.playerId,2);
+   if(yards>=10)api.recordMomentum?.(Number(carrier.side)===1?1:0,1);
+   if(yards>=20)api.recordConfidence?.(carrier.playerId,2);
+   if(st===6)api.recordMomentum?.(Number(carrier.side)===1?1:0,3);
    if(passerSnapshot&&passerSnapshot.playerId&&passerSnapshot.side===carrier.side&&passerSnapshot.playerId!==carrier.playerId){
     api.equipAssignedGamebreaker?.(passerSnapshot.playerId);
     api.recordGamebreakerEvent({matchId:abilityMatchId,playId:snapPlay+':qb',playerId:passerSnapshot.playerId,kind:'completion',yards});
+    api.recordConfidence?.(passerSnapshot.playerId,2);
+    if(late)api.recordGamebreakerEvent({matchId:abilityMatchId,playId:snapPlay+':clutch',playerId:passerSnapshot.playerId,kind:'clutch-completion',yards});
    }
    if(yards>=25)api.recordCoverageBigPlay?.(carrier.playerId,yards);
   }else if(hasCarrier&&yards!=null&&!intercept){
    api.equipAssignedGamebreaker?.(carrier.playerId);
    api.recordGamebreakerEvent({matchId:abilityMatchId,playId:snapPlay,playerId:carrier.playerId,kind:yards<0?'tackle-for-loss':'rush',yards});
+   api.noteWorkload?.(carrier.playerId,'rush',1);
+   api.recordConfidence?.(carrier.playerId,yards<0?-3:1);
+   if(yards>=10)api.recordMomentum?.(Number(carrier.side)===1?1:0,1);
+   if(yards>=30)api.recordMomentum?.(Number(carrier.side)===1?1:0,2);
+   if(st===6)api.recordMomentum?.(Number(carrier.side)===1?1:0,3);
    if(st===11&&(carrier.playerId||passerSnapshot?.playerId)){
     const qid=passerSnapshot?.playerId||carrier.playerId;
     api.equipAssignedGamebreaker?.(qid);
     api.recordGamebreakerEvent({matchId:abilityMatchId,playId:snapPlay+':sack',playerId:qid,kind:'sack'});
+    api.noteWorkload?.(qid,'sack',1);
+    api.recordConfidence?.(qid,-3);
+    if(carrier.side!=null)api.recordMomentum?.(Number(carrier.side)===1?0:1,2);
    }
   }else if(st===11){
    let qid=passerSnapshot?.playerId||null;
    if(!qid&&b?.gmlholder&&b.gmlholder!==-4){try{const hs=root.GetWithArray?.(b.gmlholder)||[];qid=abilityPlayerId(hs[0]);}catch(_){}}
-   if(qid){api.equipAssignedGamebreaker?.(qid);api.recordGamebreakerEvent({matchId:abilityMatchId,playId:snapPlay+':sack',playerId:qid,kind:'sack'});}
+   if(qid){api.equipAssignedGamebreaker?.(qid);api.recordGamebreakerEvent({matchId:abilityMatchId,playId:snapPlay+':sack',playerId:qid,kind:'sack'});api.noteWorkload?.(qid,'sack',1);api.recordConfidence?.(qid,-3);}
+   if(passerSnapshot?.side!=null)api.recordMomentum?.(Number(passerSnapshot.side)===1?0:1,2);
   }
   if(!isCatch&&targetSnapshot&&targetSnapshot.playerId&&(st===7||st===8||st===9||st===10||st===21||intercept)){
    api.equipAssignedGamebreaker?.(targetSnapshot.playerId);
    api.recordGamebreakerEvent({matchId:abilityMatchId,playId:snapPlay+':target',playerId:targetSnapshot.playerId,kind:'failed-target'});
+   api.recordConfidence?.(targetSnapshot.playerId,-3);
   }
   abilityEndedSeq=abilityPlaySeq;
  }
@@ -274,17 +307,18 @@
   const down=Number(c?.gmldown),kicking=!!Number(c?.gmlkicking);
   if(kicking&&[0,1,2,5].includes(st)&&((down>=1&&down<=4)||down===6)&&[0,1].includes(side)){
    const scrim=Number(c.gmlscrimmage);
-   let kicker='';
+   let kicker='',kickerId=null;
    try{
     const roster=c.gmlteam_roster?.[side];
     if(roster!=null&&roster!==-4){
      const p=root.gml_Script_s_get_player_by_position_from_roster?.(c,c,10,1,roster);
      kicker=playerName({gmlpmap:p});
+     if(p!=null&&p!==-4)kickerId=abilityPlayerId({gmlpmap:p});
     }
-    if(holder?.gmlpmap!=null&&Number(root.ds_map_find_value(holder.gmlpmap,'position'))===10&&n)kicker=n;
+    if(holder?.gmlpmap!=null&&Number(root.ds_map_find_value(holder.gmlpmap,'position'))===10&&n){kicker=n;kickerId=abilityPlayerId(holder);}
    }catch(_){}
    const yards=Number.isFinite(scrim)&&scrim>=-50&&scrim<=50?Math.round(64-scrim):null;
-   kickSnapshot={side,name:kicker||kickSnapshot?.name||'',yards};
+   kickSnapshot={side,name:kicker||kickSnapshot?.name||'',yards,kickerId,playerId:kickerId};
   }
   if(st===14&&eventState!==14&&down>=1&&down<=4&&kickSnapshot?.side===side){
    scoringSnapshot={...kickSnapshot,kind:'field-goal',at:root.performance.now()};
@@ -448,7 +482,17 @@
   if(success&&valid&&gain>=20)t.explosives++;
   if(p.down===3){t.thirdAttempts++;if(success&&(state===6||(valid&&gain>=p.need-.1)))t.thirdMade++;}
  }
- root.RBUStatCommentary={registerRecording,recordingFor,observe,interrupt,nativeEvent,nativeCall,playerName,scoringPlay(c,side){return c===eventController&&scoringSnapshot?.side===side&&root.performance.now()-scoringSnapshot.at<6000?{...scoringSnapshot}:null;},capturePlayer(controller,player,name){if(typeof name==='string'&&name.trim()&&player?.gmloffense)namedPlayer={controller,player,name:name.trim().slice(0,80),at:root.performance.now()};},pregame(line,profile,studioKey){const S=root.rbuCommentary||{};if(S.cur)return false;interrupt(true);return speak(line,S,root.performance.now(),profile,true,false,true,2,'studio');},setEnabled(v){enabled=!!v;},crewProfiles,boothPreference,analystBank,activeNetwork,selectVoice,selectAnalyst,isMaleVoice,isRoboticVoice,naturalVoice,analystLine,mixNames,intensity,snapshot(){return totals?totals.map(x=>({...x})):null;}};
+ function gamebreakerCall(label,active,event){
+  const rule=String(label||'GAMEBREAKER').toUpperCase();
+  const line=rule+(active?' ACTIVATES!':' IS SHUT DOWN.');
+  const rec={kind:'gamebreaker',label:rule,active:!!active,line,playerId:event?.playerId!=null?String(event.playerId):'',ability:event?.ability||''};
+  gamebreakerCalls.push(rec);if(gamebreakerCalls.length>30)gamebreakerCalls.shift();
+  try{root.RBUBroadcastEvents?.recordCall?.(rec);}catch(_){}
+  try{root.RBUGameplayEvents?.emit?.('commentary',rec);}catch(_){}
+  try{if(root.speechSynthesis&&typeof root.SynthesisUtterance==='function'&&typeof root.speechSynthesis.speak==='function'){const u=new root.SynthesisUtterance(line);u.lang='en-US';u.volume=.85;root.speechSynthesis.speak(u);}}catch(_){}
+  return rec;
+ }
+ root.RBUStatCommentary={registerRecording,recordingFor,observe,interrupt,nativeEvent,nativeCall,playerName,gamebreakerCall,gamebreakerCalls:()=>gamebreakerCalls.slice(),scoringPlay(c,side){return c===eventController&&scoringSnapshot?.side===side&&root.performance.now()-scoringSnapshot.at<6000?{...scoringSnapshot}:null;},capturePlayer(controller,player,name){if(typeof name==='string'&&name.trim()&&player?.gmloffense)namedPlayer={controller,player,name:name.trim().slice(0,80),at:root.performance.now()};},pregame(line,profile,studioKey){const S=root.rbuCommentary||{};if(S.cur)return false;interrupt(true);return speak(line,S,root.performance.now(),profile,true,false,true,2,'studio');},setEnabled(v){enabled=!!v;},crewProfiles,boothPreference,analystBank,activeNetwork,selectVoice,selectAnalyst,isMaleVoice,isRoboticVoice,naturalVoice,analystLine,mixNames,intensity,snapshot(){return totals?totals.map(x=>({...x})):null;}};
  // Warm up the browser voice inventory and unlock speech on user interaction.
  root.speechSynthesis?.getVoices();
  function unlockSpeech(){try{const synth=root.speechSynthesis;if(!synth)return;synth.getVoices();if(synth.paused)synth.resume();}catch(_){}}

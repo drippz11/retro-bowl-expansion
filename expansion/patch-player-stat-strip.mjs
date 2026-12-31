@@ -5,7 +5,7 @@ const p=join(base,'js/p797e7dd6b3258113143cb5c05b855c3a5586fbffad568d4c4b0789d99
 let s=readFileSync(p,'utf8');
 const a="  var stats=RBDefense.formatHudStats(player.gmlpmap);";
 if(s.split(a).length!==2)throw Error('Native stat HUD anchor changed');
-s=s.replace(a,a+"\n  if(typeof window!=='undefined' && window.RBUPlayerStats?.capture(controller,player,name,stats,!!cpuSide))return;\n  try { if (!window.RBC27?.online?.() && !window.RBEPracticeMode?.active?.() && !window.RBC27CareerStart?.practice?.()) { var ability=window.RBUPlayerAbilities?.nativeProfile?.(player); if(ability?.gamebreaker) name += ' [X '+(ability.gamebreaker.active?'ACTIVE':ability.gamebreaker.progress+'/'+ability.gamebreaker.target)+']'; else if(ability?.abilities?.some(a=>a.tier==='gold'||a.tier==='platinum')) name += ' [SUPERSTAR]'; } } catch (_) {}");
+s=s.replace(a,a+"\n  if(typeof window!=='undefined' && window.RBUPlayerStats?.capture(controller,player,name,stats,!!cpuSide))return;\n  try { var rbuAs=window.RBUAbilitySettings?.get?.(); if (rbuAs?.indicators!==false && rbuAs?.enabled!==false && !window.RBC27?.online?.() && !window.RBEPracticeMode?.active?.() && !window.RBC27CareerStart?.practice?.()) { var ability=window.RBUPlayerAbilities?.nativeProfile?.(player); if(ability?.gamebreaker) name += ' [GB '+(ability.gamebreaker.active?'ACTIVE':ability.gamebreaker.progress+'/'+ability.gamebreaker.target)+']'; else if(ability?.abilities?.some(a=>a.tier==='gold'||a.tier==='platinum')) name += ' [STAR]'; } } catch (_) {}");
 // Preserve the native message instance, alarm, logging and match progression.
 // Only suppress drawing once our synchronous replacement actually renders.
 const marker='function gml_Script_s_create_match_message(';
@@ -31,7 +31,8 @@ const playerDraw='function gml_Object_obj_player_Draw_0(_inst, _other) {';
 if(s.split(playerDraw).length!==2)throw Error('Native player draw anchor changed');
 s=s.replace(playerDraw,playerDraw+`
   try {
-    if (_inst.gmlpmap && window.RBC27 && !window.RBC27.online() && !window.RBEPracticeMode?.active?.() && !window.RBC27CareerStart?.practice?.()) {
+    var rbAs=window.RBUAbilitySettings?.get?.();
+    if (_inst.gmlpmap && rbAs?.indicators!==false && rbAs?.enabled!==false && window.RBC27 && !window.RBC27.online() && !(window.RBEPracticeMode?.active?.() && rbAs?.practiceAbilities!==true) && !window.RBC27CareerStart?.practice?.()) {
       var rbAbility=window.RBUPlayerAbilities?.nativeProfile?.(_inst);
       var rbX=rbAbility?.gamebreaker;
       var rbStar=!rbX&&rbAbility?.abilities?.some(function(a){return a.tier==='gold'||a.tier==='platinum';});
@@ -65,12 +66,13 @@ if(s.split(profileAnchor).length!==2)throw Error('Native full profile anchor cha
 s=s.replace(profileAnchor,profileAnchor+`
   try {
     var rbApi=window.RBUPlayerAbilities;
-    var rbProfile=rbApi?.nativeProfile?.(_inst);
+    var rbAs=window.RBUAbilitySettings?.get?.();
+    var rbProfile=rbAs?.indicators!==false&&rbAs?.enabled!==false?rbApi?.nativeProfile?.(_inst):null;
     if(rbProfile&&(rbProfile.abilities?.length||rbProfile.gamebreaker)){
       var rbText='';
       if(rbProfile.gamebreaker){
         var rbG=rbProfile.gamebreaker;
-        rbText='X-FACTOR: '+rbG.label.toUpperCase()+(rbG.active?' ACTIVE':'  '+rbG.progress+'/'+rbG.target);
+        rbText='GAMEBREAKER: '+rbG.label.toUpperCase()+(rbG.active?' ACTIVE':'  '+rbG.progress+'/'+rbG.target);
       }else{
         var rbNames=[];
         for(var rbI=0;rbI<rbProfile.abilities.length;rbI++){

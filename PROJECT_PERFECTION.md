@@ -1,6 +1,8 @@
 # Project Perfection Checklist
 
-Updated: 2026-12-30
+Updated: 2026-12-31
+
+V0.13.0 ships a tested first slice of Player Identity, Gamebreakers and Football Intelligence: 101-ability registry, six match-scoped Gamebreakers, functional native modifier hooks, tendencies, development traits, personalities, skill caps, confidence/fatigue/momentum, historical presets, settings presets and validated editor. Remaining items (full card tabs, scouting reveal, skill trees, chemistry, depth roles, film room, practice drills, Career/Coach progression, stadium HFA, season-specific historical variants) are still open.
 
 ## Shippable Milestones
 

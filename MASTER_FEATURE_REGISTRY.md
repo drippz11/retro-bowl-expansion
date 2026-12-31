@@ -6,8 +6,9 @@ Updated: 2026-12-31
 - Exhibition: Partially Functional
 - Coach Mode: Partially Functional — V0.12.0 adds a native-backed coaching staff room (coordinators, recruiting coordinator, position coaches, regional scouts) with contracts, salaries, specialties, development, promotions, firings, retirements, extensions and coaching trees.
 - Coaching Staff: Tested (native `gmlstafflist` coordinator maps, roster XP, recruiting modifiers and pool scouting; saved as `rb_coaching_staff_v1`; UI from Explore Features and Coach Mode STAFF)
+- Player Identity & Gamebreakers: Tested in unit/native-hook tests (V0.13.0: 101 abilities including 13 mental, six Gamebreakers, tendencies, development traits, personalities, caps, confidence/fatigue/momentum, historical presets, settings presets, card/editor/pack validation; native browser gameplay and several roadmap systems pending)
 - Career Mode: Partially Functional
-- Practice Mode: Partially Functional
+- Practice Mode: Partially Functional — V0.13.0 adds match-scoped ability testing toggle and Gamebreaker progress reset; dedicated drills pending
 
 ## Historical Football
 - NFL 2002-2026: Partially Functional
