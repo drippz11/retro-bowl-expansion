@@ -55,7 +55,12 @@ function mount(opts = {}) {
     RBGameplayRatings: opts.RBGameplayRatings || {power: p => p.power ?? 5},
     YYASSET_REF: id => id,
     GetWithArray: id => id === 0x6c ? offPlayers : id === 0x6d ? defPlayers : (Array.isArray(id) ? id : []),
-    point_direction: (x1, y1, x2, y2) => Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI,
+    // Engine GML point_direction mirrors y (y grows down): up is 90, down is 270.
+    point_direction: (x1, y1, x2, y2) => {
+      const dx = x2 - x1, dy = y2 - y1;
+      if (dx === 0 && dy === 0) return 0;
+      return (360 - Math.atan2(dy, dx) * 180 / Math.PI) % 360;
+    },
     g_pBuiltIn: {get_current_time: () => opts.now ?? 4000},
     gml_Script_s_choose_defensive_formation: formation,
     JSON_game: {Scripts: scripts}
@@ -314,6 +319,50 @@ test('user passing records routes/targets and pressure changes throw direction o
   assert.ok(Math.abs(b2.gmldirec) <= 8.000001);
 });
 
+test('pass target tracking uses native atan2 aim, not mirrored GML point_direction', () => {
+  const p = players();
+  const aim = Math.atan2(p.wr.y - 300, p.wr.x - 300) * 180 / Math.PI;
+  assert.ok(aim < -10, 'receiver above the QB has a negative native atan2 angle');
+  const m = mount({offPlayers: [p.qb, p.wr, p.wr2], defPlayers: [{...p.dl, x: 900}, {...p.db, x: 900}]});
+  const ball = {gmlstate: 3, gmldirec: aim, x: 300, y: 300};
+  m.mods('pass.released').apply(false, {ball});
+  assert.equal(ball.gmldirec, aim, 'clean pocket leaves aim untouched');
+  const t = m.api.tendency();
+  assert.equal(t.passSamples, 1);
+  assert.equal(t.lastTargetKey, 'p101', 'aimed receiver above the QB must be recorded, not the mirrored one');
+  assert.equal(t.lastRouteName, 'route_post');
+});
+
+test('CPU pass-rush boost follows the defensive side on every play setup', () => {
+  const p = players();
+  const m = mount({offPlayers: [p.qb], defPlayers: [p.dl]});
+  const dl = p.dl, base = 0.05;
+  const userBall = baseCont({gmlpossession: 0, gmlhuman_team: 0});
+  dl.gmlmy_accel = base;
+  const out = m.mods('ratings.matchSetup').apply(0.5, {cont: userBall, player: dl});
+  assert.equal(out, 0.5, 'modifier returns the native result');
+  const expected = base * m.d.rushAccelFactor(8, m.d.fitness(dl));
+  close(dl.gmlmy_accel, expected);
+  assert.ok(dl.gmlmy_accel > base, 'CPU defensive lineman gets the rush acceleration boost');
+  // CPU offense: the defense on the field is the user's, so it gets no boost.
+  const cpuBall = baseCont({gmlpossession: 1, gmlhuman_team: 0});
+  const userDl = {...p.dl, gmlmy_accel: base};
+  m.mods('ratings.matchSetup').apply(0.5, {cont: cpuBall, player: userDl});
+  assert.equal(userDl.gmlmy_accel, base);
+  // Offensive players and non-linemen are unaffected.
+  const ol = {...p.ol, gmlmy_accel: base};
+  m.mods('ratings.matchSetup').apply(0.5, {cont: userBall, player: ol});
+  assert.equal(ol.gmlmy_accel, base);
+  const lb = {...p.dl, gmlposition: 5, gmlmy_accel: base};
+  m.mods('ratings.matchSetup').apply(0.5, {cont: userBall, player: lb});
+  assert.equal(lb.gmlmy_accel, base);
+  // Play setup runs again on later snaps (including the first user drive after
+  // a CPU opening kickoff), always from the native acceleration base.
+  dl.gmlmy_accel = base;
+  m.mods('ratings.matchSetup').apply(0.5, {cont: userBall, player: dl});
+  close(dl.gmlmy_accel, expected);
+});
+
 test('pressure lowers CPU pass accuracy and weather-tipped catches only apply in Professional', () => {
   const p = players();
   const cpu = baseCont({gmlpossession: 1, gmlhuman_team: 0});
@@ -511,6 +560,12 @@ test('patched difficulty layer supports Professional, saves and legacy saves wit
   assert.equal(wrap(null, null, 5), 'Professional');
   assert.equal(wrap(null, null, 0), 'Professional');
   assert.equal(wrap(null, null, 4), 'Heisman');
+  // Set-before-toggle restores and franchise staging keep Heisman Realism on.
+  D.set(5); D.set(4);
+  assert.equal(D.setting(), 4); assert.equal(D.realismOn(), false, 'leaving Professional clears Realism');
+  if (D.realismOn() !== true) D.toggleRealism();
+  assert.equal(D.setting(), 4); assert.equal(D.realismOn(), true, 'restoring a Realism save turns Realism back on');
+  D.set(5); assert.equal(D.setting(), 5); assert.equal(D.realismOn(), true);
   // Local two-human keeps native behavior and never counts as Professional.
   assert.equal(D.setting(), 5);
   root.RBC27.bothHuman = () => true;
@@ -531,6 +586,62 @@ test('patched difficulty layer supports Professional, saves and legacy saves wit
   assert.ok(defSrc.includes('rbDefenseDisguise'));
   const profSrc = readFileSync(join(gameDir, 'js', 'p2237e5119b2afe26dd344ec8fa24a744014cf51acb6d894fdea15e86935169d6.js'), 'utf8');
   assert.ok(profSrc.includes('if (n === 5) n = 4'));
+});
+
+test('patched native save, franchise staging and options modules keep Professional integration intact', () => {
+  const gameDir = process.env.RBU_GAME_DIR;
+  if (!gameDir) return;
+  const js = name => join(gameDir, 'js', name);
+  const stageFile = js('p2155fe67800f4efef76dfe8cffc3e0fef8fa26653034171126ad3221e03e9eff.js');
+  const optFile = js('pdc8d152e984f876c2244089c26c62ee91ab90c091928a7b68ec3bf76bda0e9ae.js');
+  const levelFile = js('p64fc5dd02e3276136c8640fb910f773e523a8b04bd4ae4e7c8c26867c9d663ad.js');
+  const coreFile = js('pb7bd4e3a3472db13b75d214aa17f53f420e711eb70e6bb3d8d9df99cff424289.js');
+  if (![stageFile, optFile, levelFile, coreFile].every(existsSync)) return;
+  const order = (src, first, second, label) => {
+    const a = src.indexOf(first), b = src.indexOf(second);
+    assert.ok(a >= 0, `${label}: missing first anchor`);
+    assert.ok(b > a, `${label}: ${second} must come after ${first}`);
+  };
+  const stage = readFileSync(stageFile, 'utf8');
+  assert.ok(stage.includes('rbe-professional'));
+  const wantPro = 'var wantRealism=Number(s.difficulty)===5?true:!!s.realism;';
+  order(stage, wantPro, 'd.set(s.difficulty??4);', 'stage compute');
+  order(stage, 'd.set(s.difficulty??4);', 'if(d.realismOn()!==wantRealism)d.toggleRealism();', 'stage apply');
+  order(stage, 'd.set(run.previous.setting);', 'if(d.realismOn()!==run.previous.realism)d.toggleRealism();', 'stage finish');
+  assert.ok(!stage.includes('if(d.realismOn()!==!!s.realism)d.toggleRealism();'), 'old toggle-then-set stage order must be gone');
+
+  const opt = readFileSync(optFile, 'utf8');
+  assert.ok(opt.includes('rbe-professional'));
+  order(opt, 'd.set(state.difficulty);', 'var wantRealism = Number(state.difficulty) === 5 ? true : !!state.realism;', 'options open compute');
+  order(opt, 'var wantRealism = Number(state.difficulty) === 5 ? true : !!state.realism;', 'if (d.realismOn() !== wantRealism) d.toggleRealism();', 'options open apply');
+  order(opt, 'd.set(ctx.previous.difficulty);', 'if (d.realismOn() !== ctx.previous.realism) d.toggleRealism();', 'options restore');
+  assert.ok(!opt.includes('if (d.realismOn() !== !!state.realism) d.toggleRealism();'), 'old toggle-then-set options order must be gone');
+
+  const level = readFileSync(levelFile, 'utf8');
+  assert.ok(level.includes('rbe-professional'));
+  order(level, 'if(h.difficulty!=null)d.set(h.difficulty);', "if(typeof want==='boolean'&&want!==d.realismOn())d.toggleRealism();", 'career level order');
+  assert.ok(!level.includes("if(typeof h.realism==='boolean'&&h.realism!==d.realismOn())d.toggleRealism();"), 'old career toggle-first order must be gone');
+
+  const core = readFileSync(coreFile, 'utf8');
+  assert.ok(core.includes('rbe-professional') && core.includes('[1,2,3,4,5].includes(s.difficulty)'));
+  const mod = {exports: {}};
+  const root = {RBUNFLEraData: null};
+  root.window = root;
+  runInNewContext(core, {module: mod, exports: mod.exports, console, window: root});
+  const C = mod.exports;
+  const csvFile = join(gameDir, 'html5game', 'v2', 'nfl_rosters.csv');
+  if (!existsSync(csvFile) || typeof C.loadRosterCsv !== 'function') return;
+  C.loadRosterCsv(readFileSync(csvFile, 'utf8'));
+  const pro = C.create(0, 'Coach', 12345, 5);
+  assert.equal(pro.difficulty, 5);
+  assert.equal(pro.realism, true, 'new Professional franchise saves always store Realism on');
+  const copy = JSON.parse(JSON.stringify(pro));
+  assert.equal(C.validate(copy).difficulty, 5, 'Pro Franchise validator accepts difficulty 5');
+  copy.realism = false;
+  assert.throws(() => C.validate(copy), /Invalid franchise setup/, 'difficulty 5 without Realism is rejected');
+  const regular = C.create(1, 'Coach', 54321, 4);
+  assert.equal(regular.realism, false);
+  assert.equal(C.validate(JSON.parse(JSON.stringify(regular))).difficulty, 4, 'existing difficulties still validate');
 });
 
 test('every requested menu source includes a Professional selector', () => {
@@ -554,5 +665,5 @@ test('every requested menu source includes a Professional selector', () => {
   assert.ok(moments.includes("'PROFESSIONAL'"));
   assert.ok(moments.includes("PROFESSIONAL:'PRO'"));
   const patch = readFileSync(new URL('./patch-professional.mjs', import.meta.url), 'utf8');
-  for (const key of ['PROFESSIONAL', 'rbProfessional', 'ALWAYS ON', 'rb_realism_base=5', 'd.difficulty=d.difficulty%5+1', 'careerDifficulty()%5+1', "H.button('PROFESSIONAL'", 'box(10,34,460,76)']) assert.ok(patch.includes(key), key);
+  for (const key of ['PROFESSIONAL', 'rbProfessional', 'ALWAYS ON', 'rb_realism_base=5', 'd.difficulty=d.difficulty%5+1', 'careerDifficulty()%5+1', "H.button('PROFESSIONAL'", 'box(10,34,460,76)', 'Number(difficulty)===5', 'wantRealism', "var want=Number(h.difficulty)===5?true:h.realism;"]) assert.ok(patch.includes(key), key);
 });

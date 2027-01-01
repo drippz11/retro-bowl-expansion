@@ -294,4 +294,53 @@ patch('p105a639f97a425034bdc03b91e38e7e7fa20947554100241dfbda0c6e4c462fc',[
 `        d.difficulty=d.difficulty%5+1;level.rbLabel=level.gmltext=difficulty(d.difficulty);`]
 ]);
 
+// ---- pro franchise save validation + Pro save realism ----------------------
+patch('pb7bd4e3a3472db13b75d214aa17f53f420e711eb70e6bb3d8d9df99cff424289',[
+[`    check([1,2,3,4].includes(s.difficulty)&&typeof s.realism==='boolean'&&`,
+ `    check([1,2,3,4,5].includes(s.difficulty)&&typeof s.realism==='boolean'&&(s.difficulty!==5||s.realism===true)&&`],
+[`    const s={version:1,user,difficulty,realism:false,matchLength:0,teamColors:true,scorebug:'rbc27',face,`,
+ `    const s={version:1,user,difficulty,realism:Number(difficulty)===5,matchLength:0,teamColors:true,scorebug:'rbc27',face,`]
+]);
+
+// ---- franchise match staging: set difficulty before checking Realism --------
+patch('p2155fe67800f4efef76dfe8cffc3e0fef8fa26653034171126ad3221e03e9eff',[
+[`        run.previous={setting:d.setting(),realism:d.realismOn()};
+        if(d.realismOn()!==!!s.realism)d.toggleRealism();
+        d.set(s.difficulty??4);`,
+ `        run.previous={setting:d.setting(),realism:d.realismOn()};
+        // Apply the level first: entering Professional turns Realism on and
+        // leaving it turns Realism off. A Pro save always wants Realism on.
+        var wantRealism=Number(s.difficulty)===5?true:!!s.realism;
+        d.set(s.difficulty??4);
+        if(d.realismOn()!==wantRealism)d.toggleRealism();`],
+[`      const d=root.RBC27Difficulty;
+      if(d.realismOn()!==run.previous.realism)d.toggleRealism();
+      d.set(run.previous.setting);`,
+ `      const d=root.RBC27Difficulty;
+      d.set(run.previous.setting);
+      if(d.realismOn()!==run.previous.realism)d.toggleRealism();`]
+]);
+
+// ---- options / franchise options: restore and open ordering ----------------
+patch('pdc8d152e984f876c2244089c26c62ee91ab90c091928a7b68ec3bf76bda0e9ae',[
+[`    if (d.realismOn() !== ctx.previous.realism) d.toggleRealism();
+    d.set(ctx.previous.difficulty);`,
+ `    d.set(ctx.previous.difficulty);
+    if (d.realismOn() !== ctx.previous.realism) d.toggleRealism();`],
+[`      if (d.realismOn() !== !!state.realism) d.toggleRealism();
+      d.set(state.difficulty);`,
+ `      d.set(state.difficulty);
+      var wantRealism = Number(state.difficulty) === 5 ? true : !!state.realism;
+      if (d.realismOn() !== wantRealism) d.toggleRealism();`]
+]);
+
+// ---- player career level loader: set difficulty before Realism -------------
+patch('p64fc5dd02e3276136c8640fb910f773e523a8b04bd4ae4e7c8c26867c9d663ad',[
+[`    if(typeof h.realism==='boolean'&&h.realism!==d.realismOn())d.toggleRealism();
+    if(h.difficulty!=null)d.set(h.difficulty);`,
+ `    if(h.difficulty!=null)d.set(h.difficulty);
+    var want=Number(h.difficulty)===5?true:h.realism;
+    if(typeof want==='boolean'&&want!==d.realismOn())d.toggleRealism();`]
+]);
+
 console.log('professional patches applied');

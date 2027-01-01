@@ -677,12 +677,9 @@
     var best = null, bestGap = 28;
     receivers.forEach(function (r) {
       if (!r || r.gmldead) return;
-      var ang;
-      try {
-        ang = typeof root.point_direction === 'function' ?
-          Number(root.point_direction(ball.x, ball.y, r.x, r.y)) :
-          Math.atan2(Number(r.y) - Number(ball.y), Number(r.x) - Number(ball.x)) * 180 / Math.PI;
-      } catch (_) { return; }
+      // Native ball.gmldirec uses standard atan2 degrees. GML point_direction
+      // is mirrored for this engine (y grows down), so never use it here.
+      var ang = Math.atan2(Number(r.y) - Number(ball.y), Number(r.x) - Number(ball.x)) * 180 / Math.PI;
       if (!Number.isFinite(ang)) return;
       var gap = Math.abs(((dir - ang) % 360 + 540) % 360 - 180);
       if (gap < bestGap) { bestGap = gap; best = r; }
@@ -930,8 +927,11 @@
       if (!active(c)) return result;
       var p = ctx && ctx.player;
       if (!p || p.gmloffense !== false || Number(p.gmlposition) !== 6) return result;
-      var info = sideInfo(c);
-      if (!info || !info.userOffense) return result;
+      // Native play setup rebuilds both units and runs rated skills on every
+      // snap. A defensive lineman on the field belongs to the CPU exactly when
+      // the user has the ball, so this also fires after a CPU opening kickoff
+      // as soon as the CPU defense takes the field.
+      if (!isCpuDefense(c)) return result;
       var f = rushAccelFactor(powerOf(p), fitness(p));
       if (Number.isFinite(Number(p.gmlmy_accel))) p.gmlmy_accel = Number(p.gmlmy_accel) * f;
     } catch (_) {}

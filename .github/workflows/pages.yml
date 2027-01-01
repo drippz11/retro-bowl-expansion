@@ -59,6 +59,9 @@ jobs:
           node --check site/retro-bowl-ultimate/game/js/pf5c48a701878b1e30b38a5aa1ff62f41d47efa00cc9dae09721722aa8049af71.js
           node --check site/retro-bowl-ultimate/game/js/p105a639f97a425034bdc03b91e38e7e7fa20947554100241dfbda0c6e4c462fc.js
           node --check site/retro-bowl-ultimate/game/js/pdc8d152e984f876c2244089c26c62ee91ab90c091928a7b68ec3bf76bda0e9ae.js
+          node --check site/retro-bowl-ultimate/game/js/pb7bd4e3a3472db13b75d214aa17f53f420e711eb70e6bb3d8d9df99cff424289.js
+          node --check site/retro-bowl-ultimate/game/js/p2155fe67800f4efef76dfe8cffc3e0fef8fa26653034171126ad3221e03e9eff.js
+          node --check site/retro-bowl-ultimate/game/js/p64fc5dd02e3276136c8640fb910f773e523a8b04bd4ae4e7c8c26867c9d663ad.js
           node expansion/patch-longer-quarters.mjs site/retro-bowl-ultimate/game
           node expansion/patch-qwerty-name.mjs site/retro-bowl-ultimate/game
           node --check expansion/patch-utils.mjs
