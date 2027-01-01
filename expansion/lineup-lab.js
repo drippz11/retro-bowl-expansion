@@ -1517,8 +1517,8 @@
   const starter=starterForSlot(ctx,form,slot);const backups=arr.filter(id=>!starter||String(id)!==String(starter.id)).map(id=>playerById(ctx,id)).filter(Boolean);
   const specKey=SLOT_SPECIALIST[formId]?.[slot.id];const forced=specKey&&starter&&lab.specialists?.[specKey]===starter.id;
   const moving=S&&S.moving,pos=boardPos(slot,FORMATIONS[formId]?.side||'offense');
-  const specShort=forced?(SPEC_BY_KEY[specKey]?.short||''):'';
-  return '<div class="rbu-lineup-slot'+(moving?' is-moving':'')+(specKey?' has-specialty':'')+'" style="--sx:'+pos.x+'%;--sy:'+pos.y+'%" data-form="'+esc(formId)+'" data-slot="'+esc(slot.id)+'" data-drop-form="'+esc(formId)+'" data-drop-slot="'+esc(slot.id)+'">'+
+  const specShort=forced?(SPEC_BY_KEY[specKey]?.short||''):'',ord=pos.y<10?1:pos.y<45?2:pos.y<70?3:4;
+  return '<div class="rbu-lineup-slot'+(moving?' is-moving':'')+(specKey?' has-specialty':'')+'" style="--sx:'+pos.x+'%;--sy:'+pos.y+'%;--ord:'+ord+'" data-form="'+esc(formId)+'" data-slot="'+esc(slot.id)+'" data-drop-form="'+esc(formId)+'" data-drop-slot="'+esc(slot.id)+'">'+
    '<div class="rbu-lineup-slot-label">'+esc(slot.label)+(specShort&&specShort.toUpperCase()!==String(slot.label).toUpperCase()?' <i>'+esc(specShort)+'</i>':'')+'</div>'+
    (starter?cardHtml(ctx,lab,starter,{formId,slot}):'<div class="rbu-lineup-empty" data-act="empty-slot" data-form="'+esc(formId)+'" data-slot="'+esc(slot.id)+'"><b>EMPTY</b><span>DROP / TAP</span></div>')+
    '<div class="rbu-lineup-backups">'+backups.map((p,i)=>backupRowHtml(ctx,lab,p,{formId,slotId:slot.id,depthIndex:i+1})).join('')+'</div>'+
@@ -2262,7 +2262,7 @@
  .lineup-board .lineup-rating.ovr-base{background:linear-gradient(#3b5d86,#1f395b);border-color:#88aad0}
  .lineup-board .rbu-lineup-pos{display:block;position:absolute;z-index:2;top:6px;left:6px;right:auto;background:rgba(4,10,19,.82);border:1px solid rgba(255,255,255,.3);color:#ffd88a;border-radius:3px;font:800 9px/1.4 Arial,sans-serif;padding:0 5px;letter-spacing:.4px}
  .lineup-board .rbu-lineup-jersey{display:block;position:absolute;z-index:2;left:6px;bottom:5px;right:auto;top:auto;background:rgba(4,10,19,.82);border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:3px;font:700 9px/1.4 Arial,sans-serif;padding:0 4px;margin:0}
- .lineup-board .rbu-lineup-card-name{font:800 11px/1.55 Arial,sans-serif;text-transform:uppercase;letter-spacing:.2px;color:#fff;background:linear-gradient(180deg,#10213a,#081221);margin:0;padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;text-shadow:0 1px 1px #000}
+ .lineup-board .rbu-lineup-card-name{font:800 10px/1.6 Arial,sans-serif;text-transform:uppercase;letter-spacing:.2px;color:#fff;background:linear-gradient(180deg,#10213a,#081221);margin:0;padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;text-shadow:0 1px 1px #000}
  .lineup-board .rbu-lineup-card :is(.rbu-lineup-card-ovr,.rbu-lineup-card-tags,.rbu-lineup-ability,.rbu-lineup-chips){display:none}
  .lineup-board .is-injured .rbu-lineup-card-name:before{content:"INJ ";color:#ff867b}
  .lineup-board .rbu-lineup-backups{width:100%;display:flex;flex-direction:column;gap:0;margin:0;border-radius:0 0 5px 5px;overflow:hidden}
@@ -2284,7 +2284,7 @@
  @container (max-width:900px){
   .rbu-lineup-field-wrap .lineup-board{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:center;gap:12px 1.6%;height:auto;padding:16px 2% 18px;background:radial-gradient(ellipse at 50% 40%,rgba(255,255,255,.08),transparent 70%),repeating-linear-gradient(180deg,#1c6d45 0 35px,#17603c 35px 70px)}
   .lineup-board .rbu-lineup-endzone,.lineup-board .rbu-lineup-yard{display:none}
-  .lineup-board .rbu-lineup-slot{position:relative;left:auto;top:auto;transform:none;width:15%}
+  .lineup-board .rbu-lineup-slot{position:relative;left:auto;top:auto;transform:none;width:15%;order:var(--ord,1)}
   .lineup-board .rbu-lineup-card-head{height:clamp(66px,9.6cqw,96px)}
   .lineup-board .rbu-lineup-backup-row{flex-wrap:nowrap}
   .lineup-board .bk-btns{width:auto}
