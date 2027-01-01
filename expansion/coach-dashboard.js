@@ -315,6 +315,7 @@
   if(!side)return [];
   const items=[
    {id:'rules',label:'RULES',short:'RULES',available:()=>root.RBUDynastyRules?.canOpen?.(),open:()=>root.RBUDynastyRules?.open()},
+   {id:'lineup',label:'LINEUP',short:'LINEUP',available:()=>root.RBC27LineupLab?.canOpen?.(),open:()=>root.RBC27LineupLab?.open?.({})},
    side==='college'?{id:'recruiting',label:'RECRUITING',short:'RECRUIT',available:()=>root.RBURecruitingCentral?.canOpen?.(),open:()=>root.RBURecruitingCentral?.open()}:{id:'franchise',label:'FRANCHISE',short:'FRANCHISE',available:()=>root.RBUNFLFranchise?.canOpen?.(),open:()=>root.RBUNFLFranchise?.open()},
    side==='college'?{id:'staff',label:'STAFF',short:'STAFF',available:()=>root.RBUCoachingStaff?.canOpen?.(),open:()=>root.RBUCoachingStaff?.open()}:null,
    side==='college'?{id:'gameday',label:'COLLEGE GAMEDAY',short:'GAMEDAY',available:()=>!!root.RBUCollegeGameDay?.show,open:()=>root.ds_list_size?studio(side,true):root.RBUCollegeGameDay.show()}:null,

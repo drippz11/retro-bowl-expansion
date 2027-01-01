@@ -545,6 +545,7 @@
         h += text(x, y, 34, canadian && p.number != null ? p.pos + ' ' + p.number : p.pos, canadian ? 6 : 7, 'color:#ffda64') + text(x + 34, y, 140, p.name, 7) + text(x + 186, y, 28, String(Math.round(p.ovr)), 7, mid);
       });
     });
+    h += btn('LINEUP ▶', 'lineup', 178, 227, 96, 26, 8);
     return h;
   }
   function draw() {
@@ -576,6 +577,14 @@
     }
     if (a === 'back') { if (view !== 'hub') view = 'hub'; else return close(); }
     else if (a === 'roster') view = 'roster';
+    else if (a === 'lineup') {
+      var ll = window.RBC27LineupLab;
+      if (!ll || typeof ll.open !== 'function') { note = 'LINEUP UNAVAILABLE'; }
+      else {
+        var opened = ll.open({ league: canadian ? 'cfl' : 'ufl', onClose: function () { if (screen) { view = 'roster'; draw(); } } });
+        if (!opened) note = 'START OR LOAD A LEAGUE FIRST';
+      }
+    }
     else if (a === 'scores') view = 'scores';
     else if (a === 'page') page = (page === null ? division(state.user) : page) ? 0 : 1;
     else if (a === 'sim') advance();
@@ -628,7 +637,8 @@
       var c = CLUBS[Number(uid) - BASE];
       return c ? { code: c.code, uid: Number(uid), name: c.name, mascot: c.mascot, primary: '#' + c.primary, secondary: '#' + c.secondary } : null;
     },
-    state: function () { return state; }
+    state: function () { return state; },
+    save: save
   };
  }
  window.RBC27CFL = league(true);

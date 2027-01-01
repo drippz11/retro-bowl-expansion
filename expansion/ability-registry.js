@@ -179,12 +179,15 @@
    {id:'zone-specialist',name:'Zone Specialist',description:'Reads routes and breaks on the ball.',cover:0.08,zone:0.05}
   ]
  };
+ // XP multipliers match the Lineup Lab development tiers: Normal 1.0x, Star 1.5x,
+ // Superstar 2.0x and X-Factor (Generational) 3.0x. Impact and Star both sit in
+ // the Star tier; Lineup Lab shows them with the gold Star card.
  const DEV_TRAITS=Object.freeze({
-  normal:{id:'normal',name:'Normal',growth:0.9,cap:94,revealAt:0.15,color:'#b8d8ff'},
-  impact:{id:'impact',name:'Impact',growth:1.05,cap:96,revealAt:0.3,color:'#6ee7b7'},
-  star:{id:'star',name:'Star',growth:1.2,cap:97,revealAt:0.5,color:'#f1cb78'},
-  superstar:{id:'superstar',name:'Superstar',growth:1.35,cap:98,revealAt:0.7,color:'#ffb86b'},
-  generational:{id:'generational',name:'Generational',growth:1.5,cap:99,revealAt:0.9,color:'#ff7b9c'}
+  normal:{id:'normal',name:'Normal',tier:'normal',tierLabel:'Normal',growth:1,cap:94,revealAt:0.15,color:'#c0c7d1'},
+  impact:{id:'impact',name:'Impact',tier:'star',tierLabel:'Star',growth:1.5,cap:96,revealAt:0.3,color:'#ffd166'},
+  star:{id:'star',name:'Star',tier:'star',tierLabel:'Star',growth:1.5,cap:97,revealAt:0.5,color:'#ffcf4d'},
+  superstar:{id:'superstar',name:'Superstar',tier:'superstar',tierLabel:'Superstar',growth:2,cap:98,revealAt:0.7,color:'#b07cff'},
+  generational:{id:'generational',name:'X-Factor',tier:'xfactor',tierLabel:'X-Factor',growth:3,cap:99,revealAt:0.9,color:'#ff6a4d'}
  });
  const DEV_TRAIT_IDS=Object.keys(DEV_TRAITS);
  const PERSONALITIES=Object.freeze([

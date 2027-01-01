@@ -314,12 +314,24 @@ dialog.rbu-franchise-pixel *{box-sizing:border-box;font-family:RBUBoot,monospace
   }
   function renderDepth(){
    main.appendChild(h('h2','DEPTH CHART'));
-   main.appendChild(h('p','Starter changes use the native depth chart used by game play and simulation. Delegated depth chart duty locks manual changes.'));
-   if(!can('depthChart'))main.appendChild(h('div','Depth chart duty is delegated or not part of your role. Change it in FRANCHISE SETUP.','fr-warn'));
+   const locked=!can('depthChart');
+   const host=root.RBC27LineupLab?.renderInto?h('div',null,'rbu-lineup-franchise-host'):null;
+   let lab=false;
+   if(host){
+    main.appendChild(host);
+    try{lab=!!root.RBC27LineupLab.renderInto(host,{embedded:true,state:s,league:'nfl',locked,role:prefs.role});}catch(_){lab=false;}
+   }
+   if(!lab){
+    main.appendChild(h('p','Starter changes use the native depth chart used by game play and simulation. Delegated depth chart duty locks manual changes.'));
+    if(locked)main.appendChild(h('div','Depth chart duty is delegated or not part of your role. Change it in FRANCHISE SETUP.','fr-warn'));
+   }
+   const legacy=lab?h('details',null,'fr-legacy-depth'):main;
+   if(lab){legacy.appendChild(h('summary','TRADITIONAL DEPTH CHART (NATIVE VIEW)'));main.appendChild(legacy);}
+   else legacy.appendChild(h('h3','TRADITIONAL DEPTH CHART'));
    for(const group of depthChart(s,club)){
-    main.appendChild(h('h3',group.name));
+    legacy.appendChild(h('h3',group.name));
     for(const row of group.slots){
-     const sc=h('div',null,'fr-scroll');main.appendChild(sc);const t=h('table');sc.appendChild(t);
+     const sc=h('div',null,'fr-scroll');legacy.appendChild(sc);const t=h('table');sc.appendChild(t);
      const head=h('tr');const thead=h('thead');thead.appendChild(head);t.appendChild(thead);for(const x of ['SLOT','STARTER','OVR','BACKUPS / ACTION'])head.appendChild(h('th',x));
      const tb=h('tbody');t.appendChild(tb);const tr=h('tr');tr.appendChild(h('td',row.pos));
      const st=row.starter,cell=h('td',st?st.name:'—');tr.appendChild(cell);tr.appendChild(h('td',st?st.ovr:'—'));

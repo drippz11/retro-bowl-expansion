@@ -12,15 +12,15 @@ function setup(){
  const master={gmlco_mode:true,gmlqb_mode:0};
  const service=id=>({canOpen:()=>true,open:()=>{calls.push(id);return true;}});
  const root={document,global:{},getComputedStyle:()=>({display:'block',visibility:'visible',opacity:'1'}),room_get_name:()=>current,g_pBuiltIn:{get_current_room:()=>0},
-  RBC27:{master:()=>master,online:()=>online},RBC27CoachMode:{saved:()=>side?{side}:null},RBC27Career:{signedPlayer:()=>signed},RBUDynastyRules:service('rules'),RBURecruitingCentral:service('recruiting'),RBUNFLFranchise:service('franchise'),RBUCoachingStaff:service('staff'),RBC27DynastyIntel:service('dynasty'),RBEWorldView:service('world')};
+  RBC27:{master:()=>master,online:()=>online},RBC27CoachMode:{saved:()=>side?{side}:null},RBC27Career:{signedPlayer:()=>signed},RBUDynastyRules:service('rules'),RBURecruitingCentral:service('recruiting'),RBUNFLFranchise:service('franchise'),RBUCoachingStaff:service('staff'),RBC27DynastyIntel:service('dynasty'),RBEWorldView:service('world'),RBC27LineupLab:service('lineup')};
  runInNewContext(read('coach-dashboard.js'),{window:root,console});
  return {root,master,document,nodes,calls,nav:root.RBECoachDashboard,room:v=>current=v,side:v=>side=v,online:v=>online=v,signed:v=>signed=v,modal:v=>modal=v};
 }
 test('Coach Mode dashboard routes only relevant tools to college and NFL homes',()=>{
  const x=setup(),{nav}=x;
- assert.equal(nav.activeSide(),'college');assert.deepEqual(Array.from(nav.tools('college'),v=>v.id),['rules','recruiting','staff','world']);
+ assert.equal(nav.activeSide(),'college');assert.deepEqual(Array.from(nav.tools('college'),v=>v.id),['rules','lineup','recruiting','staff','world']);
  x.side('nfl');assert.equal(nav.activeSide(),null);
- x.room('rm_franchise_hub');assert.equal(nav.activeSide(),'nfl');assert.deepEqual(Array.from(nav.tools('nfl'),v=>v.id),['rules','franchise','dynasty','world']);
+ x.room('rm_franchise_hub');assert.equal(nav.activeSide(),'nfl');assert.deepEqual(Array.from(nav.tools('nfl'),v=>v.id),['rules','lineup','franchise','dynasty','world']);
  for(const room of ['rm_franchise_roster','rm_game','rm_options','rm_exhibition','rm_details']){x.room(room);assert.equal(nav.activeSide(),null);}
  x.room('rm_home');x.side('college');x.signed(true);assert.equal(nav.activeSide(),null);x.signed(false);
  x.master.gmlqb_mode=1;assert.equal(nav.activeSide(),null);x.master.gmlqb_mode=0;x.master.rbHS=true;assert.equal(nav.activeSide(),null);x.master.rbHS=false;
@@ -33,13 +33,13 @@ test('dashboard stays hidden during loading, overlays and modal dialogs, then re
  const loading=document.createElement('div');loading.id='rbu-boot';document.body.appendChild(loading);
  nav.update();assert.equal(nodes.has('rbe-coach-dashboard'),false);
  loading.hidden=true;nav.update();const strip=nodes.get('rbe-coach-dashboard');assert.ok(strip&&!strip.hidden);
- assert.equal(strip.style.top,'461px');assert.equal(strip.style.left,'500px');assert.equal(strip.style.height,'37px');assert.equal(strip.children.length,5);
- const buttons=strip.children.filter(e=>e.tag==='button');assert.deepEqual(buttons.map(e=>e.attrs['aria-label']),['RULES','RECRUITING','STAFF','CAMPUS']);
- buttons[1].events.click();assert.deepEqual(x.calls,['recruiting']);assert.equal(strip.hidden,true);
+ assert.equal(strip.style.top,'461px');assert.equal(strip.style.left,'500px');assert.equal(strip.style.height,'37px');assert.equal(strip.children.length,6);
+ const buttons=strip.children.filter(e=>e.tag==='button');assert.deepEqual(buttons.map(e=>e.attrs['aria-label']),['RULES','LINEUP','RECRUITING','STAFF','CAMPUS']);
+ buttons[2].events.click();assert.deepEqual(x.calls,['recruiting']);assert.equal(strip.hidden,true);
  x.modal(true);nav.update();assert.equal(strip.hidden,true);x.modal(false);nav.update();assert.equal(strip.hidden,false);
  const home=document.createElement('div');home.id='rbc-home';document.body.appendChild(home);nav.update();assert.equal(strip.hidden,true);home.hidden=true;
  nav.update();assert.equal(strip.hidden,false);assert.equal(document.body.children.filter(e=>e.id===strip.id).length,1);
- x.room('rm_options');nav.update();assert.equal(strip.hidden,true);buttons[1].events.click();assert.deepEqual(x.calls,['recruiting']);
+ x.room('rm_options');nav.update();assert.equal(strip.hidden,true);buttons[2].events.click();assert.deepEqual(x.calls,['recruiting']);
 });
 test('Game Day keeps broadcast and career-only settings; deployment loads launcher',()=>{
  const patch=read('patch-broadcast-settings.mjs');

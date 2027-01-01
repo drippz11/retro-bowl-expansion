@@ -1062,9 +1062,20 @@
    const infoObj=identityForPlayer(p,id)||{};
    let factor=Number(infoObj.devTraitGrowth)||1;
    const quick=Math.max(abilityWeight(id,['quick-learner']),abilityWeight(id,['film-room-expert'])*0.7,abilityWeight(id,['football-iq'])*0.5,abilityWeight(id,['team-player'])*0.3);
-   factor*=1+Math.min(0.22,quick*0.08);
+   const quickFactor=1+Math.min(0.22,quick*0.08);
+   factor*=quickFactor;
+   // Lineup Lab supplies the real card tier (including Gamebreaker upgrades), chemistry XP and morale.
+   try{
+    const lx=root.RBC27LineupLab&&typeof root.RBC27LineupLab.xpContextForMap==='function'?root.RBC27LineupLab.xpContextForMap(map,id):null;
+    if(lx){
+     const tierMult=Number(lx.multiplier)||Number(lx.xpMultiplier)||factor;
+     if(ctx?.played===false)factor=tierMult*quickFactor*0.5;
+     else factor=tierMult*quickFactor*(1+Number(lx.xpPct||0)/100)*(1+Number(lx.moralePct||0)/100);
+     return Math.max(0,Math.round(Number(xp)*clamp(factor,0.1,4.5)));
+    }
+   }catch(_){}
    if(ctx?.played===false)factor*=0.5;
-   return Math.max(0,Math.round(Number(xp)*clamp(factor,0.5,1.75)));
+   return Math.max(0,Math.round(Number(xp)*clamp(factor,0.1,4.5)));
   }catch(_){return xp;}
  }
  function registerModifiers(){
