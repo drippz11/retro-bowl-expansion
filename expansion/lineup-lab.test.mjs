@@ -92,8 +92,12 @@ test('NFL Lineup Lab builds real formations, specialists, ratings and drives pro
  const lineup=api.proLineup(state,0);assert.equal(lineup.length,24);assert.equal(lineup[0].pos,'QB');
  assert.equal(api.proLineup(state,1),undefined,'AI team must use native lineup');
  assert.equal(typeof api.proUnitBonus(state,0),'number');assert.equal(api.proUnitBonus(state,1),0);
+ const chemNow=api.chemistry();
  const unitBonus=api.proUnitBonus(state,0),simBonus=api.proSimBonus(state,0);
- assert.equal(typeof simBonus,'number');assert.ok(Math.abs(unitBonus)<=1.2,'unit chemistry bonus stays inside one native star step');assert.ok(Math.abs(simBonus)<=0.2,'simulation chemistry edge stays bounded');
+ assert.equal(typeof simBonus,'number');assert.ok(Math.abs(unitBonus)>1e-9,'chemistry unit bonus is live, not zero');assert.ok(Math.abs(simBonus)>1e-9,'chemistry simulation edge is live, not zero');
+ assert.ok(Math.abs(unitBonus-chemNow.simOvr*0.8)<1e-9,'unit bonus matches the chemistry simOvr edge');
+ assert.ok(Math.abs(simBonus-(chemNow.simOvr*0.12+chemNow.xpPct*0.001))<1e-9,'simulation edge matches chemistry simOvr and team XP');
+ assert.ok(Math.abs(unitBonus)<=1.2,'unit chemistry bonus stays inside one native star step');assert.ok(Math.abs(simBonus)<=0.2,'simulation chemistry edge stays bounded');
  assert.equal(api.proSimBonus(state,1),0);
  const kicker=ctx.players.find(p=>p.pos==='K');const unfit=api.assign(kicker.id,'off_11','QB');assert.equal(unfit.ok,false);assert.equal(unfit.reason,'position-fit');
  assert.ok(!api.context().lab.formations.off_11.QB.includes(kicker.id),'invalid placement never stays in lineup');
@@ -192,7 +196,7 @@ test('native and franchise patches keep their hooks after patch-lineup-lab runs'
  if(!dir){return;}
  const js=f=>readFileSync(join(dir,'js',f),'utf8');
  const core=js('pb7bd4e3a3472db13b75d214aa17f53f420e711eb70e6bb3d8d9df99cff424289.js');
- assert.ok(core.includes('/* RBC27LineupLabCore */'));assert.ok(core.includes('root.RBC27LineupLab.proLineup(s,id)'));assert.ok(core.includes('proUnitBonus(s,id)'));assert.ok(core.includes('proSimBonus(s,id)'));assert.ok(core.includes('proDevCredit(s,p)'));
+ assert.ok(core.includes('/* RBC27LineupLabCore */'));assert.ok(core.includes('root.RBC27LineupLab.proLineup(s,id)'));assert.ok(core.includes('proUnitBonus(s,id)'));assert.ok(core.includes('proSimBonus(s,id)'));assert.ok(core.includes('proDevCredit(s,p)'));assert.ok(core.includes('+rbuLabChem'));assert.ok(core.includes('+rbuLabSim'));
  const nat=js('p797e7dd6b3258113143cb5c05b855c3a5586fbffad568d4c4b0789d99ab3fc98.js');
  assert.ok(nat.includes('/* RBC27LineupLabNative */'));assert.ok(nat.includes('rbuLLS.collegeStrength'));assert.ok(nat.includes('rbuLLU.collegeUnitRating'));assert.ok(nat.includes('pickGamePlayer(_inst,_other'));assert.ok(nat.includes('pickReturner(_inst,_other'));assert.ok(nat.includes('applyMatch(_inst,_other)'));
  const pro=js('p832948bb49b860bad2df2547dda42c88f6702c0d5739977782b68e41fda5b86c.js');
@@ -201,7 +205,7 @@ test('native and franchise patches keep their hooks after patch-lineup-lab runs'
 test('entry points embed Lineup Lab and retain the native list fallback',()=>{
  const nfl=readFileSync(new URL('./nfl-franchise.js',import.meta.url),'utf8');
  assert.ok(nfl.includes("root.RBC27LineupLab.renderInto(host,{embedded:true,state:s,league:'nfl',locked,role:prefs.role})"));
- assert.ok(nfl.includes('TRADITIONAL DEPTH CHART (NATIVE VIEW)'));
+ assert.ok(nfl.includes('TRADITIONAL DEPTH CHART (NATIVE VIEW)'));assert.ok(nfl.includes('if(can(\'depthChart\')&&!lab){const b=h(\'button\',\'BENCH\')')&&nfl.includes('if(can(\'depthChart\')&&!lab){const btn=h(\'button\',\'START\')'));assert.ok(nfl.includes('read-only while Lineup Lab is active'));
  assert.ok(nfl.includes('C.toggleStarter(s,p.id,nr)')&&nfl.includes('C.bench(s,p.id,nr)'));
  const dash=readFileSync(new URL('./coach-dashboard.js',import.meta.url),'utf8');
  assert.ok(dash.includes("id:'lineup',label:'LINEUP'")&&dash.includes('root.RBC27LineupLab?.open?.({})'));

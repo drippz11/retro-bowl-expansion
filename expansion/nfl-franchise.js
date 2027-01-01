@@ -326,7 +326,7 @@ dialog.rbu-franchise-pixel *{box-sizing:border-box;font-family:RBUBoot,monospace
     if(locked)main.appendChild(h('div','Depth chart duty is delegated or not part of your role. Change it in FRANCHISE SETUP.','fr-warn'));
    }
    const legacy=lab?h('details',null,'fr-legacy-depth'):main;
-   if(lab){legacy.appendChild(h('summary','TRADITIONAL DEPTH CHART (NATIVE VIEW)'));main.appendChild(legacy);}
+   if(lab){legacy.appendChild(h('summary','TRADITIONAL DEPTH CHART (NATIVE VIEW)'));const note=h('p','Lineup Lab above controls the live depth chart and specialists. This traditional view is read-only while Lineup Lab is active.');note.className='fr-note';legacy.appendChild(note);main.appendChild(legacy);}
    else legacy.appendChild(h('h3','TRADITIONAL DEPTH CHART'));
    for(const group of depthChart(s,club)){
     legacy.appendChild(h('h3',group.name));
@@ -336,8 +336,8 @@ dialog.rbu-franchise-pixel *{box-sizing:border-box;font-family:RBUBoot,monospace
      const tb=h('tbody');t.appendChild(tb);const tr=h('tr');tr.appendChild(h('td',row.pos));
      const st=row.starter,cell=h('td',st?st.name:'—');tr.appendChild(cell);tr.appendChild(h('td',st?st.ovr:'—'));
      const act=h('td');act.style.whiteSpace='normal';act.style.textAlign='left';
-     if(st){act.appendChild(h('span',st.name+'  $'+(st.salary||0)+'M  '));if(can('depthChart')){const b=h('button','BENCH');b.type='button';b.disabled=!C.canBench(s,st,prefs.role==='offensive-coordinator'?'OC':prefs.role==='defensive-coordinator'?'DC':'HC');b.onclick=()=>editDepth(st.id,true);act.appendChild(b);}act.appendChild(h('div'));}
-     for(const b of row.backups){act.appendChild(h('span',b.name+' ('+b.ovr+')  '));if(can('depthChart')){const btn=h('button','START');btn.type='button';btn.disabled=!C.canSetStarter(s,b,prefs.role==='offensive-coordinator'?'OC':prefs.role==='defensive-coordinator'?'DC':'HC');btn.onclick=()=>editDepth(b.id,false);act.appendChild(btn);}act.appendChild(h('div'));}
+     if(st){act.appendChild(h('span',st.name+'  $'+(st.salary||0)+'M  '));if(can('depthChart')&&!lab){const b=h('button','BENCH');b.type='button';b.disabled=!C.canBench(s,st,prefs.role==='offensive-coordinator'?'OC':prefs.role==='defensive-coordinator'?'DC':'HC');b.onclick=()=>editDepth(st.id,true);act.appendChild(b);}act.appendChild(h('div'));}
+     for(const b of row.backups){act.appendChild(h('span',b.name+' ('+b.ovr+')  '));if(can('depthChart')&&!lab){const btn=h('button','START');btn.type='button';btn.disabled=!C.canSetStarter(s,b,prefs.role==='offensive-coordinator'?'OC':prefs.role==='defensive-coordinator'?'DC':'HC');btn.onclick=()=>editDepth(b.id,false);act.appendChild(btn);}act.appendChild(h('div'));}
      if(!row.backups.length&&!st)act.appendChild(h('span','No player'));
      tr.appendChild(act);tb.appendChild(tr);
     }

@@ -71,24 +71,24 @@
  const FORMATIONS={
   off_11:{id:'off_11',side:'offense',label:'11 PERSONNEL',short:'11 PERS',desc:'1 RB · 1 TE · 3 WR — base offense',
    slots:[
-    {id:'QB',label:'QB',slotPos:'QB',x:50,y:23},{id:'RB',label:'RB',slotPos:'RB',x:50,y:76},
-    {id:'WR1',label:'WR1',slotPos:'WR',x:10,y:8},{id:'WR2',label:'WR2',slotPos:'WR',x:90,y:8},
+    {id:'QB',label:'QB',slotPos:'QB',x:50,y:23},{id:'RB',label:'RB',slotPos:'RB',x:50,y:84},
+    {id:'WR1',label:'WR1',slotPos:'WR',x:10,y:11},{id:'WR2',label:'WR2',slotPos:'WR',x:90,y:11},
     {id:'WR3',label:'SLOT WR',slotPos:'WR',x:22,y:43},{id:'TE',label:'TE',slotPos:'TE',x:79,y:43},
     {id:'LT',label:'LT',slotPos:'OL',x:30,y:61},{id:'LG',label:'LG',slotPos:'OL',x:40,y:61},
     {id:'C',label:'C',slotPos:'OL',x:50,y:61},{id:'RG',label:'RG',slotPos:'OL',x:60,y:61},{id:'RT',label:'RT',slotPos:'OL',x:70,y:61}
    ]},
   off_12:{id:'off_12',side:'offense',label:'12 PERSONNEL',short:'12 PERS',desc:'1 RB · 2 TE · 2 WR — heavy run/pass',
    slots:[
-    {id:'QB',label:'QB',slotPos:'QB',x:50,y:21},{id:'RB',label:'RB',slotPos:'RB',x:50,y:76},
-    {id:'WR1',label:'WR1',slotPos:'WR',x:9,y:10},{id:'WR2',label:'WR2',slotPos:'WR',x:91,y:10},
+    {id:'QB',label:'QB',slotPos:'QB',x:50,y:21},{id:'RB',label:'RB',slotPos:'RB',x:50,y:84},
+    {id:'WR1',label:'WR1',slotPos:'WR',x:9,y:12},{id:'WR2',label:'WR2',slotPos:'WR',x:91,y:12},
     {id:'TE1',label:'TE1',slotPos:'TE',x:74,y:40},{id:'TE2',label:'TE2',slotPos:'TE',x:87,y:58},
     {id:'LT',label:'LT',slotPos:'OL',x:29,y:62},{id:'LG',label:'LG',slotPos:'OL',x:39,y:62},
     {id:'C',label:'C',slotPos:'OL',x:49,y:62},{id:'RG',label:'RG',slotPos:'OL',x:59,y:62},{id:'RT',label:'RT',slotPos:'OL',x:69,y:62}
    ]},
   off_21:{id:'off_21',side:'offense',label:'21 PERSONNEL',short:'21 PERS',desc:'2 RB · 1 TE · 2 WR — downhill',
    slots:[
-    {id:'QB',label:'QB',slotPos:'QB',x:50,y:21},{id:'RB1',label:'RB',slotPos:'RB',x:37,y:77},
-    {id:'RB2',label:'FB',slotPos:'RB',x:64,y:77},{id:'WR1',label:'WR1',slotPos:'WR',x:9,y:16},
+    {id:'QB',label:'QB',slotPos:'QB',x:50,y:21},{id:'RB1',label:'RB',slotPos:'RB',x:37,y:84},
+    {id:'RB2',label:'FB',slotPos:'RB',x:64,y:84},{id:'WR1',label:'WR1',slotPos:'WR',x:9,y:16},
     {id:'WR2',label:'WR2',slotPos:'WR',x:91,y:16},{id:'TE',label:'TE',slotPos:'TE',x:79,y:46},
     {id:'LT',label:'LT',slotPos:'OL',x:29,y:61},{id:'LG',label:'LG',slotPos:'OL',x:39,y:61},
     {id:'C',label:'C',slotPos:'OL',x:49,y:61},{id:'RG',label:'RG',slotPos:'OL',x:59,y:61},{id:'RT',label:'RT',slotPos:'OL',x:69,y:61}
@@ -103,61 +103,61 @@
    ]},
   off_third:{id:'off_third',side:'offense',label:'3RD DOWN',short:'3RD DOWN',desc:'Third-down back and slot receiver package',
    slots:[
-    {id:'QB',label:'QB',slotPos:'QB',x:50,y:23},{id:'RB',label:'3RD DOWN RB',slotPos:'RB',x:50,y:76},
-    {id:'WR1',label:'WR1',slotPos:'WR',x:10,y:8},{id:'WR2',label:'WR2',slotPos:'WR',x:90,y:8},
+    {id:'QB',label:'QB',slotPos:'QB',x:50,y:23},{id:'RB',label:'3RD DOWN RB',slotPos:'RB',x:50,y:84},
+    {id:'WR1',label:'WR1',slotPos:'WR',x:10,y:11},{id:'WR2',label:'WR2',slotPos:'WR',x:90,y:11},
     {id:'WR3',label:'SLOT WR',slotPos:'WR',x:22,y:43},{id:'TE',label:'TE',slotPos:'TE',x:79,y:43},
     {id:'LT',label:'LT',slotPos:'OL',x:30,y:61},{id:'LG',label:'LG',slotPos:'OL',x:40,y:61},
     {id:'C',label:'C',slotPos:'OL',x:50,y:61},{id:'RG',label:'RG',slotPos:'OL',x:60,y:61},{id:'RT',label:'RT',slotPos:'OL',x:70,y:61}
    ]},
   off_power:{id:'off_power',side:'offense',label:'POWER / GOAL LINE',short:'POWER',desc:'Power back, fullback and two tight ends',
    slots:[
-    {id:'QB',label:'QB',slotPos:'QB',x:50,y:17},{id:'RB1',label:'POWER RB',slotPos:'RB',x:35,y:77},
-    {id:'RB2',label:'FB',slotPos:'RB',x:66,y:77},{id:'WR1',label:'WR',slotPos:'WR',x:9,y:30},
+    {id:'QB',label:'QB',slotPos:'QB',x:50,y:17},{id:'RB1',label:'POWER RB',slotPos:'RB',x:35,y:84},
+    {id:'RB2',label:'FB',slotPos:'RB',x:66,y:84},{id:'WR1',label:'WR',slotPos:'WR',x:9,y:30},
     {id:'TE1',label:'TE1',slotPos:'TE',x:74,y:42},{id:'TE2',label:'TE2',slotPos:'TE',x:88,y:56},
     {id:'LT',label:'LT',slotPos:'OL',x:29,y:62},{id:'LG',label:'LG',slotPos:'OL',x:39,y:62},
     {id:'C',label:'C',slotPos:'OL',x:49,y:62},{id:'RG',label:'RG',slotPos:'OL',x:59,y:62},{id:'RT',label:'RT',slotPos:'OL',x:69,y:62}
    ]},
   def_base:{id:'def_base',side:'defense',label:'4-3 BASE',short:'4-3',desc:'4 DL · 3 LB · 2 CB · 2 S',
    slots:[
-    {id:'CB1',label:'CB1',slotPos:'DB',x:8,y:9},{id:'CB2',label:'CB2',slotPos:'DB',x:92,y:9},
+    {id:'CB1',label:'CB1',slotPos:'DB',x:8,y:12},{id:'CB2',label:'CB2',slotPos:'DB',x:92,y:12},
     {id:'LDE',label:'LDE',slotPos:'DL',x:13,y:38},{id:'DT1',label:'DT1',slotPos:'DL',x:32,y:50},
     {id:'DT2',label:'DT2',slotPos:'DL',x:68,y:50},{id:'RDE',label:'RDE',slotPos:'DL',x:87,y:38},
     {id:'WLB',label:'WLB',slotPos:'LB',x:21,y:69},{id:'MLB',label:'MLB',slotPos:'LB',x:50,y:65},{id:'SLB',label:'SLB',slotPos:'LB',x:79,y:69},
-    {id:'FS',label:'FS',slotPos:'S',x:33,y:84},{id:'SS',label:'SS',slotPos:'S',x:67,y:84}
+    {id:'FS',label:'FS',slotPos:'S',x:33,y:89},{id:'SS',label:'SS',slotPos:'S',x:67,y:89}
    ]},
   def_nickel:{id:'def_nickel',side:'defense',label:'NICKEL 4-2-5',short:'NICKEL',desc:'Slot corner and sub linebacker package',
    slots:[
-    {id:'CB1',label:'CB1',slotPos:'DB',x:8,y:9},{id:'CB2',label:'CB2',slotPos:'DB',x:92,y:9},
+    {id:'CB1',label:'CB1',slotPos:'DB',x:8,y:12},{id:'CB2',label:'CB2',slotPos:'DB',x:92,y:12},
     {id:'CB3',label:'SLOT CB',slotPos:'DB',x:79,y:45},
     {id:'LDE',label:'RUSH DE',slotPos:'DL',x:12,y:40},{id:'DT1',label:'RUSH DT',slotPos:'DL',x:33,y:50},
     {id:'DT2',label:'DT2',slotPos:'DL',x:67,y:50},{id:'RDE',label:'RDE',slotPos:'DL',x:88,y:40},
     {id:'WLB',label:'SUB LB',slotPos:'LB',x:33,y:70},{id:'MLB',label:'MLB',slotPos:'LB',x:57,y:70},
-    {id:'FS',label:'FS',slotPos:'S',x:33,y:85},{id:'SS',label:'SS',slotPos:'S',x:67,y:85}
+    {id:'FS',label:'FS',slotPos:'S',x:33,y:89},{id:'SS',label:'SS',slotPos:'S',x:67,y:89}
    ]},
   def_dime:{id:'def_dime',side:'defense',label:'DIME 4-1-6',short:'DIME',desc:'Six defensive backs — passing downs',
    slots:[
-    {id:'CB1',label:'CB1',slotPos:'DB',x:8,y:9},{id:'CB2',label:'CB2',slotPos:'DB',x:92,y:9},
+    {id:'CB1',label:'CB1',slotPos:'DB',x:8,y:12},{id:'CB2',label:'CB2',slotPos:'DB',x:92,y:12},
     {id:'CB3',label:'SLOT CB',slotPos:'DB',x:25,y:44},{id:'CB4',label:'CB4',slotPos:'DB',x:75,y:44},
     {id:'LDE',label:'RUSH DE',slotPos:'DL',x:12,y:62},{id:'DT1',label:'RUSH DT',slotPos:'DL',x:34,y:64},
     {id:'DT2',label:'DT2',slotPos:'DL',x:66,y:64},{id:'RDE',label:'RDE',slotPos:'DL',x:88,y:62},
     {id:'LB',label:'SUB LB',slotPos:'LB',x:50,y:72},
-    {id:'FS',label:'FS',slotPos:'S',x:35,y:85},{id:'SS',label:'SS',slotPos:'S',x:65,y:85}
+    {id:'FS',label:'FS',slotPos:'S',x:35,y:89},{id:'SS',label:'SS',slotPos:'S',x:65,y:89}
    ]},
   def_34:{id:'def_34',side:'defense',label:'3-4 BASE',short:'3-4',desc:'3 DL · 4 LB · 2 CB · 2 S',
    slots:[
-    {id:'CB1',label:'CB1',slotPos:'DB',x:8,y:9},{id:'CB2',label:'CB2',slotPos:'DB',x:92,y:9},
+    {id:'CB1',label:'CB1',slotPos:'DB',x:8,y:12},{id:'CB2',label:'CB2',slotPos:'DB',x:92,y:12},
     {id:'LDE',label:'LDE',slotPos:'DL',x:18,y:41},{id:'NT',label:'NT',slotPos:'DL',x:50,y:49},{id:'RDE',label:'RDE',slotPos:'DL',x:82,y:41},
     {id:'WLB',label:'WLB',slotPos:'LB',x:13,y:67},{id:'ILB1',label:'ILB',slotPos:'LB',x:37,y:67},
     {id:'ILB2',label:'ILB',slotPos:'LB',x:63,y:67},{id:'SLB',label:'SLB',slotPos:'LB',x:87,y:67},
-    {id:'FS',label:'FS',slotPos:'S',x:33,y:85},{id:'SS',label:'SS',slotPos:'S',x:67,y:85}
+    {id:'FS',label:'FS',slotPos:'S',x:33,y:89},{id:'SS',label:'SS',slotPos:'S',x:67,y:89}
    ]},
   def_goal:{id:'def_goal',side:'defense',label:'GOAL LINE 5-3',short:'GOAL LINE',desc:'Five down linemen and three linebackers',
    slots:[
     {id:'CB1',label:'CB1',slotPos:'DB',x:8,y:16},{id:'CB2',label:'CB2',slotPos:'DB',x:92,y:16},
     {id:'LDE',label:'LDE',slotPos:'DL',x:8,y:49},{id:'DT1',label:'DT1',slotPos:'DL',x:28,y:51},
     {id:'NT',label:'NT',slotPos:'DL',x:50,y:53},{id:'DT2',label:'DT2',slotPos:'DL',x:72,y:51},{id:'RDE',label:'RDE',slotPos:'DL',x:92,y:49},
-    {id:'WLB',label:'WLB',slotPos:'LB',x:24,y:72},{id:'MLB',label:'MLB',slotPos:'LB',x:50,y:72},{id:'SLB',label:'SLB',slotPos:'LB',x:76,y:72},
-    {id:'SS',label:'SS',slotPos:'S',x:50,y:86}
+    {id:'WLB',label:'WLB',slotPos:'LB',x:24,y:70},{id:'MLB',label:'MLB',slotPos:'LB',x:50,y:70},{id:'SLB',label:'SLB',slotPos:'LB',x:76,y:70},
+    {id:'SS',label:'SS',slotPos:'S',x:50,y:89}
    ]},
   st:{id:'st',side:'special',label:'SPECIAL TEAMS',short:'SPECIAL TEAMS',desc:'Kicking, returns and long snapping',
    slots:[
@@ -1051,7 +1051,7 @@
    return list.length?list:undefined;
   }catch(e){log('proLineup failed',e);return undefined;}
  }
- function proChem(ctx,state,club){
+ function proChem(state,club){
   try{
    const c=proContextFromState(state,club);if(!c||!state.rbLineupLab)return null;
    const lab=readStoredLab(c,true);if(!lab)return null;
@@ -1557,7 +1557,7 @@
 
  function specialistsHtml(ctx,lab){
   const editable=canEdit();const chem=chemistryForLab(ctx,lab);
-  let html='<div class="rbu-lineup-spec-head"><div><h3>SPECIALIST PACKAGES</h3><p>Each specialist is saved in the lineup and controls the matching package slot. The game engine picks these players for returns and for the active offensive and defensive packages; chemistry and XP use the active formation starters.</p></div><div class="rbu-lineup-summary-pills"><span class="rbu-lineup-pill">CHEMISTRY <b>'+chem.score+'</b></span><span class="rbu-lineup-pill">TEAM XP <b>'+(chem.xpPct>=0?'+':'')+chem.xpPct+'%</b></span><span class="rbu-lineup-pill">SIM BONUS <b>'+(chem.simOvr>=0?'+':'')+chem.simOvr.toFixed(1)+'</b></span></div></div><div class="rbu-lineup-spec-grid">';
+  let html='<div class="rbu-lineup-spec-head"><div><h3>SPECIALIST PACKAGES</h3><p>'+(ctx.kind==='pro'?'Each specialist controls the matching package slot. Active formation starters drive chemistry, ratings and simulation; the returner, gunner and long-snapper choices set the special-teams unit and are recorded for pro special teams.':'Each specialist is saved in the lineup and controls the matching package slot. College and high-school gameplay picks the kick returner and package players from these assignments; chemistry and XP use the active formation starters.')+'</p></div><div class="rbu-lineup-summary-pills"><span class="rbu-lineup-pill">CHEMISTRY <b>'+chem.score+'</b></span><span class="rbu-lineup-pill">TEAM XP <b>'+(chem.xpPct>=0?'+':'')+chem.xpPct+'%</b></span><span class="rbu-lineup-pill">SIM BONUS <b>'+(chem.simOvr>=0?'+':'')+chem.simOvr.toFixed(1)+'</b></span></div></div><div class="rbu-lineup-spec-grid">';
   for(const def of SPECIALIST_DEFS){
    const key=def.key,cur=lab.specialists?.[key];const auto=defaultSpecialist(ctx,lab,key),autoId=auto?auto.id:'';
    const value=cur===''?'':(cur&&cur===autoId?'__auto__':(cur||'__auto__'));
@@ -1917,7 +1917,7 @@
  .rbu-lineup-moving-banner{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:linear-gradient(#4a3510,#2d2009);border:2px solid #ffd166;color:#ffe8ae;padding:6px 8px;border-radius:4px;font-size:9px;margin-bottom:8px}
  .rbu-lineup-moving-banner b{color:#fff}
  .rbu-lineup-field-wrap{width:100%;overflow:hidden}
- .rbu-lineup-field{position:relative;width:100%;max-width:1160px;height:840px;margin:0 auto;background:radial-gradient(ellipse at 50% 45%,#1f5133 0%,#143c27 55%,#0c2a1b 100%);border:3px solid #3f7a4c;border-radius:6px;box-shadow:inset 0 0 0 3px rgba(0,0,0,.35),0 5px 0 #03070f;overflow:hidden}
+ .rbu-lineup-field{position:relative;width:100%;max-width:1160px;height:900px;margin:0 auto;background:radial-gradient(ellipse at 50% 45%,#1f5133 0%,#143c27 55%,#0c2a1b 100%);border:3px solid #3f7a4c;border-radius:6px;box-shadow:inset 0 0 0 3px rgba(0,0,0,.35),0 5px 0 #03070f;overflow:hidden}
  .rbu-lineup-field::before{content:"";position:absolute;inset:14px;border:2px solid rgba(255,255,255,.16);pointer-events:none}
  .rbu-lineup-yard{position:absolute;left:0;right:0;height:1px;background:rgba(255,255,255,.13);pointer-events:none}
  .rbu-lineup-yard span{position:absolute;left:5px;top:-7px;font-size:7px;color:rgba(255,255,255,.3)}
@@ -1926,7 +1926,7 @@
  .rbu-lineup-slot.is-moving{cursor:crosshair}
  .rbu-lineup-slot.is-moving .rbu-lineup-card{outline:2px dashed #ffd166;outline-offset:2px}
  .rbu-lineup-slot.is-dragover{outline:3px dashed #ffd166;outline-offset:2px;border-radius:4px}
- .rbu-lineup-slot-label{font-size:7px;color:#ffe8ae;background:rgba(4,12,20,.88);border:1px solid #3b6380;border-radius:2px;padding:1px 4px;margin-bottom:2px;text-align:center;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;letter-spacing:.5px;text-shadow:1px 1px 0 #000}
+ .rbu-lineup-slot-label{font-size:8.5px;color:#ffe8ae;background:rgba(4,12,20,.88);border:1px solid #3b6380;border-radius:2px;padding:1px 4px;margin-bottom:2px;text-align:center;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;letter-spacing:.5px;text-shadow:1px 1px 0 #000}
  .rbu-lineup-slot-label i{font-style:normal;color:#ffd166;font-size:6px}
  .rbu-lineup-card{width:100%;position:relative;border:2px solid #2b4566;border-top:4px solid var(--trait,#c0c7d1);border-left:4px solid var(--pos,#3b82f6);border-radius:4px;background:linear-gradient(180deg,#172b45 0%,#0c192b 100%);color:#f2f7ff;padding:4px 4px 3px;cursor:grab;box-shadow:0 3px 0 #02060d;text-align:left;user-select:none;transition:transform .08s ease,box-shadow .08s ease;min-height:96px;overflow:hidden}
  .rbu-lineup-card:hover{transform:translateY(-2px);box-shadow:0 5px 0 #02060d,0 0 0 2px rgba(255,209,102,.35);z-index:5}
@@ -1945,39 +1945,39 @@
  .rbu-lineup-face{width:34px;height:40px;flex:0 0 34px;border:1px solid #3b5b80;border-radius:2px;background:linear-gradient(#314b6a,#1a2d47);overflow:hidden;display:flex;align-items:center;justify-content:center;image-rendering:pixelated}
  .rbu-lineup-face img{width:100%;height:100%;object-fit:cover;image-rendering:pixelated;display:block}
  .rbu-lineup-face-fallback{font-size:9px;color:#dbe8f8}
- .rbu-lineup-jersey{margin-left:auto;font-size:7px;color:#ffd980;background:#0a1524;border:1px solid #324f73;border-radius:2px;padding:1px 3px;position:absolute;right:0;top:18px;line-height:1.3}
- .rbu-lineup-pos{font-size:7px;color:#d6e6f8;background:#0b1729;border:1px solid #324f73;padding:1px 3px;border-radius:2px;position:absolute;right:0;top:0;line-height:1.3}
- .rbu-lineup-card-name{font-size:8px;color:#fff;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:0;text-shadow:1px 1px 0 #000}
- .rbu-lineup-card-ovr{font-size:7px;color:#bcd2ea;margin-top:1px}
- .rbu-lineup-card-ovr b{color:#fff;font-size:11px;margin-right:1px}
+ .rbu-lineup-jersey{margin-left:auto;font-size:8px;color:#ffd980;background:#0a1524;border:1px solid #324f73;border-radius:2px;padding:1px 3px;position:absolute;right:0;top:18px;line-height:1.3}
+ .rbu-lineup-pos{font-size:8px;color:#d6e6f8;background:#0b1729;border:1px solid #324f73;padding:1px 3px;border-radius:2px;position:absolute;right:0;top:0;line-height:1.3}
+ .rbu-lineup-card-name{font-size:10.5px;color:#fff;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:0;text-shadow:1px 1px 0 #000}
+ .rbu-lineup-card-ovr{font-size:8.5px;color:#bcd2ea;margin-top:1px}
+ .rbu-lineup-card-ovr b{color:#fff;font-size:13px;margin-right:1px}
  .rbu-lineup-nat{float:right;color:#ffd980;font-size:6px}
  .rbu-lineup-card-tags{display:flex;align-items:center;gap:2px;margin-top:2px;overflow:hidden}
- .rbu-xp{font-size:6px;color:#ffe6a6;background:#1b1608;border:1px solid #705a24;border-radius:2px;padding:1px 2px;white-space:nowrap}
- .rbu-lineup-ability{font-size:6px;margin-top:2px;color:#9be7ff;background:#08202e;border:1px solid #1f546b;border-radius:2px;padding:1px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:0;text-transform:uppercase}
+ .rbu-xp{font-size:7.5px;color:#ffe6a6;background:#1b1608;border:1px solid #705a24;border-radius:2px;padding:1px 2px;white-space:nowrap}
+ .rbu-lineup-ability{font-size:7.5px;margin-top:2px;color:#9be7ff;background:#08202e;border:1px solid #1f546b;border-radius:2px;padding:1px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:0;text-transform:uppercase}
  .rbu-lineup-ability.is-none{color:#6f86a3;background:#0c1726;border-color:#243a56}
  .rbu-lineup-ability.is-xf{color:#2a0900;background:linear-gradient(90deg,#ffd166,#ff8a5c);border-color:#fff0bd;font-weight:700}
  .rbu-lineup-chips{display:flex;flex-wrap:wrap;gap:2px;margin-top:2px;min-height:0}
- .rbu-chip{display:inline-block;font-size:6px;padding:1px 3px;border-radius:2px;border:1px solid #3c597c;background:#0d1c31;color:#c6d9ef;white-space:nowrap;line-height:1.4;vertical-align:middle;font-weight:400;letter-spacing:0}
+ .rbu-chip{display:inline-block;font-size:7.5px;padding:1px 3px;border-radius:2px;border:1px solid #3c597c;background:#0d1c31;color:#c6d9ef;white-space:nowrap;line-height:1.4;vertical-align:middle;font-weight:400;letter-spacing:0}
  .rbu-chip-inj{background:#4b1010;border-color:#ff6b5e;color:#ffd7d2}
  .rbu-chip-fat{background:#4a2a06;border-color:#ffb347;color:#ffe2b5}
  .rbu-chip-tired{background:#2f2a0c;border-color:#c9b24a;color:#f4e9a8}
  .rbu-chip-good{background:#0b3021;border-color:#4ecb8b;color:#baf7d8}
  .rbu-chip-bad{background:#3d1420;border-color:#e76b8a;color:#ffd0dc}
  .rbu-chip-res{background:#1e1b3b;border-color:#8b7ce8;color:#d9d2ff}
- .rbu-trait{display:inline-flex;align-items:center;gap:2px;font-size:6px;padding:1px 3px;border-radius:2px;border:1px solid;line-height:1.35;white-space:nowrap;font-weight:700;letter-spacing:0;flex:0 0 auto}
- .rbu-trait em{font-style:normal;font-size:6px}
+ .rbu-trait{display:inline-flex;align-items:center;gap:2px;font-size:7.5px;padding:1px 3px;border-radius:2px;border:1px solid;line-height:1.35;white-space:nowrap;font-weight:700;letter-spacing:0;flex:0 0 auto}
+ .rbu-trait em{font-style:normal;font-size:7px}
  .rbu-trait-normal{background:linear-gradient(180deg,#eef2f7,#b5c0cd);color:#172231;border-color:#f8fafc}
  .rbu-trait-star{background:linear-gradient(180deg,#ffe9a1,#e6ae2f);color:#3a2400;border-color:#fff6d6}
  .rbu-trait-superstar{background:linear-gradient(180deg,#a274ff,#5b2fc9);color:#fff;border-color:#dcc6ff}
  .rbu-trait-xfactor{background:linear-gradient(110deg,#ff3b2f 0%,#ffd166 35%,#ff3b2f 70%,#ffd166 100%);background-size:220% 100%;color:#2a0700;border-color:#fff0b3;animation:rbuXfShift 2.4s linear infinite;box-shadow:0 0 7px rgba(255,96,64,.8)}
  .rbu-xf-flash{font-weight:900}
  .rbu-lineup-backups{width:100%;display:flex;flex-direction:column;gap:2px;margin-top:3px}
- .rbu-lineup-backup-row{display:flex;align-items:center;gap:2px;background:rgba(7,16,29,.96);border:1px solid #2b4769;border-radius:2px;padding:1px 2px;font-size:6px;color:#cfe0f3;cursor:grab;min-height:17px;line-height:1.3;position:relative}
+ .rbu-lineup-backup-row{display:flex;align-items:center;gap:2px;background:rgba(7,16,29,.96);border:1px solid #2b4769;border-radius:2px;padding:1px 2px;font-size:7.5px;color:#cfe0f3;cursor:grab;min-height:17px;line-height:1.3;position:relative}
  .rbu-lineup-backup-row:hover{border-color:#5f8dc0;background:#10233b;z-index:4}
  .rbu-lineup-backup-row.is-dragover{outline:2px dashed #ffd166}
  .rbu-lineup-backup-row.is-injured{opacity:.65}
- .rbu-lineup-backup-row .bk-depth{color:#ffd980;font-size:6px;flex:0 0 auto}
- .rbu-lineup-backup-row .bk-pos{color:#8fb3d8;font-size:6px;flex:0 0 auto}
+ .rbu-lineup-backup-row .bk-depth{color:#ffd980;font-size:7px;flex:0 0 auto}
+ .rbu-lineup-backup-row .bk-pos{color:#8fb3d8;font-size:7px;flex:0 0 auto}
  .rbu-lineup-backup-row .bk-name{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:#eef5ff}
  .rbu-lineup-backup-row .bk-ovr{color:#fff;flex:0 0 auto}
  .rbu-lineup-backup-row .bk-trait{flex:0 0 auto}
@@ -1987,11 +1987,11 @@
  .rbu-bk-normal{color:#c7d0dc}
  .rbu-bk-inj{color:#ff8c82;flex:0 0 auto}
  .bk-btns{display:flex;gap:1px;flex:0 0 auto}
- .bk-btns button{font-family:inherit;font-size:5px;line-height:1;padding:2px 2px;background:#1a3352;color:#dbeafe;border:1px solid #3d628d;border-radius:1px;cursor:pointer}
+ .bk-btns button{font-family:inherit;font-size:7px;line-height:1;padding:2px 2px;background:#1a3352;color:#dbeafe;border:1px solid #3d628d;border-radius:1px;cursor:pointer}
  .bk-btns button:hover{background:#2a507d}
- .rbu-lineup-empty{width:100%;min-height:86px;border:2px dashed #57718f;border-radius:4px;background:rgba(5,14,25,.72);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#a9c3de;font-size:7px;text-align:center;padding:4px;cursor:pointer}
+ .rbu-lineup-empty{width:100%;min-height:86px;border:2px dashed #57718f;border-radius:4px;background:rgba(5,14,25,.72);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#a9c3de;font-size:8.5px;text-align:center;padding:4px;cursor:pointer}
  .rbu-lineup-empty:hover{border-color:#ffd166;color:#fff}
- .rbu-lineup-empty span{font-size:6px;color:#7f9ab7}
+ .rbu-lineup-empty span{font-size:7px;color:#7f9ab7}
  .rbu-lineup-bench{max-width:1160px;margin:10px auto 0;background:#0a1627;border:2px solid #274462;border-radius:5px;padding:7px;box-shadow:0 4px 0 #03070f}
  .rbu-lineup-bench.is-dragover{border-color:#ffd166;box-shadow:0 0 0 2px rgba(255,209,102,.4)}
  .rbu-lineup-bench-head{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
@@ -2157,13 +2157,13 @@
   .rbu-lineup-body{padding:7px 6px 64px}.rbu-lineup-formbar{gap:5px}.rbu-lineup-formbar-right{gap:3px}.rbu-lineup-pill{font-size:6px;padding:3px 4px}.rbu-lineup-pill b{font-size:7px}
   .rbu-lineup-formdesc{font-size:7px;flex-wrap:wrap;gap:3px}.rbu-lineup-chip-btn{font-size:7px;padding:5px 6px}
   .rbu-lineup-field{height:700px;border-width:2px}.rbu-lineup-field::before{inset:7px}.rbu-lineup-endzone{font-size:6px;top:2px}.rbu-lineup-yard span{font-size:6px}
-  .rbu-lineup-slot{width:clamp(72px,15vw,104px)}.rbu-lineup-slot-label{font-size:6px;padding:1px 2px}.rbu-lineup-slot-label i{display:none}
-  .rbu-lineup-card{padding:2px 3px;min-height:0;border-width:1px;border-top-width:3px;border-left-width:3px;box-shadow:0 2px 0 #02060d}.rbu-lineup-card-head{height:27px;gap:2px}.rbu-lineup-face{width:25px;height:29px;flex-basis:25px;border-width:1px}.rbu-lineup-pos{font-size:6px;padding:0 2px}.rbu-lineup-jersey{font-size:6px;padding:0 2px;top:14px}.rbu-lineup-card-name{font-size:7px}.rbu-lineup-card-ovr{font-size:6px}.rbu-lineup-card-ovr b{font-size:9px}.rbu-lineup-nat{display:none}.rbu-lineup-ability{display:none}.rbu-lineup-card-tags{flex-wrap:wrap}.rbu-lineup-card .rbu-trait em{display:none}.rbu-xp{font-size:5px;padding:1px 2px}.rbu-lineup-backups{display:none}.rbu-lineup-empty{min-height:54px;font-size:6px}.rbu-lineup-empty span{display:none}
+  .rbu-lineup-slot{width:clamp(78px,15vw,104px)}.rbu-lineup-slot-label{font-size:7px;padding:1px 2px}.rbu-lineup-slot-label i{display:none}
+  .rbu-lineup-card{padding:2px 3px;min-height:0;border-width:1px;border-top-width:3px;border-left-width:3px;box-shadow:0 2px 0 #02060d}.rbu-lineup-card-head{height:27px;gap:2px}.rbu-lineup-face{width:25px;height:29px;flex-basis:25px;border-width:1px}.rbu-lineup-pos{font-size:6px;padding:0 2px}.rbu-lineup-jersey{font-size:6px;padding:0 2px;top:14px}.rbu-lineup-card-name{font-size:8.5px}.rbu-lineup-card-ovr{font-size:7px}.rbu-lineup-card-ovr b{font-size:10px}.rbu-lineup-nat{display:none}.rbu-lineup-ability{display:none}.rbu-lineup-card-tags{flex-wrap:wrap}.rbu-lineup-card .rbu-trait em{display:none}.rbu-xp{font-size:6px;padding:1px 2px}.rbu-lineup-backups{display:flex;gap:1px;margin-top:1px}.rbu-lineup-backup-row{font-size:6px;min-height:13px;padding:0 2px;gap:1px}.rbu-lineup-backup-row .bk-pos{display:none}.rbu-lineup-backup-row .bk-btns{display:none}.rbu-lineup-empty{min-height:54px;font-size:7px}.rbu-lineup-empty span{display:none}
   .rbu-lineup-bench-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));max-height:160px}.rbu-lineup-bench-hint{display:none}
   .rbu-lineup-spec-grid,.rbu-lineup-ps-grid{grid-template-columns:1fr}.rbu-lineup-spec-head p{font-size:7px}
   .rbu-lineup-modal{padding:6px;align-items:flex-start}.rbu-lineup-modal-card{padding:7px}.rbu-lineup-profile-head{padding:6px 34px 6px 6px;gap:7px}.rbu-lineup-profile-face{width:72px;height:88px;flex-basis:72px}.rbu-lineup-profile-name h2{font-size:12px}.rbu-lineup-profile-ovr b{font-size:19px}.rbu-lineup-profile-grid{grid-template-columns:1fr}.rbu-lineup-spot-grid{grid-template-columns:repeat(auto-fill,minmax(82px,1fr))}.rbu-lineup-table{min-width:660px}.rbu-lineup-depth-slot{flex-basis:74px;font-size:7px}
  }
- @media (max-width:430px){.rbu-lineup-field{height:620px}.rbu-lineup-slot{width:66px}.rbu-lineup-face{width:22px;height:26px;flex-basis:22px}.rbu-lineup-card-name{font-size:6px}.rbu-lineup-jersey{top:12px}.rbu-lineup-card-ovr b{font-size:8px}.rbu-lineup-card-pos{display:none}}
+ @media (max-width:430px){.rbu-lineup-field{height:660px}.rbu-lineup-slot{width:72px}.rbu-lineup-slot-label{font-size:6.5px}.rbu-lineup-face{width:24px;height:28px;flex-basis:24px}.rbu-lineup-card-name{font-size:8px}.rbu-lineup-jersey{top:13px}.rbu-lineup-card-ovr b{font-size:9px}.rbu-lineup-card-pos{display:none}.rbu-lineup-backup-row{font-size:5.5px;min-height:12px}}
  `;
  function ensureCss(){
   try{const d=doc();if(!d||!d.head||d.getElementById('rbu-lineup-lab-style'))return;const st=d.createElement('style');st.id='rbu-lineup-lab-style';st.textContent=CSS_TEXT;d.head.appendChild(st);}catch(_){}
