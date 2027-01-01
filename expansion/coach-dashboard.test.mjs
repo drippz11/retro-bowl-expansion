@@ -88,3 +88,20 @@ test('Coach shortcuts stay within the 22-unit gap above the native controls',()=
   assert.ok(parseFloat(style.top)+parseFloat(style.height)<10+222*scale);
  }
 });
+test('live CFL and UFL ticker select their own week over shared NFL controller and reset on exit',()=>{
+ const x=setup(),{root,nav,nodes}=x;
+ x.room('rm_game');
+ root.RBC27.controller=()=>({gmlteam_score:[7,14],gmlquarter:2});
+ root.RBC27FranchiseMatch={coachMode:()=>true};
+ const state=()=>({week:1,user:0,weeks:[[{away:1,home:0}]]});
+ root.RBC27ProLeague={state,team:i=>['Giants','Cowboys'][i]};
+ let active=null;
+ for(const [key,names] of [['CFL',['BC','Toronto']],['UFL',['Houston','Orlando']]]){
+  root['RBC27'+key]={state,activeMatch:()=>active===key,club:i=>({uid:i,name:names[i]})};
+ }
+ const read=()=>{nav.update();return nodes.get('rbe-weekly-ticker').textContent;};
+ assert.match(read(),/Cowboys.*Giants/);
+ active='CFL';assert.match(read(),/CFL WEEK 1.*Toronto 7.*BC 14/);
+ active='UFL';assert.match(read(),/UFL WEEK 1.*Orlando 7.*Houston 14/);
+ active=null;assert.match(read(),/Cowboys.*Giants/);
+});

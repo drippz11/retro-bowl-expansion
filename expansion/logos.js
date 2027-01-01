@@ -20,7 +20,7 @@
         img.onerror=attempt;
         img.onload=()=>{
           try{
-            const c=document.createElement('canvas'), scale=Math.min(1,512/Math.max(img.naturalWidth,img.naturalHeight));
+            const c=document.createElement('canvas'), scale=Math.min(src===files.svg?16:1,512/Math.max(img.naturalWidth,img.naturalHeight));
             const w=c.width=Math.max(1,Math.round(img.naturalWidth*scale)),h=c.height=Math.max(1,Math.round(img.naturalHeight*scale));
             const x=c.getContext('2d');
             x.drawImage(img,0,0,w,h);
@@ -74,7 +74,7 @@
     loaded,
     url(team) {
       const key=slug(team.name+' '+team.mascot);
-      if(!ready[key]&&clubPack[key])return clubPack[key].svg;
+      if(!ready[key]&&clubPack[key])return clubPack[key].png||clubPack[key].svg;
       if (!badgeUrls.has(key)) badgeUrls.set(key,this.canvas(team,128,128).toDataURL());
       return badgeUrls.get(key);
     },

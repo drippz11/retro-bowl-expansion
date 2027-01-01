@@ -38,6 +38,18 @@
    const final=Number.isInteger(a)&&Number.isInteger(h)&&a>=0&&h>=0;
    games.push({week,away,home,user,venue,final,a:final?a:null,h:final?h:null});
   }
+  if(side==='cfl'||side==='ufl'){
+   const league=root['RBC27'+side.toUpperCase()],state=league?.state?.();
+   const week=Number(state?.week)+offset;
+   for(const game of state?.weeks?.[week-1]||[]){
+    if(!game)continue;
+    const away=league.club(game.away),home=league.club(game.home);
+    if(!away||!home||away.uid===home.uid)continue;
+    add(week,away.name,home.name,game.a,game.h,game.away===state.user||game.home===state.user);
+    games[games.length-1].clubs=[away,home];
+   }
+   return games;
+  }
   if(side==='nfl'){
    const league=root.RBC27ProLeague,state=league?.state?.();
    const week=Number(state?.week)+offset;
@@ -282,20 +294,25 @@
   dialog.showModal();
   return true;
  }
- let ticker,lastRead=0;
+ let ticker,lastRead=0,lastLeague;
+ function liveLeague(){
+  return root.RBC27CFL?.activeMatch?.()?'cfl':root.RBC27UFL?.activeMatch?.()?'ufl':null;
+ }
  function updateTicker(){
   if(ticker)ticker.hidden=true;
   const inGame=room()==='rm_game'||root.g_pBuiltIn?.room===17;
   if(!inGame||doc.querySelector('dialog[open]')||root.RBUPregame?.active?.())return;
-  const side=root.RBC27FranchiseMatch?.coachMode?.()?'nfl':coachSide();
+  // All pro games share the franchise controller. Only a live league match
+  // may override the default schedule, never a dormant save.
+  const side=liveLeague()||(root.RBC27FranchiseMatch?.coachMode?.()?'nfl':coachSide());
   if(!side||root.RBC27?.online?.())return;
   const games=weeklyGames(side);
-  const cont=root.RBC27.controller();
+  const cont=root.RBC27?.controller?.();
   const current=games.find(g=>g.user&&!g.final);
-  const lines=games.filter(g=>g!==current).sort((a,b)=>Number(b.final)-Number(a.final)).map(result);
+  const lines=games.filter(g=>g!==current).sort((a,b)=>Number(b.final)-Number(a.final)).map(g=>({text:result(g),clubs:g.clubs}));
   if(current&&cont?.gmlteam_score?.length===2){
    const [away,home]=cont.gmlteam_score;
-   lines.unshift(current.away+' '+away+'  •  '+current.home+' '+home+'   Q'+cont.gmlquarter);
+   lines.unshift({text:current.away+' '+away+'  •  '+current.home+' '+home+'   Q'+cont.gmlquarter,clubs:current.clubs});
   }
   if(!lines.length)return;
   if(!ticker){
@@ -306,8 +323,21 @@
   }
   const bug=doc.getElementById('rbc-scorebug')?.getBoundingClientRect?.();
   ticker.style.bottom=bug?.height&&bug.top>root.innerHeight/2?Math.max(0,root.innerHeight-bug.top)+'px':'0px';
-  const item=lines[Math.floor(Date.now()/5200)%lines.length];
-  ticker.textContent='WEEK '+games[0].week+'   |   '+item;
+  const {text:item,clubs}=lines[Math.floor(Date.now()/5200)%lines.length];
+  const prefix=(clubs?side.toUpperCase()+' ':'')+'WEEK '+games[0].week+'   |   ';
+  ticker.textContent=prefix+item;
+  if(clubs && root.RBC27Logos?.url){
+   const start=item.indexOf(clubs[1].name,clubs[0].name.length);
+   if(start>=0){
+    ticker.textContent=prefix;
+    clubs.forEach((club,i)=>{
+     const img=doc.createElement('img');
+     img.alt='';img.src=root.RBC27Logos.url(club);
+     img.style.cssText='vertical-align:middle;object-fit:contain;width:1.45em;height:1.45em;margin:0 .35em';
+     ticker.append(img,i?item.slice(start):item.slice(0,start));
+    });
+   }
+  }
   ticker.style.fontSize='clamp(8px,'+Math.min(1.15,82/(item.length+14))+'vw,15px)';
   ticker.hidden=false;
  }
@@ -389,7 +419,9 @@
  }
  function update(){
   if(ticker&&room()!=='rm_game'&&root.g_pBuiltIn?.room!==17)ticker.hidden=true;
-  if(Date.now()-lastRead>=2000){
+  const league=liveLeague();
+  if(league!==lastLeague || Date.now()-lastRead>=2000){
+   lastLeague=league;
    lastRead=Date.now();
    try{updateTicker();}catch(_){if(ticker)ticker.hidden=true;}
   }

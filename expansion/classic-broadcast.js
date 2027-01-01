@@ -265,6 +265,16 @@
     cell(String(g.homeScore),{background:horizontal?'linear-gradient(#fff,#bec7cf)':'#111',color:horizontal?'#111':'#fff',fontSize:'1.45em'}),
     cell([g.quarterText,g.clock].filter(Boolean).join(' '),{fontSize:'.83em'}),
     cell(String(g.down||''),{background:horizontal?'#eaf1f6':'transparent',color:horizontal?'#101927':theme.accent,fontSize:'.83em',borderLeft:'1px solid #777'}));
+   if((style==='cfl'||style==='ufl') && root.RBC27Logos?.url){
+    [g.away,g.home].forEach((club,i)=>{
+     const mark=root.document.createElement('img');
+     mark.alt='';mark.src=root.RBC27Logos.url(club);
+     const size=Math.min(height-4,width*.045);
+     mark.style.cssText='width:'+size+'px;height:'+size+'px;object-fit:contain;margin-right:3px;flex-shrink:0';
+     const cell=panel.children[i*2];
+     cell.style.padding='0';cell.prepend(mark);
+    });
+   }
    panel.setAttribute('data-network',style);panel.setAttribute('data-layout',style);panel.setAttribute('aria-label',aria(g));
    last=key;
   }
@@ -421,13 +431,14 @@
    if(selectedStyle==='native'&&renderer?.forced&&typeof renderer.clearForce==='function')renderer.clearForce();
    const info=renderer?.inspect?.(),g=info?.game;
    if(!native||!info?.visible||!g?.away||!g?.home){restore();return;}
-   const canadian=root.RBC27CFL?.scoreboard?.(g);
-   if(canadian && canadian!==g){
+   const league=[root.RBC27CFL,root.RBC27UFL].find(l=>l?.activeMatch?.());
+   if(league){
     const rect=native.getBoundingClientRect();
     if(rect.width<100||rect.height<10){restore();return;}
     if(hidden!==native){restore();hidden=native;previousOpacity=native.style.opacity;}
     if(!panel)panel=create();
-    renderClassic(canadian,rect,native,'cfl');
+    const live=league.scoreboard(g);
+    renderClassic(live,rect,native,live.scorebug);
     return;
    }
    const moment=activeMomentPackage();

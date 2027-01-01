@@ -307,8 +307,8 @@
   function scoreboard(game) {
     if (!liveFixture || !game) return game;
     const side = club => ({...club, color:club.primary,
-      code:({CBCL:'BC',CCGY:'CGY',CEDM:'EDM',CSSK:'SSK',CWPG:'WPG',CHAM:'HAM',CTOR:'TOR',COTT:'OTT',CMTL:'MTL'})[club.code]});
-    return {...game, away:side(liveFixture.away), home:side(liveFixture.home), scorebug:'cfl'};
+      code:({CBCL:'BC',CCGY:'CGY',CEDM:'EDM',CSSK:'SSK',CWPG:'WPG',CHAM:'HAM',CTOR:'TOR',COTT:'OTT',CMTL:'MTL',UDAL:'DAL',UHOU:'HOU',USTL:'STL',UBHM:'BHM',UCOL:'COL',UDC:'DC',ULOU:'LOU',UORL:'ORL'})[club.code]});
+    return {...game, away:side(liveFixture.away), home:side(liveFixture.home), scorebug:label.toLowerCase()};
   }
   function myGame() {
     var games = state.weeks[state.week - 1];
@@ -374,7 +374,7 @@
       options.career = { id: state.me.id, fields: me.fields };
       window.RBC27LeaguePos = me.pos;   // you control only your position
     }
-    if (canadian) liveFixture = options.leagueArt;
+    liveFixture = options.leagueArt;
     function finish(score, error, lines) {
       liveFixture = null;
       busy = false; window.RBC27LeaguePos = null;
@@ -648,6 +648,8 @@
     open: open,
     career: open,
     scoreboard,
+    activeMatch: () => !!liveFixture,
+    club: id => CLUBS[id] ? identity(id) : null,
     team: function (uid) {
       var c = CLUBS[Number(uid) - BASE];
       return c ? { code: c.code, uid: Number(uid), name: c.name, mascot: c.mascot, primary: '#' + c.primary, secondary: '#' + c.secondary } : null;

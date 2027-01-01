@@ -11,6 +11,10 @@
  let lastBallState=null, nativeResults=new Map(), nativeState=null, active=null, sequence=0; let enabled=true,layer=null,match=null,previous=null,shownUntil=0,seenIntro=false,pendingScore=null,injuryConditions=new Map(),nextInjuryPoll=0; const keys=Object.keys(profiles);
  const text=t=>String(t??'').slice(0,80);
  const team=t=>text(t?.name||t?.code||'TEAM').toUpperCase();
+ function activeGame(game){
+  const league=[root.RBC27CFL,root.RBC27UFL].find(l=>l?.activeMatch?.());
+  return league?league.scoreboard(game):game;
+ }
  function create(){
   const e=root.document.createElement('div');e.hidden=true;e.id='rbu-broadcast-presentation';e.setAttribute('aria-live','off');
   Object.assign(e.style,{position:'fixed',left:'50%',transform:'translateX(-50%)',top:'8%',width:'min(78vw,640px)',zIndex:'2147482999',pointerEvents:'none',fontFamily:'RBUBoot,monospace',color:'white',textAlign:'center',boxSizing:'border-box',border:'2px solid white',boxShadow:'0 6px 18px #000b',padding:'10px',overflow:'hidden'});
@@ -439,7 +443,7 @@
   if(booting())return;
   try{
    if(!enabled||!root.RBC27||root.RBC27.online()||root.RBC27CareerStart?.practice?.() || root.RBEPracticeMode?.active?.() || root.sessionStorage?.getItem?.('rbe_practice_mode') === '1'||root.RBC27H2HGameplay?.suppressScorebug){match=null;previous=null;lastBallState=null;hide();return;}
-   const info=root.RBCScorebug?.inspect?.(),g=root.RBC27CFL?.scoreboard?.(info?.game)??info?.game;
+   const info=root.RBCScorebug?.inspect?.(),g=activeGame(info?.game);
    if(!g?.away||!g?.home){match=null;previous=null;lastBallState=null;hide();return;}
    const key=root.RBC27.controller?.();
    if(!key){lastBallState=null;hide();return;}
@@ -533,7 +537,7 @@
  function nativeAnnouncement(state,title,detail,c){
   try{
    if(!enabled||!c||!root.RBC27||root.RBC27.online()||root.RBC27CareerStart?.practice?.() || root.RBEPracticeMode?.active?.() || root.sessionStorage?.getItem?.('rbe_practice_mode') === '1'||root.RBC27H2HGameplay?.suppressScorebug)return false;
-   const live=root.RBCScorebug?.inspect?.()?.game,g=root.RBC27CFL?.scoreboard?.(live)??live;
+   const live=root.RBCScorebug?.inspect?.()?.game,g=activeGame(live);
    if(!g?.away||!g?.home)return false;
    const scores=[Number(g.awayScore),Number(g.homeScore)];
    if(scores.some(n=>!Number.isInteger(n)||n<0))return false;
