@@ -453,3 +453,12 @@ test('injected field draw supports map zero, practice opt-in and fallback line r
  enabled=true;vm.runInNewContext(body,env);
  assert.equal(lines.length,4);assert.equal(lines.at(-1),255);assert.equal(color,123);
 });
+
+test('native markers stay under players: feet follow jump height, duplicate overhead stars are suppressed',()=>{
+ const patch=read('patch-player-stat-strip.mjs');
+ assert.match(patch,/var ax=_inst\.x, ay=_inst\.y-\(Number\(_inst\.gmlz\)\|\|0\)\+9;/);
+ assert.match(patch,/rbFootDrawn=true;/);
+ assert.match(patch,/function rbDrawRosterStar\(player,sprite,frame,x,enabled,y,\.\.\.style\)\{\s*if\(enabled\)y=player\.y-\(Number\(player\.gmlz\)\|\|0\)\+9;/);
+ assert.doesNotMatch(patch,/if\(enabled && !window\.RBUXFactorOverlay\?\.isLive/,'enabled roster stars must never return above players pre-snap');
+ assert.match(patch,/if \(!\(typeof rbFootDrawn!=="undefined" && rbFootDrawn\) && !window\.RBUXFactorOverlay\?\.represents\?\.\(_inst\)\) rbDrawRosterStar/);
+});

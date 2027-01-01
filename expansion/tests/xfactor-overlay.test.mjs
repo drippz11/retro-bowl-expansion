@@ -429,7 +429,8 @@ function overlaySetup(){
   querySelector:sel=>sel==='dialog[open]'?find(body,e=>e.tagName==='DIALOG'&&e.open):null,
   addEventListener(){}
  };
- const built={room:17,view_camera:[{}],view_current:0};
+ const mainView={x:0,y:0,w:960,h:540};
+ const built={room:17,view_camera:[mainView],view_current:0};
  const settings={enabled:true,indicators:true,gamebreakers:true,practiceAbilities:false};
  let online=false,practice=false;
  const controller={gmlstate:2,gmlkicking:0},ball={gmlstate:0};
@@ -443,9 +444,10 @@ function overlaySetup(){
    {side:'defense',slot:'CB',role:'CB',playerId:'p-cb',ability:'shutdown',title:'Shutdown',icon:'eye',name:'Jaylen Mbakwe',shortName:'Mbakwe',number:'4',progress:0,target:2,active:false,requirement:'2 pass breakups or coverage stops',lossText:'1 coverage big play',effect:'Sticks in coverage and contests throws.',activeEffect:'Active: stronger coverage reach and tackling.',player:player(520,210)}
   ];
  }
- const lineup=baseCards();
+ const lineup=baseCards(),liveOff=[],liveDef=[];
+ for(const c of lineup)(c.side==='offense'?liveOff:liveDef).push(c.player);
  const root={
-  YYASSET_REF:id=>id,GetWithArray:id=>id===0x6f?[ball]:[],
+  YYASSET_REF:id=>id,GetWithArray:id=>id===0x6f?[ball]:id===0x6c?liveOff:id===0x6d?liveDef:[],
   document,performance:{now:()=>++clock.t},
   getComputedStyle:el=>({display:el.style.display||'block'}),
   addEventListener:(type,fn)=>{(winEvents[type]??=[]).push(fn);},
@@ -454,15 +456,16 @@ function overlaySetup(){
   RBUAbilitySettings:{get:()=>settings},
   RBC27:{online:()=>online,controller:()=>controller,modifiers:()=>({add(){return true;}})},
   g_pBuiltIn:built,
-  camera_get_view_x:()=>0,camera_get_view_y:()=>0,camera_get_view_width:()=>960,camera_get_view_height:()=>540,
+  camera_get_view_x:vc=>vc?.x??0,camera_get_view_y:vc=>vc?.y??0,camera_get_view_width:vc=>vc?.w??960,camera_get_view_height:vc=>vc?.h??540,
   RBEPracticeMode:{active:()=>practice},RBUPregame:{active:()=>false},
-  RBUPlayerAbilities:{xFactorLineup:()=>lineup}
+  RBUPlayerAbilities:{xFactorLineup:()=>lineup,nativePlayerId:p=>p?.playerId??null}
  };
  root.window=root;
  vm.runInNewContext(overlaySource,{window:root});
  function fire(type,ev){for(const fn of winEvents[type]||[])fn({type,preventDefault(){},...ev});}
- return {root,document,El,api:root.RBUXFactorOverlay,settings,lineup,built,controller,ball,
+ return {root,document,El,api:root.RBUXFactorOverlay,settings,lineup,built,mainView,controller,ball,liveOff,liveDef,
   setOnline:v=>{online=v;},setPractice:v=>{practice=v;},fire,
+  replaceLive:(side,oldPlayer,nextPlayer)=>{const arr=side==='offense'?liveOff:liveDef,i=arr.indexOf(oldPlayer);if(i>=0)arr[i]=nextPlayer;else arr.push(nextPlayer);return nextPlayer;},
   el:()=>document.getElementById('rbuxf-root'),
   cards:()=>document.getElementById('rbuxf-root').querySelectorAll('.rbuxf-card')};
 }
@@ -513,14 +516,19 @@ test('X-Factor overlay renders five cards, emblems, pips, markers and curved lin
  const qb=markers.find(m=>m.getAttribute('data-slot')==='QB');
  assert.ok(qb&&qb.classList.contains('offense'));
  assert.equal(qb.style.display,'grid');
- assert.equal(qb.style.transform,'translate(300.0px,200.0px) translate(-50%,-50%)');
+ assert.equal(qb.style.transform,'translate(300.0px,209.0px) translate(-50%,-50%)');
  assert.ok(qb.querySelector('.rbuxf-ring'));
  assert.ok(qb.querySelector('.rbuxf-x'));
  assert.equal(markers.find(m=>m.getAttribute('data-slot')==='CB').getAttribute('data-slot'),'CB');
  const lines=root.querySelectorAll('.rbuxf-line');
  assert.equal(lines.length,5);
+ assert.ok(lines.every(l=>l.style.display==='none'),'connector lines stay hidden until X-Factor Vision is held');
+ s.api.openVision();
+ assert.equal(s.api.isVision(),true);
  assert.ok(lines.every(l=>l.style.display==='block'));
  assert.ok(lines.every(l=>String(l.getAttribute('d')).startsWith('M ')&&String(l.getAttribute('d')).includes(' C ')));
+ s.api.closeVision();
+ assert.ok(lines.every(l=>l.style.display==='none'));
  const snap=s.api.snapshot();
  assert.equal(snap.installed,true);assert.equal(snap.visible,true);assert.equal(snap.vision,false);assert.equal(snap.cards.length,5);
  assert.equal(snap.cards[0].title,'Field General');assert.equal(snap.cards[1].progress,1);
@@ -709,9 +717,11 @@ test('X-Factor overlay hides markers for dead or off-screen players and handles 
  assert.equal(markers.find(m=>m.getAttribute('data-slot')==='WR').style.display,'none');
  assert.equal(markers.find(m=>m.getAttribute('data-slot')==='RB').style.display,'grid');
  const lines=root.querySelectorAll('.rbuxf-line');
+ s.api.openVision();
  assert.equal(lines[0].style.display,'none');
  assert.equal(lines[1].style.display,'none');
  assert.equal(lines[2].style.display,'block');
+ s.api.closeVision();
  s.lineup[0].player.gmldead=false;s.lineup[1].player.x=420;
  s.api.refresh();
  assert.equal(root.querySelectorAll('.rbuxf-marker').find(m=>m.getAttribute('data-slot')==='QB').style.display,'grid');
@@ -787,4 +797,155 @@ test('Snap clears rings, lines and Vision and releases native foot markers until
  assert.ok(s.lineup.every(card=>s.api.represents(card.player)));
  s.root.GetWithArray=()=>[];
  assert.equal(s.api.refresh().visible,false);
+});
+
+test('X-Factor rings anchor to live player feet on offense and defense, not the stale lineup snapshot',()=>{
+ const s=overlaySetup();
+ s.api.refresh();
+ const root=s.el();
+ const marker=slot=>root.querySelectorAll('.rbuxf-marker').find(m=>m.getAttribute('data-slot')===slot);
+ // The match snapshot keeps the players from the first formation. In High
+ // School the live instances move to new world positions with the same map ID.
+ const storedQb=s.lineup.find(c=>c.slot==='QB').player;
+ const liveQb=s.replaceLive('offense',storedQb,{x:520,y:260,gmldead:false,gmlpmap:storedQb.gmlpmap});
+ const storedCb=s.lineup.find(c=>c.slot==='CB').player;
+ const liveCb=s.replaceLive('defense',storedCb,{x:180,y:120,gmldead:false,gmlpmap:storedCb.gmlpmap});
+ s.api.refresh();
+ assert.equal(marker('QB').style.transform,'translate(520.0px,269.0px) translate(-50%,-50%)','offense ring must follow live feet');
+ assert.equal(marker('CB').style.transform,'translate(180.0px,129.0px) translate(-50%,-50%)','defense ring must follow live feet');
+ assert.equal(s.api.represents(liveQb),true);
+ assert.equal(s.api.represents(storedQb),true);
+ // Identity fallback: a live instance whose map handle changed still resolves by native player ID.
+ const qbById=s.replaceLive('offense',liveQb,{x:530,y:270,gmldead:false,playerId:'p-qb'});
+ s.api.refresh();
+ assert.equal(marker('QB').style.transform,'translate(530.0px,279.0px) translate(-50%,-50%)');
+ assert.equal(s.api.represents(qbById),true);
+ assert.equal(s.api.represents({gmlpmap:{data:new Map()},playerId:'p-other'}),false);
+ assert.equal(marker('QB').style.display,'grid');
+ assert.equal(marker('CB').style.display,'grid');
+});
+
+test('X-Factor projection handles camera pan, zoom, canvas scaling, array view fallback and both directions',()=>{
+ const s=overlaySetup();
+ const canvas=s.root.document.getElementById('canvas');
+ canvas._rect={left:12,top:30,width:640,height:360};
+ s.mainView.x=100;s.mainView.y=50;s.mainView.w=480;s.mainView.h=270;
+ const qb=s.lineup.find(c=>c.slot==='QB').player;
+ qb.x=220;qb.y=130;
+ s.api.refresh();
+ const root=s.el();
+ const marker=slot=>root.querySelectorAll('.rbuxf-marker').find(m=>m.getAttribute('data-slot')===slot);
+ // (220-100)*640/480=160 ; ((130+9)-50)*360/270=118.7
+ assert.equal(marker('QB').style.transform,'translate(160.0px,118.7px) translate(-50%,-50%)');
+ assert.equal(root.style.left,'12px');assert.equal(root.style.top,'30px');
+ // view_current may be an array, and slot 0 may be empty. Select the active view.
+ const alt={x:100,y:50,w:480,h:270};
+ s.built.view_camera=[null,alt];s.built.view_current=[0,1];
+ s.api.refresh();
+ assert.equal(marker('QB').style.transform,'translate(160.0px,118.7px) translate(-50%,-50%)');
+ // Same projection works when the offense drives the other way: camera and
+ // players sit on the opposite side of the field, and both teams stay anchored.
+ s.mainView.x=0;s.mainView.y=0;s.mainView.w=640;s.mainView.h=360;
+ s.built.view_camera=[s.mainView];s.built.view_current=0;
+ qb.x=140;qb.y=100; // left-side drive, feet 109 -> (140,109)
+ s.api.refresh();
+ assert.equal(marker('QB').style.transform,'translate(140.0px,109.0px) translate(-50%,-50%)');
+ qb.x=560;qb.y=260; // right-side drive, feet 269
+ s.api.refresh();
+ assert.equal(marker('QB').style.transform,'translate(560.0px,269.0px) translate(-50%,-50%)');
+});
+
+test('X-Factor rings and connectors hide instead of clipping at edges or when the live player is unresolved',()=>{
+ const s=overlaySetup();
+ s.api.refresh();
+ const root=s.el(),marker=slot=>root.querySelectorAll('.rbuxf-marker').find(m=>m.getAttribute('data-slot')===slot),line=slot=>{const i=['QB','WR','RB','EDGE','CB'].indexOf(slot);return root.querySelectorAll('.rbuxf-line')[i];};
+ const qb=s.lineup.find(c=>c.slot==='QB').player,wr=s.lineup.find(c=>c.slot==='WR').player;
+ // Default 960x540 canvas, marker radius margin is about 38px. A player 30px
+ // from the edge would clip the ring and must be hidden, never clamped.
+ qb.x=30;qb.y=200;
+ s.api.refresh();
+ assert.equal(marker('QB').style.display,'none');
+ assert.ok(marker('QB').style.transform!=='translate(38.3px,209.0px) translate(-50%,-50%)','ring must not clamp to the edge');
+ s.api.openVision();
+ assert.equal(line('QB').style.display,'none');
+ s.api.closeVision();
+ // Right edge, bottom edge, top edge and fully off-screen all hide.
+ for(const pos of [[930,200],[500,520],[-80,200],[500,-80],[60,20]]){
+  qb.x=pos[0];qb.y=pos[1];s.api.refresh();
+  assert.equal(marker('QB').style.display,'none','edge position '+pos.join(',')+' must hide the ring');
+ }
+ // A player fully inside the safe area is shown.
+ qb.x=500;qb.y=450;wr.x=300;wr.y=200;
+ s.api.refresh();
+ assert.equal(marker('QB').style.display,'grid');
+ assert.equal(marker('QB').style.transform,'translate(500.0px,459.0px) translate(-50%,-50%)');
+ // Connector lines appear only while Vision is held, and only for visible rings.
+ s.api.openVision();
+ assert.equal(line('QB').style.display,'block');assert.equal(line('WR').style.display,'block');
+ qb.x=940;s.api.refresh();
+ assert.equal(marker('QB').style.display,'none');assert.equal(line('QB').style.display,'none');
+ assert.equal(marker('WR').style.display,'grid');assert.equal(line('WR').style.display,'block');
+ s.api.closeVision();
+ // A dead or missing live player hides both ring and connector even if the
+ // stored card player still has coordinates on the field.
+ qb.x=500;qb.y=450;wr.x=300;wr.y=200;s.api.refresh();
+ s.api.openVision();
+ const liveQb=s.liveOff.find(p=>p.gmlpmap===s.lineup.find(c=>c.slot==='QB').player.gmlpmap);
+ liveQb.gmldead=true;s.api.refresh();
+ assert.equal(marker('QB').style.display,'none');assert.equal(line('QB').style.display,'none');
+ assert.equal(marker('WR').style.display,'grid');
+ liveQb.gmldead=false;
+ const liveWr=s.liveOff.find(p=>p.gmlpmap===s.lineup.find(c=>c.slot==='WR').player.gmlpmap);
+ s.liveOff.splice(s.liveOff.indexOf(liveWr),1);s.api.refresh();
+ assert.equal(marker('WR').style.display,'none');assert.equal(line('WR').style.display,'none');
+ assert.equal(s.api.represents(s.lineup.find(c=>c.slot==='WR').player),false);
+});
+
+test('Snap immediately hides cards, rings, lines and the Vision prompt even while Vision is held, then restores the next formation',()=>{
+ const s=overlaySetup();
+ s.api.refresh();
+ const root=s.el(),hint=root.querySelector('#rbuxf-hint');
+ const markers=()=>root.querySelectorAll('.rbuxf-marker'),lines=()=>root.querySelectorAll('.rbuxf-line');
+ s.api.openVision();
+ assert.ok(root.classList.contains('rbuxf-vision-on'));
+ assert.ok(lines().every(l=>l.style.display==='block'));
+ // Human holds V through the snap.
+ s.fire('keydown',{key:'v'});
+ assert.equal(s.api.isVision(),true);
+ s.ball.gmlstate=1;
+ for(const card of s.lineup)assert.equal(s.api.represents(card.player),false,'native markers release on the snap frame');
+ assert.equal(s.api.refresh().visible,false);
+ assert.equal(root.style.display,'none');
+ assert.equal(hint.style.display,'none');
+ assert.equal(s.api.isVision(),false);
+ assert.equal(root.classList.contains('rbuxf-vision-on'),false);
+ assert.ok(markers().every(m=>m.style.display==='none'));
+ assert.ok(lines().every(l=>l.style.display==='none'));
+ // Held key repeat while live must not reopen Vision.
+ s.fire('keydown',{key:'v',repeat:true});
+ assert.equal(s.api.isVision(),false);
+ // Next formation restores cards, rings and the prompt, with connectors still hidden.
+ s.ball.gmlstate=0;
+ const next=s.api.refresh();
+ assert.equal(next.visible,true);
+ assert.equal(root.style.display,'block');
+ assert.equal(hint.style.display,'');
+ assert.equal(root.classList.contains('rbuxf-vision-on'),false);
+ assert.ok(markers().every(m=>m.style.display==='grid'));
+ assert.ok(lines().every(l=>l.style.display==='none'),'lines stay hidden until Vision is held again');
+ assert.equal(next.cards.length,5);
+ s.fire('keydown',{key:'v'});
+ assert.equal(s.api.isVision(),true);
+ assert.ok(lines().every(l=>l.style.display==='block'));
+ s.fire('keyup',{key:'v'});
+ assert.ok(lines().every(l=>l.style.display==='none'));
+ // Holding the pointer pill through a snap behaves the same way.
+ hint.dispatch('pointerdown',{pointerId:5,cancelable:true});
+ assert.equal(s.api.isVision(),true);
+ s.ball.gmlstate=2;s.api.refresh();
+ assert.equal(root.style.display,'none');assert.equal(s.api.isVision(),false);
+ s.ball.gmlstate=0;s.api.refresh();
+ assert.equal(root.classList.contains('rbuxf-vision-on'),false);
+ assert.ok(lines().every(l=>l.style.display==='none'));
+ hint.dispatch('pointerup',{pointerId:5});
 });

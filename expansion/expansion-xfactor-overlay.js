@@ -30,8 +30,8 @@
 #rbuxf-hint kbd{font:inherit;font-size:.86em;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.12);padding:0 4px;border-radius:2px;color:#fff;margin-left:2px}
 #rbuxf-root.rbuxf-vision-on #rbuxf-hint{border-color:var(--rbuxf-gold);box-shadow:0 0 14px rgba(255,207,90,.5),0 2px 10px rgba(0,0,0,.55)}
 .rbuxf-panel{position:absolute;bottom:1.4%;display:none;flex-direction:column;pointer-events:none;filter:drop-shadow(0 7px 14px rgba(0,0,0,.62))}
-.rbuxf-panel.offense{left:1.8%;width:min(37%,570px)}
-.rbuxf-panel.defense{right:1.8%;width:min(24%,390px)}
+.rbuxf-panel.offense{left:1.6%;width:min(36%,560px)}
+.rbuxf-panel.defense{right:1.6%;width:min(23.5%,380px)}
 .rbuxf-panel-head{display:flex;align-items:center;gap:8px;min-height:22px;padding:4px 12px 4px 10px;background:linear-gradient(90deg,rgba(14,31,56,.97),rgba(8,20,38,.94));border:1px solid rgba(150,184,230,.52);border-bottom:2px solid var(--rbuxf-gold);color:#f2f7ff;font-size:clamp(8px,calc(var(--rbuxf-vw,1vw)*1.1),13px);font-weight:900;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rbuxf-panel.defense .rbuxf-panel-head{justify-content:flex-end;background:linear-gradient(270deg,rgba(14,31,56,.97),rgba(8,20,38,.94));border-bottom-color:var(--rbuxf-red);padding:4px 10px 4px 12px}
 .rbuxf-panel-head .rbuxf-head-bar{flex:1;height:1px;background:linear-gradient(90deg,currentColor,transparent);opacity:.35}
@@ -39,14 +39,14 @@
 .rbuxf-panel.defense .rbuxf-panel-head{color:var(--rbuxf-red-soft)}
 .rbuxf-panel-head .rbuxf-head-title{color:#f2f7ff;text-shadow:0 1px 2px #000}
 .rbuxf-cards{display:flex;gap:4px;padding:5px;background:linear-gradient(180deg,rgba(10,22,40,.97),rgba(5,12,24,.98));border:1px solid rgba(150,184,230,.55);border-top:0;border-radius:0 0 3px 3px}
-.rbuxf-card{position:relative;flex:1 1 0;min-width:0;height:clamp(84px,calc(var(--rbuxf-vh,1vh)*14),140px);display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(180deg,#1a2d49 0%,#0e1c32 52%,#07101e 100%);border:1px solid rgba(150,180,220,.36);border-top-color:rgba(255,255,255,.18);border-radius:1px}
+.rbuxf-card{position:relative;flex:1 1 0;min-width:0;height:clamp(78px,calc(var(--rbuxf-vh,1vh)*12),122px);display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(180deg,#1a2d49 0%,#0e1c32 52%,#07101e 100%);border:1px solid rgba(150,180,220,.36);border-top-color:rgba(255,255,255,.18);border-radius:1px}
 .rbuxf-card::before{content:"";position:absolute;left:0;right:0;top:0;height:42%;background:radial-gradient(ellipse at 50% 0,rgba(255,255,255,.16),transparent 70%);pointer-events:none}
 .rbuxf-card.active{border-color:var(--rbuxf-gold);box-shadow:0 0 0 1px var(--rbuxf-gold),0 0 16px rgba(255,207,90,.46),inset 0 0 22px rgba(255,207,90,.10)}
 .rbuxf-panel.defense .rbuxf-card.active{border-color:var(--rbuxf-red);box-shadow:0 0 0 1px var(--rbuxf-red),0 0 16px rgba(255,70,85,.5),inset 0 0 22px rgba(255,70,85,.11)}
-.rbuxf-card-top{position:relative;z-index:2;display:flex;align-items:flex-start;justify-content:space-between;gap:2px;padding:3px 3px 0 4px;min-height:18px}
+.rbuxf-card-top{position:relative;z-index:2;display:flex;align-items:flex-start;justify-content:space-between;gap:2px;padding:2px 3px 0 4px;min-height:16px}
 .rbuxf-slot{display:inline-block;font-size:clamp(7px,calc(var(--rbuxf-vw,1vw)*1),11px);font-weight:900;letter-spacing:.09em;text-transform:uppercase;color:#d5e4f8;background:rgba(3,8,16,.64);border-left:2px solid var(--rbuxf-gold);padding:1px 4px;line-height:1.25;text-shadow:0 1px 1px #000}
 .rbuxf-panel.defense .rbuxf-slot{border-left-color:var(--rbuxf-red)}
-.rbuxf-emblem{display:block;width:clamp(22px,calc(var(--rbuxf-vw,1vw)*3.1),38px);height:clamp(22px,calc(var(--rbuxf-vw,1vw)*3.1),38px);flex:0 0 auto;margin-top:1px;margin-right:1px;filter:drop-shadow(0 0 5px rgba(255,207,90,.3))}
+.rbuxf-emblem{display:block;width:clamp(20px,calc(var(--rbuxf-vw,1vw)*2.9),34px);height:clamp(20px,calc(var(--rbuxf-vw,1vw)*2.9),34px);flex:0 0 auto;margin-top:1px;margin-right:1px;filter:drop-shadow(0 0 5px rgba(255,207,90,.3))}
 .rbuxf-panel.defense .rbuxf-emblem{filter:drop-shadow(0 0 5px rgba(255,70,85,.38))}
 .rbuxf-emblem-svg{display:block;width:100%;height:100%;overflow:visible}
 .rbuxf-emblem-bg{fill:#0b1526;stroke:rgba(213,228,248,.55);stroke-width:1.6}
@@ -57,21 +57,21 @@
 .rbuxf-panel.defense .rbuxf-card.active .rbuxf-emblem{filter:drop-shadow(0 0 7px #fff) drop-shadow(0 0 10px var(--rbuxf-red))}
 .rbuxf-portrait{position:relative;z-index:1;flex:1 1 auto;min-height:0;display:flex;align-items:flex-end;justify-content:center;margin:-2px 0 -1px;overflow:hidden}
 .rbuxf-portrait-svg{height:100%;width:auto;max-width:100%;display:block;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))}
-.rbuxf-pips{position:relative;z-index:3;display:flex;justify-content:center;gap:3px;height:5px;margin:0 0 2px;flex:0 0 auto}
-.rbuxf-pip{display:block;width:5px;height:5px;transform:rotate(45deg);background:#2a3547;border:1px solid rgba(255,255,255,.2)}
+.rbuxf-pips{position:relative;z-index:3;display:flex;justify-content:center;gap:3px;height:4px;margin:0 0 1px;flex:0 0 auto}
+.rbuxf-pip{display:block;width:4px;height:4px;transform:rotate(45deg);background:#2a3547;border:1px solid rgba(255,255,255,.2)}
 .rbuxf-pip.on{background:var(--rbuxf-gold);border-color:#fff4cf;box-shadow:0 0 4px var(--rbuxf-gold)}
 .rbuxf-panel.defense .rbuxf-pip.on{background:var(--rbuxf-red);border-color:#ffd8db;box-shadow:0 0 4px var(--rbuxf-red)}
-.rbuxf-nameplate{position:relative;z-index:2;flex:0 0 auto;margin:0 -1px;padding:3px 4px 4px;background:linear-gradient(180deg,rgba(9,19,35,.94),rgba(3,8,16,.98));border-top:1px solid rgba(150,180,220,.32);text-align:center;min-height:28px}
-.rbuxf-title{display:block;font-weight:900;font-size:clamp(7px,calc(var(--rbuxf-vw,1vw)*1),14px);line-height:1.03;letter-spacing:.02em;color:#fff;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px #000}
+.rbuxf-nameplate{position:relative;z-index:2;flex:0 0 auto;margin:0 -1px;padding:2px 4px 3px;background:linear-gradient(180deg,rgba(9,19,35,.94),rgba(3,8,16,.98));border-top:1px solid rgba(150,180,220,.32);text-align:center;min-height:0}
+.rbuxf-title{display:block;font-weight:900;font-size:clamp(8px,calc(var(--rbuxf-vw,1vw)*1),13px);line-height:1.03;letter-spacing:.02em;color:#fff;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px #000}
 .rbuxf-card.active .rbuxf-title{color:var(--rbuxf-gold-soft);text-shadow:0 0 8px rgba(255,207,90,.55),0 1px 2px #000}
 .rbuxf-panel.defense .rbuxf-card.active .rbuxf-title{color:#ffd0d4;text-shadow:0 0 8px rgba(255,70,85,.6),0 1px 2px #000}
-.rbuxf-player{display:block;margin-top:1px;font-weight:600;font-size:clamp(6px,calc(var(--rbuxf-vw,1vw)*.82),9px);line-height:1.12;letter-spacing:.04em;color:#b6c8e1;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rbuxf-player{display:block;margin-top:1px;font-weight:600;font-size:clamp(7px,calc(var(--rbuxf-vw,1vw)*.84),9px);line-height:1.12;letter-spacing:.04em;color:#b6c8e1;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rbuxf-active-badge{position:relative;align-self:center;flex:none;z-index:4;line-height:1;margin:1px 0 2px;display:none;background:linear-gradient(180deg,#ff5b65,#c91827);border:1px solid #ffe0e3;color:#fff;font-size:clamp(7px,calc(var(--rbuxf-vw,1vw)*.9),10px);font-weight:900;letter-spacing:.08em;padding:1px 4px;border-radius:1px;box-shadow:0 0 12px rgba(255,60,75,.7),0 2px 4px rgba(0,0,0,.5);text-shadow:0 1px 1px #000}
 .rbuxf-panel.offense .rbuxf-active-badge{background:linear-gradient(180deg,#ffe08a,#c88a18);border-color:#fff5d5;color:#1b1304;box-shadow:0 0 12px rgba(255,207,90,.7),0 2px 4px rgba(0,0,0,.5);text-shadow:none}
 .rbuxf-card.active .rbuxf-active-badge{display:block}
 .rbuxf-card.active .rbuxf-pips{display:none}
 .rbuxf-card-top{flex-shrink:0}
-.rbuxf-panel.defense .rbuxf-title{font-size:clamp(6.5px,calc(var(--rbuxf-vw,1vw)*.79),12px);letter-spacing:0}
+.rbuxf-panel.defense .rbuxf-title{font-size:clamp(8px,calc(var(--rbuxf-vw,1vw)*.86),12px);letter-spacing:0}
 #rbuxf-root.rbuxf-short .rbuxf-emblem{width:19px;height:19px}
 #rbuxf-root.rbuxf-short .rbuxf-nameplate{min-height:0;padding:2px}
 #rbuxf-root.rbuxf-short .rbuxf-active-badge{font-size:7px;padding:0 3px}
@@ -89,7 +89,7 @@
 #rbuxf-root.rbuxf-narrow .rbuxf-panel.offense{left:1.2%;width:57%}
 #rbuxf-root.rbuxf-narrow .rbuxf-panel.defense{right:1.2%;width:40%}
 #rbuxf-root.rbuxf-narrow .rbuxf-cards{gap:3px;padding:4px}
-#rbuxf-root.rbuxf-narrow .rbuxf-card{height:clamp(74px,calc(var(--rbuxf-vh,1vh)*12.8),112px)}
+#rbuxf-root.rbuxf-narrow .rbuxf-card{height:clamp(70px,calc(var(--rbuxf-vh,1vh)*12),104px)}
 #rbuxf-root.rbuxf-narrow .rbuxf-player{display:none}
 #rbuxf-root.rbuxf-narrow .rbuxf-nameplate{padding:3px 2px 4px;min-height:23px}
 #rbuxf-root.rbuxf-narrow .rbuxf-panel-head{padding:3px 6px;min-height:19px;letter-spacing:.06em}
@@ -113,14 +113,32 @@
  function online(){try{return typeof root.RBC27?.online==='function'&&!!root.RBC27.online();}catch(_){return false;}}
  function practiceBlocked(){try{const s=settings();return !!(root.RBEPracticeMode?.active?.()||root.RBC27CareerStart?.practice?.())&&!s.practiceAbilities;}catch(_){return false;}}
  function modalsOpen(){try{const d=root.document;if(!d?.querySelector)return false;if(d.querySelector('dialog[open]'))return true;const o=d.getElementById?.('rbpa-overlay');if(o&&String(o.className||'').split(/\s+/).includes('rbpa-open'))return true;const hub=d.getElementById?.('rbe-feature-hub');if(hub&&hub.open)return true;return false;}catch(_){return false;}}
+ function assetRef(asset){try{return typeof root.YYASSET_REF==='function'?root.YYASSET_REF(asset):asset;}catch(_){return asset;}}
+ // GameMaker arrays can arrive as real arrays or numeric-keyed objects. Ignore
+ // destroyed handles (-4) so a dead list slot can never become a marker anchor.
+ function nativeList(asset){
+  try{
+   const raw=typeof root.GetWithArray==='function'?root.GetWithArray(assetRef(asset)):null;
+   if(!raw)return [];
+   if(Array.isArray(raw))return raw.filter(function(p){return p!=null&&p!==-4&&typeof p==='object';});
+   const out=[];
+   for(const id in raw){
+    if(Object.prototype.hasOwnProperty.call(raw,id)){const p=raw[id];if(p!=null&&p!==-4&&typeof p==='object')out.push(p);}
+   }
+   return out;
+  }catch(_){return [];}
+ }
  // Match the playbook's pre-snap check on both sides of the ball.
  function preSnap(){
   try{
    const c=root.RBC27?.controller?.();
    if(c?.gmlstate!==2||Number(c.gmlkicking)!==0)return false;
-   const balls=root.GetWithArray(root.YYASSET_REF(0x6f));
-   for(const id in balls){
-    if(Object.prototype.hasOwnProperty.call(balls,id)&&balls[id])return balls[id].gmlstate===0;
+   const balls=nativeList(0x6f);
+   // Kickoff/return transitions can briefly leave a second, stale ball handle in
+   // the pool. The first entry is the active ball; only its state decides.
+   for(const ball of balls){
+    if(!ball||ball.gmlstate==null)continue;
+    return Number(ball.gmlstate)===0;
    }
   }catch(_){}
   return false;
@@ -195,7 +213,36 @@
  let installed=false,destroyed=false,rootEl=null,linesEl=null,markersEl=null,hintEl=null;
  let boundEvents=[];
  const panels={},cardNodes={},markerNodes={},lineNodes={},anchors={};
- let cards=[],cardKey='',lastLineupAt=0,lastActive=false,vision=false,raf=null,loopTimer=null,lastBottomInset=-1;
+ let cards=[],cardKey='',lastLineupAt=0,lastActive=false,vision=false,raf=null,loopTimer=null,lastBottomInset=-1,resolvedPlayers={};
+ const FEET_OFFSET=9;
+ function finite(v){const n=Number(v);return Number.isFinite(n)?n:NaN;}
+ function isDeadPlayer(p){return !!p&&(p.gmldead===true||Number(p.gmldead)===1);}
+ function samePlayerRef(p,card){
+  if(!p||!card)return false;
+  if(p===card.player)return true;
+  const a=p.gmlpmap,b=card.player?.gmlpmap;
+  return a!=null&&a!==-4&&b!=null&&b!==-4&&a===b;
+ }
+ // Card rows keep the roster snapshot taken when the match started. Resolve the
+ // current on-field player instance from the live side lists on every frame so
+ // rings follow the players after formation shifts, motion and camera pans.
+ function resolveLivePlayer(card,lists){
+  if(!card||!lists)return null;
+  const list=lists[card.side]||[];
+  for(const p of list){
+   if(!p||typeof p!=='object'||isDeadPlayer(p))continue;
+   if(samePlayerRef(p,card))return p;
+  }
+  const api=abilities(),id=card.playerId;
+  if(id&&typeof api?.nativePlayerId==='function'){
+   for(const p of list){
+    if(!p||typeof p!=='object'||isDeadPlayer(p))continue;
+    try{if(api.nativePlayerId(p)===id)return p;}catch(_){}
+   }
+  }
+  return null;
+ }
+ function liveLists(){return {offense:nativeList(0x6c),defense:nativeList(0x6d)};}
  function makePanel(side,doc){
   const panel=el(doc,'section','rbuxf-panel '+side);
   panel.setAttribute('data-side',side);
@@ -249,6 +296,7 @@
  function setVision(v){
   vision=!!v&&lastActive&&preSnap();
   try{if(rootEl){if(vision)rootEl.classList.add('rbuxf-vision-on');else rootEl.classList.remove('rbuxf-vision-on');}}catch(_){}
+  if(lastActive)try{updateMarkers();}catch(_){}
  }
  function rebuildCards(doc){
   const bySide={offense:[],defense:[]};
@@ -302,7 +350,7 @@
    }
    if(!lineNodes[key]){
     const line=typeof doc.createElementNS==='function'?doc.createElementNS(SVGNS,'path'):doc.createElement('path');
-    line.setAttribute('class','rbuxf-line '+card.side);line.setAttribute('fill','none');
+    line.setAttribute('class','rbuxf-line '+card.side);line.setAttribute('fill','none');line.style.display='none';
     linesEl.appendChild(line);lineNodes[key]=line;
    }
    try{markerNodes[key].classList.toggle('active',!!card.active);lineNodes[key].classList?.toggle('active',!!card.active);}catch(_){}
@@ -319,8 +367,8 @@
    }catch(_){}
    if(!a){
     const list=cards.filter(c=>c.side===card.side),i=list.indexOf(card);
-    if(card.side==='offense'){const panelW=Math.min(rect.width*.37,570),left=rect.width*.018;a={x:left+panelW*((i+0.5)/Math.max(1,list.length)),y:rect.height*.82};}
-    else{const panelW=Math.min(rect.width*.24,390),left=rect.width-rect.width*.018-panelW;a={x:left+panelW*((i+0.5)/Math.max(1,list.length)),y:rect.height*.82};}
+    if(card.side==='offense'){const panelW=Math.min(rect.width*.36,560),left=rect.width*.016;a={x:left+panelW*((i+0.5)/Math.max(1,list.length)),y:rect.height*.82};}
+    else{const panelW=Math.min(rect.width*.235,380),left=rect.width-rect.width*.016-panelW;a={x:left+panelW*((i+0.5)/Math.max(1,list.length)),y:rect.height*.82};}
    }
    anchors[card.side].push(Object.assign({key},a));
   }
@@ -328,31 +376,63 @@
  function cameraMap(rect){
   try{
    const bu=root.g_pBuiltIn;if(!bu||typeof root.camera_get_view_x!=='function')return null;
-   const arr=bu.view_camera,idx=Number.isFinite(Number(bu.view_current))?Number(bu.view_current):0;
-   const vc=Array.isArray(arr)?arr[idx]:arr?.[idx]??arr?.[0];
+   const arr=bu.view_camera;
+   let vc=null;
+   if(Array.isArray(arr)){
+    let cur=bu.view_current;if(Array.isArray(cur))cur=cur[0];
+    const idx=Number(cur);
+    if(Number.isInteger(idx)&&idx>=0&&idx<arr.length&&arr[idx]!=null)vc=arr[idx];
+    if(vc==null){for(const v of arr){if(v!=null){vc=v;break;}}}
+   }else if(arr&&typeof arr==='object'){
+    let cur=bu.view_current;if(Array.isArray(cur))cur=cur[0];
+    const idx=Number(cur);
+    if(Number.isFinite(idx)&&arr[idx]!=null)vc=arr[idx];
+    if(vc==null&&arr[0]!=null)vc=arr[0];
+    if(vc==null){for(const k of Object.keys(arr)){if(arr[k]!=null){vc=arr[k];break;}}}
+   }else{
+    vc=arr??bu.view_current??null;
+   }
    if(vc==null)return null;
    const cx=Number(root.camera_get_view_x(vc)),cy=Number(root.camera_get_view_y(vc)),cw=Number(root.camera_get_view_width(vc)),ch=Number(root.camera_get_view_height(vc));
    if(![cx,cy,cw,ch].every(Number.isFinite)||cw<=0||ch<=0)return null;
    return {cx,cy,cw,ch,rect};
   }catch(_){return null;}
  }
+ function markerFitMargin(){
+  let size=NaN;
+  try{
+   const raw=rootEl?.style?.getPropertyValue?.('--rbuxf-marker')||rootEl?.style?.['--rbuxf-marker']||'';
+   size=parseFloat(raw);
+  }catch(_){}
+  if(!Number.isFinite(size)||size<=0)size=34;
+  // Ring outer diameter is 1.44x the marker box; include glow/rounding slack so
+  // a ring that would be clipped by the canvas edge is hidden, never clamped.
+  return size*0.72+10;
+ }
  function updateMarkers(){
   if(!rootEl)return;
   const rect=canvasRect();if(!rect)return;
-  const cam=cameraMap(rect);
+  const cam=cameraMap(rect),lists=liveLists(),fit=markerFitMargin();
+  resolvedPlayers={};
   for(const card of cards){
    const key=card.side+':'+card.slot,marker=markerNodes[key],line=lineNodes[key];if(!marker)continue;
-   const p=card.player;let sx=NaN,sy=NaN,show=false;
-   if(cam&&p&&Number.isFinite(Number(p.x))&&Number.isFinite(Number(p.y))&&p.gmldead!==true){
-    sx=(Number(p.x)-cam.cx)*rect.width/cam.cw;sy=(Number(p.y)-cam.cy)*rect.height/cam.ch;
-    show=sx>=-24&&sx<=rect.width+24&&sy>=-20&&sy<=rect.height+24;
+   const p=resolveLivePlayer(card,lists);
+   if(p)resolvedPlayers[key]=p;
+   let sx=NaN,sy=NaN,show=false;
+   if(cam&&p){
+    const px=finite(p.x),py=finite(p.y),pz=finite(p.gmlz);
+    if(Number.isFinite(px)&&Number.isFinite(py)){
+     const feetY=py-(Number.isFinite(pz)?pz:0)+FEET_OFFSET;
+     sx=(px-cam.cx)*rect.width/cam.cw;sy=(feetY-cam.cy)*rect.height/cam.ch;
+     show=Number.isFinite(sx)&&Number.isFinite(sy)&&sx>=fit&&sx<=rect.width-fit&&sy>=fit&&sy<=rect.height-fit;
+    }
    }
    if(!show){marker.style.display='none';if(line)line.style.display='none';try{marker.classList.remove('active');}catch(_){}continue;}
    marker.style.display='grid';marker.style.transform='translate('+sx.toFixed(1)+'px,'+sy.toFixed(1)+'px) translate(-50%,-50%)';
    try{marker.classList.toggle('active',!!card.active);}catch(_){}
    const anchor=(anchors[card.side]||[]).find(a=>a.key===key);
    if(line){
-    if(!anchor){line.style.display='none';}
+    if(!anchor||!vision){line.style.display='none';}
     else{
      const ax=anchor.x,ay=anchor.y,dir=card.side==='offense'?1:-1;
      const c1x=ax+dir*10,c1y=ay-Math.max(24,rect.height*.055);
@@ -363,7 +443,7 @@
    }
   }
  }
- function hideAllMarkers(){for(const k of Object.keys(markerNodes)){try{markerNodes[k].style.display='none';}catch(_){}}for(const k of Object.keys(lineNodes)){try{lineNodes[k].style.display='none';}catch(_){}}}
+ function hideAllMarkers(){resolvedPlayers={};for(const k of Object.keys(markerNodes)){try{markerNodes[k].style.display='none';}catch(_){}}for(const k of Object.keys(lineNodes)){try{lineNodes[k].style.display='none';}catch(_){}}}
  function summary(c){
   return c?{side:c.side,slot:c.slot,role:c.role,playerId:c.playerId,ability:c.ability,title:c.title,icon:c.icon,name:c.name,shortName:c.shortName,number:c.number,progress:c.progress,target:c.target,active:!!c.active,requirement:c.requirement,lossText:c.lossText,effect:c.effect,activeEffect:c.activeEffect}:null;
  }
@@ -373,12 +453,12 @@
    const wasActive=lastActive;
    const active=gameActive();
    if(!active&&!wasActive&&!force)return {visible:false,cards:[],vision};
-   if(!active){lastActive=false;setVision(false);try{rootEl.style.display='none';rootEl.classList.remove('rbuxf-on');}catch(_){}hideAllMarkers();return {visible:false,cards:[],vision};}
-   const rect=canvasRect();if(!rect){lastActive=false;setVision(false);try{rootEl.style.display='none';rootEl.classList.remove('rbuxf-on');}catch(_){}hideAllMarkers();return {visible:false,cards:[],vision};}
+   if(!active){lastActive=false;vision=false;try{if(rootEl){rootEl.style.display='none';rootEl.classList.remove('rbuxf-on');rootEl.classList.remove('rbuxf-vision-on');}}catch(_){}if(hintEl)hintEl.style.display='none';hideAllMarkers();return {visible:false,cards:[],vision};}
+   const rect=canvasRect();if(!rect){lastActive=false;vision=false;try{if(rootEl){rootEl.style.display='none';rootEl.classList.remove('rbuxf-on');rootEl.classList.remove('rbuxf-vision-on');}}catch(_){}if(hintEl)hintEl.style.display='none';hideAllMarkers();return {visible:false,cards:[],vision};}
    lastActive=true;
    const api=abilities(),doc=root.document;
    try{
-    rootEl.style.display='block';rootEl.classList.add('rbuxf-on');
+    rootEl.style.display='block';rootEl.classList.add('rbuxf-on');if(hintEl)hintEl.style.display='';
     rootEl.style.left=rect.left+'px';rootEl.style.top=rect.top+'px';rootEl.style.width=rect.width+'px';rootEl.style.height=rect.height+'px';
     rootEl.style.setProperty('--rbuxf-vw',(rect.width/100).toFixed(3)+'px');rootEl.style.setProperty('--rbuxf-vh',(rect.height/100).toFixed(3)+'px');
     try{rootEl.classList.toggle('rbuxf-narrow',rect.width<=640);rootEl.classList.toggle('rbuxf-short',rect.height<=480);}catch(_){}
@@ -398,7 +478,7 @@
     const key=JSON.stringify(cards.map(c=>[c.side,c.slot,c.playerId,c.ability,c.title,c.name,c.shortName,c.number,c.progress,c.target,!!c.active,c.requirement,c.lossText,c.effect,c.activeEffect,playerSkin(c.player)]))+'|'+rect.width+'x'+rect.height;
     if(key!==cardKey){cardKey=key;rebuildCards(doc);updateAnchors(rect);}
    }
-   if(!cards.length){lastActive=false;setVision(false);try{rootEl.classList.remove('rbuxf-on');rootEl.style.display='none';}catch(_){}hideAllMarkers();return {visible:false,cards:[],vision};}
+   if(!cards.length){lastActive=false;vision=false;try{rootEl.classList.remove('rbuxf-on');rootEl.classList.remove('rbuxf-vision-on');rootEl.style.display='none';}catch(_){}if(hintEl)hintEl.style.display='none';hideAllMarkers();return {visible:false,cards:[],vision};}
    // Refresh card state classes directly in case only progress/active changed without a lineup refresh.
    for(const card of cards){
     const key=card.side+':'+card.slot,node=cardNodes[key];if(node){
@@ -436,14 +516,20 @@
   raf=null;loopTimer=null;
   for(const [target,type,fn] of boundEvents)try{target.removeEventListener?.(type,fn);}catch(_){}
   boundEvents=[];
-  vision=false;lastActive=false;lastBottomInset=-1;lastLineupAt=0;cards=[];cardKey='';anchors.offense=[];anchors.defense=[];
+  vision=false;lastActive=false;lastBottomInset=-1;lastLineupAt=0;cards=[];cardKey='';anchors.offense=[];anchors.defense=[];resolvedPlayers={};
   try{if(rootEl)rootEl.remove?.();}catch(_){}
   rootEl=null;linesEl=null;markersEl=null;hintEl=null;for(const k of Object.keys(panels))delete panels[k];for(const k of Object.keys(cardNodes))delete cardNodes[k];for(const k of Object.keys(markerNodes))delete markerNodes[k];for(const k of Object.keys(lineNodes))delete lineNodes[k];
  }
  function represents(player){
   try{
    if(!installed||!lastActive||!player)return false;
-   for(const c of cards){const p=c?.player;if(!p)continue;if(p===player||(p.gmlpmap&&p.gmlpmap===player.gmlpmap))return preSnap();}
+   // Only suppress a native marker for a live player that the overlay has
+   // actually resolved and drawn this frame. An unresolved card never hides
+   // the native marker of a real on-field player.
+   for(const k of Object.keys(resolvedPlayers)){
+    const p=resolvedPlayers[k];
+    if(p&&(p===player||(p.gmlpmap!=null&&p.gmlpmap!==-4&&p.gmlpmap===player.gmlpmap)))return preSnap();
+   }
    return false;
   }catch(_){return false;}
  }

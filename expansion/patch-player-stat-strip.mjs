@@ -23,10 +23,13 @@ const hook=`
 `;
 s=s.slice(0,pos+anchor.length)+hook+s.slice(pos+anchor.length);
 
-// Field markers: large white X under X-Factors (red while active) and a gold
-// star under Superstars. Drawn in world space at the player's feet with a dark
-// outline so the symbol stays legible on every field surface. The injected
-// code runs before the native sprite, so the body stays on top of the symbol.
+// Field markers: one X under X-Factors (red while active) or one star under
+// Superstars, drawn in world space at the player's feet with a dark outline
+// so the symbol stays legible on every field surface. The injected code runs
+// before the native sprite, so the body stays on top of the symbol. Native
+// overhead roster stars are moved to the same foot anchor and suppressed when
+// the ability marker already covers that player, so no player gets two markers
+// and no stars remain above players while indicators are enabled.
 const playerDraw='function gml_Object_obj_player_Draw_0(_inst, _other) {';
 if(s.split(playerDraw).length!==2)throw Error('Native player draw anchor changed');
 s=s.replace(playerDraw,playerDraw+`
@@ -40,7 +43,7 @@ s=s.replace(playerDraw,playerDraw+`
       var rbStar=!rbX&&rbAbility?.abilities?.some(function(a){return a.tier==='gold'||a.tier==='platinum';});
       var rbXfHidden=!!window.RBUXFactorOverlay?.represents?.(_inst);
       if((rbX||rbStar)&&!rbXfHidden){
-        var ax=_inst.x, ay=_inst.y+9;
+        var ax=_inst.x, ay=_inst.y-(Number(_inst.gmlz)||0)+9;
         var ac=rbX?(rbX.active?255:16777215):0x4cc8f5;
         var ao=0x120c0a;
         draw_set_alpha(1);
@@ -104,14 +107,15 @@ s=s.replace(profileAnchor,profileAnchor+`
   } catch (_) {}
 `);
 
-// Keep a single marker per player. Reuse the native tint and scale when
-// moving a roster-only star to the feet during a live down.
+// Keep a single marker per player. Reuse the native tint and scale, but always
+// draw an enabled roster star at the feet so it never floats above a player
+// during pre-snap or live play. Suppress it when the ability foot marker won.
 const starCall='draw_sprite_ext(_inst, YYASSET_REF(0x01000055), 0, _inst.x,';
 if(s.split(starCall).length!==3)throw Error('Native roster star anchor changed');
 s=s.split(starCall).join('if (!(typeof rbFootDrawn!=="undefined" && rbFootDrawn) && !window.RBUXFactorOverlay?.represents?.(_inst)) rbDrawRosterStar(_inst, YYASSET_REF(0x01000055), 0, _inst.x, typeof rbFieldIndicators!=="undefined" && rbFieldIndicators,');
 s+=`
 function rbDrawRosterStar(player,sprite,frame,x,enabled,y,...style){
-  if(enabled && !window.RBUXFactorOverlay?.isLive?.())y=player.y+9;
+  if(enabled)y=player.y-(Number(player.gmlz)||0)+9;
   draw_sprite_ext(player,sprite,frame,x,y,...style);
 }\n`;
 
