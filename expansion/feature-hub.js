@@ -12,6 +12,19 @@
  function css(){
   if(doc.getElementById('rbe-feature-hub-css'))return;
   const st=node('style');st.id='rbe-feature-hub-css';st.textContent=`
+.team-picker{display:grid;gap:12px;min-width:0}
+.team-tools,.team-tray{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.rbe-feature-hub .team-tools input{flex:1 1 140px;min-width:0;width:auto}
+.team-tools strong{color:#ffda73}
+.team-tray{color:#b7d1ed;font:14px system-ui}
+.rbe-feature-hub .team-tray button{font:bold 13px system-ui;min-height:34px;background:#164774;border:1px solid #6fb5ea;border-radius:5px}
+.club-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(168px,100%),1fr));gap:8px;max-height:42vh;overflow:auto;touch-action:pan-y;padding:3px}
+.rbe-feature-hub .club-grid button{display:flex;gap:10px;align-items:center;min-height:62px;padding:8px;text-align:left;font:700 14px/1.25 system-ui;background:#102541;border:1px solid #476289;border-radius:6px;box-shadow:none;overflow-wrap:anywhere}
+.club-grid button b,.club-grid button img{width:36px;flex:none;object-fit:contain;text-align:center}
+.club-grid button b{background:#274a78;color:white;padding:8px 0;border-radius:4px}
+.rbe-feature-hub .club-grid button[aria-pressed=true]{background:#ffdc74;color:#11243f}
+.club-grid button[aria-pressed=true]::after{content:'✓';margin-left:auto}
+.team-picker summary{cursor:pointer;font:14px system-ui;color:#c5d8f3}
 dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;background:radial-gradient(ellipse at 12% 5%,#4b3868,transparent 50%),linear-gradient(140deg,#142740,#14172f);color:#f4f1e5;border:0;overflow:auto;font:15px system-ui,sans-serif;text-align:left}
 .rbe-feature-hub [hidden]{display:none!important}.rbe-feature-hub *{box-sizing:border-box}.rbe-feature-hub h1,.rbe-feature-hub h2,.rbe-feature-hub button,.rbe-feature-hub .fh-kicker,.rbe-feature-hub .fh-tag{font-family:RBUBoot,monospace}
 .rbe-feature-hub .fh-shell{max-width:1100px;margin:auto;padding:clamp(15px,3vw,40px);min-height:100%;display:flex;flex-direction:column;gap:18px}
@@ -156,16 +169,91 @@ function recoverMoment(sc,decided,won,score){
   if(!api){add(s,'p','League tools unavailable.');return;}
   const note=add(s,'p','Build a league of 2–16 teams. Simulate a round robin here. Exhibition and Coach saves stay separate.');
   const form=add(s,'div',null,'fh-row'),level=add(form,'select');
-  for(const name of ['High school','College','NFL','Community college'])add(level,'option',name);
-  const title=add(form,'input');title.placeholder='League name';title.maxLength=48;
-  const names=add(s,'textarea');names.placeholder='One team per line';names.rows=5;names.style.width='95%';
-  level.onchange=()=>{if(level.value==='Community college'&&!names.value)names.value='Butler Community College\nHutchinson Community College\nGarden City Community College\nDodge City Community College';};
+  const choices={
+   'High school':'Therrell (GA)|Mays (GA)|Carver Atlanta (GA)|Westlake (GA)|Grayson (GA)|Buford (GA)|Milton (GA)|Collins Hill (GA)|North Atlanta (GA)|Douglas County (GA)|Marietta (GA)|Valdosta (GA)|Mater Dei (CA)|St. John Bosco (CA)|IMG Academy (FL)|Duncanville (TX)'.split('|'),
+   College:'Georgia|Georgia Tech|Alabama|Auburn|Florida|Tennessee|Texas|Oklahoma|LSU|Ohio State|Michigan|Oregon|Penn State|Notre Dame|Miami|Clemson|USC|Colorado|Florida State|Tennessee Tech|Stephen F. Austin'.split('|'),
+   NFL:'Arizona Cardinals|Atlanta Falcons|Baltimore Ravens|Buffalo Bills|Carolina Panthers|Chicago Bears|Cincinnati Bengals|Cleveland Browns|Dallas Cowboys|Denver Broncos|Detroit Lions|Green Bay Packers|Houston Texans|Indianapolis Colts|Jacksonville Jaguars|Kansas City Chiefs|Las Vegas Raiders|Los Angeles Chargers|Los Angeles Rams|Miami Dolphins|Minnesota Vikings|New England Patriots|New Orleans Saints|New York Giants|New York Jets|Philadelphia Eagles|Pittsburgh Steelers|San Francisco 49ers|Seattle Seahawks|Tampa Bay Buccaneers|Tennessee Titans|Washington Commanders'.split('|'),
+   'Community college':'Butler Community College|Hutchinson Community College|Garden City Community College|Dodge City Community College|Iowa Western|East Mississippi|Mississippi Gulf Coast|Coffeyville|Kilgore|Tyler Junior College|Snow College|Blinn College'.split('|')
+  };
+  const years=root.RBUCFBCenturyIndex?.seasons||{};
+  const latest=Object.keys(years).sort().pop();
+  for(const group of Object.values(years[latest]?.conferences||{}))if(Array.isArray(group))choices.College.push(...group);
+  const marks=new Map();
+  for(const key of ['CFL','UFL']){
+   const names=[];
+   for(let i=0;i<9;i++){
+    const team=root['RBC27'+key]?.club?.(i);if(!team)continue;
+    const name=team.name+' '+team.mascot;
+    names.push(name);marks.set(name,team);
+   }
+   if(names.length)choices[key]=names;
+  }
+  level.setAttribute('aria-label','League level');
+  for(const name of Object.keys(choices))add(level,'option',name);
+  level.value='High school';
+  const title=add(form,'input');title.placeholder='League name';title.maxLength=48;title.setAttribute('aria-label','League name');
+  const pick=add(s,'div',null,'team-picker'),tools=add(pick,'div',null,'team-tools');
+  const search=add(tools,'input');search.type='search';search.placeholder='Find a team';search.setAttribute('aria-label','Find a team');
+  const count=add(tools,'strong');count.setAttribute('aria-live','polite');
+  const selected=new Map(),keyOf=name=>name.trim().toLowerCase();
+  btn(tools,'CLEAR',()=>{selected.clear();names.value='';refresh();});
+  const tray=add(pick,'div',null,'team-tray'),grid=add(pick,'div',null,'club-grid');
+  const custom=add(pick,'div',null,'team-tools'),extra=add(custom,'input');
+  extra.placeholder='Add a team by name';extra.maxLength=60;extra.setAttribute('aria-label',extra.placeholder);
+  const msg=add(pick,'div',null,'fh-tag');msg.setAttribute('role','status');
+  function toggle(name){
+   const key=keyOf(name);
+   if(selected.has(key))selected.delete(key);
+   else if(selected.size>=16){msg.textContent='16 teams selected. Remove one to add another.';return;}
+   else selected.set(key,name);
+   refresh();
+  }
+  function refresh(){
+   msg.textContent='';
+   count.textContent=selected.size+' / 16';if(names.oninput)names.oninput();
+   tray.replaceChildren();
+   if(!selected.size)add(tray,'span','Choose at least two teams.');
+   for(const name of selected.values())btn(tray,name+' ×',()=>toggle(name)).setAttribute('aria-label','Remove '+name);
+   for(const b of grid.children)b.setAttribute('aria-pressed',String(selected.has(b.teamKey)));
+  }
+  function browse(){
+   grid.replaceChildren();
+   const filter=keyOf(search.value),seen=new Set();
+   for(const name of choices[level.value]){
+    if(typeof name!=='string'||!name.trim()||name.length>60)continue;
+    const key=keyOf(name);if(!key.includes(filter)||seen.has(key))continue;
+    seen.add(key);
+    const b=btn(grid,'',()=>toggle(name));b.teamKey=key;
+    const club=marks.get(name),url=club&&root.RBC27Logos?.url?.(club);
+    if(url){const img=add(b,'img');img.alt='';img.src=url;}
+    else add(b,'b',name.replace(/\(.*\)/g,'').trim().split(/\s+/).map(w=>w[0]).join('').slice(0,3).toUpperCase());
+    add(b,'span',name);
+   }
+   if(!seen.size)add(grid,'span','No matches. Add your team below.');
+   grid.scrollTop=0;refresh();
+  }
+  function addCustom(){
+   const name=extra.value.trim();
+   if(!name||selected.has(keyOf(name))){msg.textContent=name?'Team already selected.':'Enter a team name.';return;}
+   toggle(name);if(selected.has(keyOf(name)))extra.value='';
+  }
+  btn(custom,'+ ADD TEAM',addCustom);
+  extra.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addCustom();}};
+  search.oninput=browse;
+  level.onchange=()=>{search.value='';browse();};
+  const bulk=add(pick,'details');add(bulk,'summary','Paste a team list');
+  const names=add(bulk,'textarea');names.placeholder='One team per line';names.rows=3;names.style.width='100%';
+  names.oninput=()=>{
+   const rows=(names.value||'').split(/\n/).map(x=>x.trim()).filter(Boolean);
+   count.textContent=new Set([...selected.keys(),...rows.map(keyOf)]).size+' / 16';
+  };
+  browse();
   btn(s,'CREATE LEAGUE',()=>{
-   const clubs=[...new Set(names.value.split(/\n/).map(x=>x.trim()).filter(Boolean))];
-   if(!title.value.trim()||clubs.length<2||clubs.length>16||clubs.some(n=>n.length>60)){note.textContent='Enter a league name and 2–16 different team names (60 characters each).';return;}
+   const clubs=[...new Map([...selected,...names.value.split(/\n/).map(x=>x.trim()).filter(Boolean).map(n=>[keyOf(n),n])]).values()];
+   if(!title.value.trim()||clubs.length<2||clubs.length>16||clubs.some(n=>n.length>60)){msg.textContent='Enter a league name and 2–16 different team names (60 characters each).';return;}
    const r=api.add({id:'local-'+Date.now(),name:title.value,level:level.value,teams:clubs.length,clubs:clubs.map(name=>({name,logos:{}})),games:[]});
    if(!r.ok){note.textContent=r.error;return;}
-   names.value=title.value='';render();
+   names.value=title.value=search.value=extra.value='';selected.clear();browse();note.textContent='League created. Scroll down to simulate your schedule.';render();
   },true);
   const list=add(s,'div',null,'fh-grid');
   function render(){

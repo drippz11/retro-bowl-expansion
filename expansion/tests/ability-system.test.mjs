@@ -414,7 +414,10 @@ test('X-Factor roster picker reveals an elite native player without entering IDs
  settings.set({indicators:false});
  root.RBUAbilityEditor.show();
  const find=t=>root.document.body.find(e=>e.textContent===t);
- assert(find('X-FACTOR • Test Player1'));
+ const pick=root.document.body.find(e=>e.attrs?.['aria-label']==='X-Factor • Test Player1');
+ assert.equal(pick.attrs['aria-pressed'],'true');
+ assert.equal(root.RBUAbilityEditor.playerId(),root.RBUPlayerAbilities.nativePlayerId(qb));
+ assert(find('Test Player1'));
  find('ENABLE X-FACTORS & MARKERS').click();
  assert.equal(settings.get().indicators,true);
  find('VIEW ABILITIES').click();
