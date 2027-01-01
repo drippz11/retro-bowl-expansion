@@ -25,16 +25,18 @@ function makeDOM(){
 }
 
 function setup(options={}){
- const data=new Map(),mods=new Map();let online=false;let master=null;let room=options.room||'';
+ const data=new Map(),mods=new Map(),numericMaps=new Map();let nextNumeric=100;let online=false;let master=null;let room=options.room||'';
  const dom=makeDOM();
+ const nmap=m=>typeof m==='number'?numericMaps.get(m):(m&&m.data);
  const root={
   ...dom,
   localStorage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)},
-  ds_exists:m=>!!m&&!!m.data,
-  ds_map_find_value:(m,k)=>m&&m.data?m.data.get(k):undefined,
-  ds_map_set:(m,k,v)=>{if(m&&m.data)m.data.set(k,v);},
-  ds_map_find_first:m=>{if(!m||!m.data)return -4;const r=m.data.keys().next();return r.done?-4:r.value;},
-  ds_map_find_next:(m,k)=>{if(!m||!m.data)return -4;const ks=[...m.data.keys()],i=ks.indexOf(k);return i<0||i===ks.length-1?-4:ks[i+1];},
+  ds_map_create:()=>{const id=nextNumeric++;numericMaps.set(id,new Map());return id;},
+  ds_exists:m=>typeof m==='number'?numericMaps.has(m):!!(m&&m.data),
+  ds_map_find_value:(m,k)=>{const d=nmap(m);return d?d.get(k):undefined;},
+  ds_map_set:(m,k,v)=>{const d=nmap(m);if(d)d.set(k,v);},
+  ds_map_find_first:m=>{const d=nmap(m);if(!d)return -4;const r=d.keys().next();return r.done?-4:r.value;},
+  ds_map_find_next:(m,k)=>{const d=nmap(m);if(!d)return -4;const ks=[...d.keys()],i=ks.indexOf(k);return i<0||i===ks.length-1?-4:ks[i+1];},
   ds_list_size:l=>Array.isArray(l)?l.length:0,ds_list_find_value:(l,i)=>Array.isArray(l)?l[i]:undefined,
   g_pBuiltIn:{room:1},room_get_name:()=>room,
   RBC27:{online:()=>online,controller:()=>null,master:()=>master,modifiers:name=>{if(!mods.has(name))mods.set(name,new Map());const m=mods.get(name);return {add:(id,fn)=>{m.set(id,fn);return true;},ids:()=>[...m.keys()],apply:(v,c)=>{for(const f of m.values()){const n=f(v,c);if(n!==undefined)v=n;}return v;}};}}
@@ -132,6 +134,23 @@ test('match XP records a visible bonus breakdown once per week with the trait mu
  assert.equal(s.X.computeXp('match',100,old).final,150);
  assert.equal(s.X.applyMatchXp(100,old,{...master,gmlweek:9},true),150);
  assert.equal(s.X.summaryForMap(old).label,'Star');
+});
+
+test('native numeric ds_map player handles use the same XP and development model',()=>{
+ const s=setup();
+ const m=s.root.ds_map_create();
+ assert.equal(typeof m,'number','native runtime player maps are numeric handles');
+ for(const [k,v] of Object.entries({fname:'Native',lname:'Handle',position:4,randnum:501,teamid:1,skin:2,face_x:2,face_y:1,age:22,skill:6,strength:6,speed:6,stamina:6,max_skill:10,max_strength:10,max_speed:10,max_stamina:10,xp:0,xp_level:1,xp_gain:0,stat_yards:120,stat_complete:7,stat_touchdowns:2,stat_fumbles:0}))s.root.ds_map_set(m,k,v);
+ assert.equal(s.X.ensurePlayer(m),m);
+ assert.ok(s.root.ds_map_find_value(m,'rb_dev_trait'),'trait is stored on the numeric native map');
+ s.root.ds_map_set(m,'rb_dev_trait','generational');
+ const master={gmlyear:2027,gmlweek:8,gmlco_mode:false};
+ s.setMaster(master);
+ assert.equal(s.X.applyMatchXp(100,m,master,true),300);
+ const sum=s.X.summaryForMap(m);
+ assert.equal(sum.label,'X-Factor');assert.equal(sum.lastXp.final,300);assert.equal(sum.lastXp.bonus,200);
+ assert.equal(sum.seasonAvg>=82,true);
+ assert.equal(s.X.scale('weekly',100,m,master),300);
 });
 
 test('traits rise from consistent strong production and X-Factor requires multiple elite seasons',()=>{

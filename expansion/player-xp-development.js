@@ -38,9 +38,17 @@
  function multiplierFor(id){return traitDef(id).multiplier;}
  function capFor(id){return traitDef(id).cap;}
 
- function validPlayer(p){return !!p&&typeof p==='object'&&!Array.isArray(p);}
+ function validPlayer(p){
+  if(typeof p==='number'){
+   if(!Number.isFinite(p)||p<0)return false;
+   if(typeof root.ds_exists==='function'){try{return !!root.ds_exists(p,1);}catch(_){return false;}}
+   return true;
+  }
+  return !!p&&typeof p==='object'&&!Array.isArray(p);
+ }
  function isNativeMap(p){
   if(!validPlayer(p))return false;
+  if(typeof p==='number')return true;
   try{if(typeof root.ds_exists==='function'&&root.ds_exists(p,1))return true;}catch(_){}
   try{if(p.data instanceof Map)return true;}catch(_){}
   return ('fname' in p)||('max_skill' in p)||('xp_level' in p);
