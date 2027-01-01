@@ -23,7 +23,7 @@
   if (!root || root.RBC27Professional || !root.RBC27) return;
   var R = root.RBC27;
   var OWNER = 'gameplay/professional';
-  var VERSION = '1.0.0';
+  var VERSION = '1.1.0';
   var OFFENSE_ASSET = 0x6c, DEFENSE_ASSET = 0x6d;
   var CALLS = ['run', 'short', 'medium', 'long'];
   var DEEP_RE = /(post|streak|corner|seam|fade|wheel|deep|fly|vertical|go_?route|out_?and_?up)/i;
@@ -266,46 +266,46 @@
     var rush = clamp(num(rushRating, 5), 1, 10), ol = clamp(num(olRating, 5), 1, 10);
     var fit = clamp(num(olFitness, 1), 0.35, 1);
     var edge = clamp((rush - ol) / 8, -0.6, 0.6);
-    var f = 0.84 - 0.20 * edge;
+    var f = 0.815 - 0.22 * edge;
     f *= 0.92 + 0.08 * fit;
     return clamp(f, 0.68, 0.96);
   }
   function tackleFactor(tacklerPower, carrierPower, tacklerFit, carrierFit) {
     var gap = clamp(num(tacklerPower, 5) - num(carrierPower, 5), -9, 9);
     var tf = clamp(num(tacklerFit, 1), 0.35, 1), cf = clamp(num(carrierFit, 1), 0.35, 1);
-    var f = 1 + 0.035 + 0.025 * gap;
+    var f = 1 + 0.11 + 0.027 * gap;
     f *= 0.94 + 0.06 * tf;
     f *= 1.06 - 0.06 * cf;
     return clamp(f, 0.82, 1.28);
   }
   function scrambleFactor(skill, fit, repeated) {
     var s = clamp(num(skill, 5), 1, 10) / 10;
-    var f = 0.92 - 0.18 * s + (1 - clamp(num(fit, 1), 0.35, 1)) * 0.15;
+    var f = 0.76 - 0.19 * s + (1 - clamp(num(fit, 1), 0.35, 1)) * 0.15;
     if (repeated) f *= 0.94;
-    return clamp(f, 0.65, 0.98);
+    return clamp(f, 0.54, 0.95);
   }
   function readFactor(skill, fit, repeated) {
     var s = clamp(num(skill, 5), 1, 10) / 10;
-    var f = 0.88 - 0.12 * s + (1 - clamp(num(fit, 1), 0.35, 1)) * 0.12;
+    var f = 0.69 - 0.19 * s + (1 - clamp(num(fit, 1), 0.35, 1)) * 0.12;
     if (repeated) f *= 0.9;
-    return clamp(f, 0.58, 0.96);
+    return clamp(f, 0.44, 0.94);
   }
   function recoveryFactor(skill, fit, repeated) {
     var s = clamp(num(skill, 5), 1, 10) / 10;
-    var f = 1.08 - 0.28 * s + (1 - clamp(num(fit, 1), 0.35, 1)) * 0.12;
+    var f = 0.81 - 0.33 * s + (1 - clamp(num(fit, 1), 0.35, 1)) * 0.12;
     if (repeated) f *= 0.9;
-    return clamp(f, 0.55, 1.02);
+    return clamp(f, 0.42, 0.96);
   }
   function pursuitBurst(speed, fit, repeated) {
     var sp = clamp(num(speed, 5), 1, 10) / 10;
-    var f = (0.02 + 0.05 * sp) * (0.6 + 0.4 * clamp(num(fit, 1), 0.35, 1));
+    var f = (0.04 + 0.035 * sp) * (0.6 + 0.4 * clamp(num(fit, 1), 0.35, 1));
     if (repeated) f *= 1.15;
     return clamp(f, 0, 0.075);
   }
   function rushAccelFactor(power, fit) {
     var p = clamp(num(power, 5), 1, 10) / 10;
-    var f = 1 + (0.015 + 0.05 * p) * (0.7 + 0.3 * clamp(num(fit, 1), 0.35, 1));
-    return clamp(f, 1.01, 1.08);
+    var f = 1 + (0.10 + 0.10 * p) * (0.7 + 0.3 * clamp(num(fit, 1), 0.35, 1));
+    return clamp(f, 1.06, 1.20);
   }
   function routeDepth(routes) {
     var text = Array.isArray(routes) ? routes.join(' ') : String(routes || '');
@@ -921,19 +921,26 @@
       return Number(value) * f;
     } catch (_) { return value; }
   }
+  const boosted = new WeakMap();
   function onRatingsMatchSetup(result, ctx) {
     try {
       var c = (ctx && ctx.cont) || controller();
-      if (!active(c)) return result;
-      var p = ctx && ctx.player;
-      if (!p || p.gmloffense !== false || Number(p.gmlposition) !== 6) return result;
-      // Native play setup rebuilds both units and runs rated skills on every
-      // snap. A defensive lineman on the field belongs to the CPU exactly when
-      // the user has the ball, so this also fires after a CPU opening kickoff
-      // as soon as the CPU defense takes the field.
-      if (!isCpuDefense(c)) return result;
-      var f = rushAccelFactor(powerOf(p), fitness(p));
-      if (Number.isFinite(Number(p.gmlmy_accel))) p.gmlmy_accel = Number(p.gmlmy_accel) * f;
+      const p = ctx && ctx.player;
+      if (!p || !Number.isFinite(p.gmlmy_accel)) return result;
+      // The engine can run setup twice on the same instance. Only undo our own
+      // contribution when the engine has not already recalculated acceleration.
+      const prev = boosted.get(p);
+      if (prev && p.gmlmy_accel === prev.value) p.gmlmy_accel = prev.base;
+      boosted.delete(p);
+      if (!active(c) || !isCpuDefense(c) || p.gmlmy_accel <= 0 ||
+          (p.gmloffense !== false && p.gmloffense !== 0)) return result;
+      const pos = Number(p.gmlposition);
+      if (![6,7,8,9].includes(pos)) return result;
+      const base = p.gmlmy_accel;
+      const factor = pos===6 ? rushAccelFactor(powerOf(p), fitness(p)) :
+        1 + ((pos===7 ? 0.08 : 0.06) + 0.009 * attrNum(p,'speed',5)) * fitness(p);
+      p.gmlmy_accel = base * factor;
+      boosted.set(p,{base,value:p.gmlmy_accel});
     } catch (_) {}
     return result;
   }
@@ -978,7 +985,7 @@
       if (!active(c) || !isCpuDefense(c)) return chance;
       var s = stateFor(c);
       if (!s) return chance;
-      return clamp(Number(chance) + blitzDelta(analyzeTendency(s.plays, s.passes)), 0, 0.85);
+      return clamp(Number(chance) + 0.09 + blitzDelta(analyzeTendency(s.plays, s.passes)), 0, 0.85);
     } catch (_) { return chance; }
   }
   function onShade(shade, ctx) {
@@ -1054,9 +1061,9 @@
       var carrier = resolveRef(b.gmlholder);
       if (!carrier || !carrier.gmloffense || carrier.gmldead) return result;
       var pos = Number(carrier.gmlposition);
-      if (pos !== 1 && pos !== 2) return result;
+      if (![1,2,3,4].includes(pos)) return result;
       var read = p.rbRunRead;
-      if (!read || read.frames < read.delay) return result;
+      if (pos < 3 && (!read || read.frames < read.delay)) return result;
       if (Number(p.rbTackleBrakeFrames) > 0 || (p.gmltackling && p.gmltackling !== -4)) return result;
       var vx = Number(p.hspeed) || 0, vy = Number(p.vspeed) || 0;
       var speed = Math.hypot(vx, vy), accel = Number(p.gmlmy_accel) || 0;

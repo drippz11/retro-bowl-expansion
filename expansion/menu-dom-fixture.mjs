@@ -2,7 +2,7 @@
 export function menuDOM(){
  const listeners=new Map();
  class Element{
-  constructor(tag){this.tagName=tag;this.children=[];this.style={};this.attrs={};this.events={};this.className='';this.hidden=false;this.open=false;}
+  constructor(tag){this.value='';this.tagName=tag;this.children=[];this.style={};this.attrs={};this.events={};this.className='';this.hidden=false;this.open=false;}
   appendChild(e){this.children.push(e);e.parent=this;return e;}
   append(...nodes){nodes.forEach(e=>this.appendChild(e));}
   replaceChildren(...nodes){for(const e of this.children)e.parent=null;this.children=[];this.append(...nodes);}

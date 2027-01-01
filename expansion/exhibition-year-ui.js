@@ -104,7 +104,7 @@
  function refresh(){
   if(!panel)return;sync();
   selects.forEach((e,i)=>{e.textContent=(i===0?'AWAY':'HOME')+' • '+seasonText(years[i]);e.setAttribute('aria-label',(i===0?'Away':'Home')+' team season '+seasonText(years[i]));});
-  if(diffBtn){const label=difficultyLabel();diffBtn.textContent='DIFFICULTY • '+label;diffBtn.setAttribute('aria-label','Game difficulty '+label+'. Tap to change.');diffBtn.title='Game difficulty: '+label+' (tap to cycle)';diffBtn.setAttribute('data-professional',label==='PROFESSIONAL'?'1':'0');}
+  if(diffBtn){const label=difficultyLabel();diffBtn.textContent=label;diffBtn.setAttribute('aria-label','Game difficulty '+label+'. Tap to change.');diffBtn.title='Game difficulty: '+label+' (tap to cycle)';diffBtn.setAttribute('data-professional',label==='PROFESSIONAL'?'1':'0');}
   if(!picker||picker.style.display==='none')return;
   const choices=available(side);if(preview!==CURRENT&&!pack(side,preview))preview=CURRENT;
   picker.replaceChildren();

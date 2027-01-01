@@ -15,6 +15,9 @@ test('local JUCO league and low effects survive reload',()=>{
  hub.guide();click('OPEN PERFORMANCE');click('LOW EFFECTS • OFF');click('BACK');
  hub.guide();click('OPEN CUSTOM LEAGUES');
  const level=body.find(e=>e.tagName==='select');level.value='Community college';level.onchange();
+ const grid=body.find(e=>e.className==='club-grid');
+ for(const team of grid.children.slice(0,4)) team.click();
+ assert.equal(body.find(e=>e.tagName==='strong'&&e.textContent==='4 / 16')?.textContent,'4 / 16');
  body.find(e=>e.tagName==='input').value='Kansas';click('CREATE LEAGUE');
  for(let i=0;i<6;i++)body.find(e=>e.textContent?.startsWith('SIM •')).click();
  const reload=boot(store);

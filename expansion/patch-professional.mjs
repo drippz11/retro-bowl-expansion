@@ -183,13 +183,20 @@ patch('p4cb33e51cdc912fe29c0f99323ded7ba93eb1d1754cabf1c5a79df75d0e432dd',[
     }`]
 ]);
 
-// ---- realism.js: Professional uses the Heisman Realism table ---------------
+// ---- realism.js: Separate CPU pace for offline Professional ---------------
 patch('p2237e5119b2afe26dd344ec8fa24a744014cf51acb6d894fdea15e86935169d6',[
 [`    var d = root.RBC27Difficulty, n = d ? Number(d.setting()) : 3;
     return EVEN_SHIFT[n] !== undefined ? n : 3;`,
 `    var d = root.RBC27Difficulty, n = d ? Number(d.setting()) : 3;
-    if (n === 5) n = 4; // Professional builds on Heisman Realism.
-    return EVEN_SHIFT[n] !== undefined ? n : 3;`]
+    if (n === 5) n = 4; // Keep the native four-way lookup in bounds.
+    return EVEN_SHIFT[n] !== undefined ? n : 3;`],
+[`    buffTable: function () {
+      var share = paceShare();`,
+`    buffTable: function () {
+      // Re-evaluate every matchup so changing difficulty never leaks the boost.
+      if (root.RBC27Difficulty && root.RBC27Difficulty.professional &&
+          root.RBC27Difficulty.professional()) return [1.32, 1.38, 1.44, 1.49];
+      var share = paceShare();`]
 ]);
 
 // ---- defense-rework.js: disguise + recognition hooks -----------------------

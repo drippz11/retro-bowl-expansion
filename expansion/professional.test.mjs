@@ -667,3 +667,44 @@ test('every requested menu source includes a Professional selector', () => {
   const patch = readFileSync(new URL('./patch-professional.mjs', import.meta.url), 'utf8');
   for (const key of ['PROFESSIONAL', 'rbProfessional', 'ALWAYS ON', 'rb_realism_base=5', 'd.difficulty=d.difficulty%5+1', 'careerDifficulty()%5+1', "H.button('PROFESSIONAL'", 'box(10,34,460,76)', 'Number(difficulty)===5', 'wantRealism', "var want=Number(h.difficulty)===5?true:h.realism;"]) assert.ok(patch.includes(key), key);
 });
+
+test('Professional raises closing speed across the CPU defense without accumulating boosts',()=>{
+ const m=mount(), cont=m.state.cont;
+ for(const pos of [6,7,8,9]){
+  const player={...players().db,gmlposition:pos,gmlmy_accel:0.08,gmlspeed:9};
+  const setup=()=>m.mods('ratings.matchSetup').apply(null,{player,cont});
+  setup();
+  const first=player.gmlmy_accel;
+  assert.ok(first>0.087 && first<=0.096);
+  for(let i=0;i<100;i++)setup();
+  close(player.gmlmy_accel,first);
+  m.state.setting=4;setup();close(player.gmlmy_accel,0.08);
+  m.state.setting=5;cont.gmlpossession=1;setup();close(player.gmlmy_accel,0.08);
+  cont.gmlpossession=0;
+  m.state.online=true;setup();close(player.gmlmy_accel,0.08);m.state.online=false;
+  m.state.both=true;setup();close(player.gmlmy_accel,0.08);m.state.both=false;
+ }
+});
+test('Professional closes on completed passes and shortens recognition delays',()=>{
+ const p=players(),m=mount({offPlayers:[p.wr],defPlayers:[p.db]}),cont=m.state.cont;
+ Object.assign(p.db,{hspeed:2,vspeed:0,gmlmy_accel:0.08,gmljforce:1});
+ const ctx={player:p.db,cont,ball:{gmlis_dead:false,gmlstate:5,gmlholder:p.wr}};
+ m.mods('run.pursuit').apply(null,ctx);
+ assert.ok(p.db.hspeed>2);
+ assert.ok(m.mods('defense.recoveryFrames').apply(10,ctx)<=7);
+ assert.ok(m.mods('run.readDelay').apply(14,{...ctx,carrier:p.rb})<=10);
+ assert.ok(m.mods('defense.blitzChance').apply(0.3,{cont})>=0.38);
+});
+test('built Realism pace is separate for Professional and restores on exit',()=>{
+ const dir=process.env.RBU_GAME_DIR;
+ if(!dir)return;
+ const path=join(dir,'js','p2237e5119b2afe26dd344ec8fa24a744014cf51acb6d894fdea15e86935169d6.js');
+ let pro=false;
+ const root={RBC27:{knobs(){},online:()=>false},RBDefense:{},RBC27Difficulty:{professional:()=>pro,setting:()=>pro?5:4,realismOn:()=>true}};
+ runInNewContext(readFileSync(path,'utf8'),{window:root});
+ const api=root.RBC27Realism,base=Array.from(api.buffTable());
+ pro=true;const pace=Array.from(api.buffTable());
+ assert.ok(pace.every((v,i)=>v>base[i]&&v<=1.5));
+ assert.ok(api.lerp(pace,3.9)>api.lerp(base,3.9)*1.25);
+ pro=false;assert.deepEqual(Array.from(api.buffTable()),base);
+});
