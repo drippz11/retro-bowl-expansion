@@ -302,6 +302,14 @@
     });
     return rows.sort(function (p, q) { return (q.w * 2 + q.t) - (p.w * 2 + p.t) || (q.pf - q.pa) - (p.pf - p.pa) || q.pf - p.pf; });
   }
+  // The franchise renderer uses NFL indices. Expose identities only during play.
+  let liveFixture = null;
+  function scoreboard(game) {
+    if (!liveFixture || !game) return game;
+    const side = club => ({...club, color:club.primary,
+      code:({CBCL:'BC',CCGY:'CGY',CEDM:'EDM',CSSK:'SSK',CWPG:'WPG',CHAM:'HAM',CTOR:'TOR',COTT:'OTT',CMTL:'MTL'})[club.code]});
+    return {...game, away:side(liveFixture.away), home:side(liveFixture.home), scorebug:'cfl'};
+  }
   function myGame() {
     var games = state.weeks[state.week - 1];
     return games && games.find(function (g) { return g.home === state.user || g.away === state.user; }) || null;
@@ -366,7 +374,9 @@
       options.career = { id: state.me.id, fields: me.fields };
       window.RBC27LeaguePos = me.pos;   // you control only your position
     }
-    match.play(state, clubs, function (score, error, lines) {
+    if (canadian) liveFixture = options.leagueArt;
+    function finish(score, error, lines) {
+      liveFixture = null;
       busy = false; window.RBC27LeaguePos = null;
       if (score) {
         if (state.me) tally(lines);
@@ -375,7 +385,11 @@
       } else note = String(error || 'MATCH NOT PLAYED').toUpperCase();
       if (window.RBC27Home) window.RBC27Home.open();
       if (screen) { screen.style.display = 'flex'; view = 'hub'; draw(); }
-    }, options);
+    }
+    try {
+      const result = match.play(state, clubs, finish, options);
+      if (result?.catch) result.catch(err => { if (busy) finish(null,err); });
+    } catch(err) { if (busy) finish(null,err); else throw err; }
   }
 
   // ---- screen ----
@@ -633,6 +647,7 @@
   return {
     open: open,
     career: open,
+    scoreboard,
     team: function (uid) {
       var c = CLUBS[Number(uid) - BASE];
       return c ? { code: c.code, uid: Number(uid), name: c.name, mascot: c.mascot, primary: '#' + c.primary, secondary: '#' + c.secondary } : null;

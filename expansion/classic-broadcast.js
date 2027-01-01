@@ -421,6 +421,15 @@
    if(selectedStyle==='native'&&renderer?.forced&&typeof renderer.clearForce==='function')renderer.clearForce();
    const info=renderer?.inspect?.(),g=info?.game;
    if(!native||!info?.visible||!g?.away||!g?.home){restore();return;}
+   const canadian=root.RBC27CFL?.scoreboard?.(g);
+   if(canadian && canadian!==g){
+    const rect=native.getBoundingClientRect();
+    if(rect.width<100||rect.height<10){restore();return;}
+    if(hidden!==native){restore();hidden=native;previousOpacity=native.style.opacity;}
+    if(!panel)panel=create();
+    renderClassic(canadian,rect,native,'cfl');
+    return;
+   }
    const moment=activeMomentPackage();
    if(moment){
     if(hidden!==native){restore();hidden=native;previousOpacity=native.style.opacity;}

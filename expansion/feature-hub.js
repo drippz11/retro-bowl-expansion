@@ -5,7 +5,7 @@
  'use strict';
  if(root.RBEFeatureHub)return;
  const doc=root.document, rules=()=>root.RBUDynastyRules, moments=()=>root.RBUHistoricalMoments;
- let panel=null,preview=null,previewBar=null,installed=false,setupShown=false;
+ let panel=null,preview=null,previewBar=null,setupShown=false;
  const node=(tag,text,cls)=>{const e=doc.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
  const add=(parent,tag,text,cls)=>{const e=node(tag,text,cls);parent.appendChild(e);return e;};
  const btn=(parent,label,fn,primary=false)=>{const e=add(parent,'button',label,primary?'fh-primary':'');e.type='button';e.onclick=fn;return e;};
@@ -59,7 +59,7 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
   if(!mandatory)btn(head,'BACK',close);
   d.addEventListener('cancel',e=>{e.preventDefault();if(!mandatory)close();});
   d.addEventListener('close',()=>{if(panel===d)close();});
-  for(const event of ['keydown','keyup','keypress','pointerdown','pointerup','mousedown','mouseup'])d.addEventListener(event,e=>e.stopPropagation());
+  for(const event of ['keydown','keyup','keypress','pointerdown','pointerup','mousedown','mouseup','touchstart','touchmove','touchend','touchcancel'])d.addEventListener(event,e=>e.stopPropagation());
   doc.body.appendChild(d);try{d.showModal();}catch(_){close();return null;}
   return shell;
  }
@@ -439,11 +439,11 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
  }
  let syncHome=()=>{};
  function mount(){
-  if(installed||!doc)return;
+  if(!doc||doc.getElementById('rbe-main'))return;
   const menu=doc.getElementById('rbm'),UI=root.RBC27UI;
   if(!menu||!UI?.gp||!menu.querySelector('[data-row="1"]'))return;
-  css();installed=true;
-  const style=add(doc.head,'style');
+  css();
+  const style=doc.getElementById('rbe-menu-css')||add(doc.head,'style');style.id='rbe-menu-css';
   style.textContent=`
   #rbm:not(.rbm-app-open)>:not(#rbe-main):not(#rbm-app){display:none!important}
   #rbc-home.rbh-show-slots #rbm>h1{display:block!important}
@@ -463,6 +463,20 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
   #rbe-main .fh-card{display:flex;align-items:stretch;justify-content:center;min-height:0}
   #rbe-main .fh-card>:not(button):not(p:last-child){display:none}
   #rbe-main .fh-card button{width:100%;font-size:var(--medium)}
+  #rbe-main .fh-all{display:none}
+  @media (any-pointer:coarse),(max-width:900px){
+   #rbe-main .fh-all{display:block;background:#185952}
+   #rbe-main footer strong{display:none}
+   #rbe-main footer button{height:86%;min-width:25%;touch-action:manipulation}
+   #rbe-main nav{overflow-x:auto;justify-content:flex-start;touch-action:pan-x;scrollbar-width:none}
+   #rbe-main nav button{flex:0 0 auto;min-width:14%;height:82%;padding:0 2%}
+   dialog.rbe-feature-hub{touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;height:100%;height:100dvh}
+   .rbe-feature-hub .fh-shell{padding:12px max(14px,env(safe-area-inset-right)) 32px max(14px,env(safe-area-inset-left))}
+   .rbe-feature-hub button{min-height:44px;touch-action:manipulation}
+   .rbe-feature-hub input,.rbe-feature-hub select{font-size:16px}
+   .rbe-feature-hub .fh-nav{grid-template-columns:repeat(3,minmax(0,1fr))}
+   .rbe-feature-hub .fh-nav button{min-width:0;overflow-wrap:anywhere;font-size:12px;padding:5px}
+  }
   #rbe-main .fh-card p:last-child{position:absolute;bottom:13%;background:#140c26;padding:1%;z-index:2}
   `;
   const shell=add(menu,'div');shell.id='rbe-main';
@@ -508,6 +522,7 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
    if(label==='COMMUNITY')btn(page,'DISCORD',()=>menu.querySelector('[data-app="open"]')?.click());
   }
   for(const label of ['HOME',...sections.map(s=>s[0])])tabs.set(label,btn(nav,label,()=>show(label)));
+  const all=btn(foot,'ALL MODES',()=>guide(selected));all.className='fh-all';
   btn(foot,'HOW TO PLAY',()=>native(4));
   add(foot,'strong','RETRO BOWL EXPANSION');
   btn(foot,'CREDITS',()=>native(6));

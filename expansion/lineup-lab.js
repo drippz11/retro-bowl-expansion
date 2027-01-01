@@ -1705,7 +1705,7 @@
   const benchEl=t&&t.closest?t.closest('[data-drop-bench]'):null;
   if(S.moving){
    if(t&&t.closest&&t.closest('[data-act="cancel-move"]')){S.moving=null;render();return;}
-   if(slotEl){if(!guard())return;const res=assignInternal(ctx,S.moving,slotEl.dataset.dropForm,slotEl.dataset.dropSlot,0);const pp=playerById(ctx,S.moving);S.moving=null;S.selected=null;if(res.ok){say((pp?pp.name:'Player')+' moved to '+slotEl.dataset.dropSlot+'.','ok');}else if(res.reason==='position-fit'){say('POSITION FIT: change '+(pp?pp.name:'Player')+"'s position first to use that spot.",'warn');}else{say('Could not move player.','warn');}render();return;}
+   if(slotEl){if(!guard())return;const res=assignInternal(ctx,S.moving,slotEl.dataset.dropForm,slotEl.dataset.dropSlot,dropDepth(t));const pp=playerById(ctx,S.moving);S.moving=null;S.selected=null;if(res.ok){say((pp?pp.name:'Player')+' moved to '+slotEl.dataset.dropSlot+'.','ok');}else if(res.reason==='position-fit'){say('POSITION FIT: change '+(pp?pp.name:'Player')+"'s position first to use that spot.",'warn');}else{say('Could not move player.','warn');}render();return;}
    if(benchEl&&benchEl.dataset.dropBench){if(!guard())return;const pp=playerById(ctx,S.moving);removeInternal(ctx,S.moving,benchEl.dataset.dropBench);S.moving=null;say((pp?pp.name:'Player')+' moved to the bench.','ok');render();return;}
   }
   const actEl=t&&t.closest?t.closest('[data-act]'):null;if(!actEl)return;
@@ -1760,6 +1760,10 @@
   const prev=S.shell?.querySelector?.('.is-dragover');if(prev&&prev!==target)prev.classList.remove('is-dragover');
   target.classList.add('is-dragover');
  }
+ function dropDepth(target){
+  const backup=target.closest?.('[data-backup-row]');
+  return backup?clamp(Number(backup.dataset.depthIndex)||1,1,3):0;
+ }
  function handleDrop(e){
   if(!dragPayload||!S||!canEdit())return;
   const target=closestDrop(e.target);if(!target)return;e.preventDefault();
@@ -1769,7 +1773,7 @@
   const pp=playerById(ctx,payload.playerId);const nm=pp?pp.name:'Player';
   if(target.dataset.dropBench){removeInternal(ctx,payload.playerId,target.dataset.dropBench);say(nm+' moved to the bench.','ok');render();return;}
   const formId=target.dataset.dropForm,slotId=target.dataset.dropSlot;if(!formId||!slotId)return;
-  const rowTarget=e.target.closest?.('[data-backup-row]');const depthIndex=rowTarget?clamp(Number(rowTarget.dataset.depthIndex)||1,1,3):0;
+  const depthIndex=dropDepth(e.target);
   const res=assignInternal(ctx,payload.playerId,formId,slotId,depthIndex);
   say(res.ok?(nm+' moved to '+(depthIndex>0?'depth #'+(depthIndex+1)+' at ':'')+slotId+'.'):(res.reason==='position-fit'?'POSITION FIT: '+nm+" cannot play "+slotId+'. Change position first.':'Could not place '+nm+'.'),res.ok?'ok':'warn');
   render();
