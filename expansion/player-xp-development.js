@@ -488,7 +488,7 @@
 #rbuxp-postgame-panel,#rbuxp-dev-panel{position:fixed;z-index:2147482985;display:none;flex-direction:column;box-sizing:border-box;background:linear-gradient(160deg,#192132f5 0%,#0b111cf7 100%);border:2px solid #ffcf4d;box-shadow:0 5px 0 #050911,0 0 0 2px #050911,0 0 18px rgba(0,0,0,.55);color:#f5f8ff;font-family:"Press Start 2P","RBUBoot",monospace;padding:7px 8px;overflow:hidden;pointer-events:none;text-align:left;line-height:1.35}
 #rbuxp-postgame-panel.rbuxp-open,#rbuxp-dev-panel.rbuxp-open{display:flex}
 .rbuxp-head{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #3a4d6b;padding-bottom:5px;margin-bottom:5px;flex:0 0 auto}
-.rbuxp-title{color:#ffcf4d;font-size:9px;letter-spacing:.5px;text-shadow:1px 1px 0 #050911}
+.rbuxp-title{color:#ffcf4d;font-size:9px;letter-spacing:.5px;text-shadow:1px 1px 0 #050911;white-space:nowrap}
 .rbuxp-sub{color:#9fb4d6;font-size:7px;text-align:right}
 .rbuxp-body{overflow-y:auto;overflow-x:hidden;flex:1 1 auto;min-height:0;padding-right:2px}
 .rbuxp-row{display:flex;align-items:center;gap:6px;padding:4px 3px;border-bottom:1px solid rgba(90,112,145,.35);font-size:7px}
@@ -504,6 +504,8 @@
 .rbuxp-bonus{color:#ffcf4d}
 .rbuxp-foot{flex:0 0 auto;border-top:1px solid #3a4d6b;margin-top:5px;padding-top:5px;color:#ffcf4d;font-size:7px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .rbuxp-empty{color:#9fb4d6;font-size:7px;padding:8px 3px}
+#rbuxp-dev-panel .rbuxp-row{flex-wrap:wrap}
+#rbuxp-dev-panel .rbuxp-xp{flex:1 1 100%;white-space:normal;line-height:1.5;color:#cfe2ff}
 @media (max-width:700px){.rbuxp-title{font-size:8px}.rbuxp-row{font-size:6px}.rbuxp-xp{font-size:6px}}
 `;
  function doc(){return root.document||null;}
@@ -619,7 +621,7 @@
    panel.setAttribute('data-key',data.key);panel.replaceChildren();
    const head=d.createElement('div');head.className='rbuxp-head';
    const title=d.createElement('span');title.className='rbuxp-title';title.textContent='PLAYER DEVELOPMENT';head.appendChild(title);
-   const sub=d.createElement('span');sub.className='rbuxp-sub';sub.textContent='TRAIT · AGE FACTOR · CAP';head.appendChild(sub);
+   const sub=d.createElement('span');sub.className='rbuxp-sub';sub.textContent='TRAIT · AGE';head.appendChild(sub);
    panel.appendChild(head);
    const body=d.createElement('div');body.className='rbuxp-body';
    for(const r of data.rows){
