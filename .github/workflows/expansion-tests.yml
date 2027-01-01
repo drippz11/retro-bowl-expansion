@@ -25,6 +25,7 @@ jobs:
       - run: node --test expansion/native-version.test.mjs
       - run: node --test expansion/stats-voices.test.mjs
       - run: node --test expansion/college-presentation.test.mjs
+      - run: node --test expansion/mobile-announcements.test.mjs
       - run: node --test expansion/dynasty-rules.test.mjs
       - run: node --test expansion/coach-dashboard.test.mjs
       - run: node --test expansion/feature-hub.test.mjs

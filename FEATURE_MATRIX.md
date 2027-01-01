@@ -1,0 +1,55 @@
+# Feature matrix
+
+Permanent status register for Retro Bowl Expansion. Detailed catalogs remain in `MASTER_FEATURE_REGISTRY.md` and `DEVELOPMENT_ROADMAP.md`; this file gives the required implementation status and separated platform evidence. Never invent percentages. A feature is only `Fully implemented and verified` when tests and real live gameplay/device evidence exist for the listed platform.
+
+Status labels: `Fully implemented and verified`, `Implemented but unverified`, `Partially implemented`, `Implemented but disconnected`, `Broken`, `Missing`, `Planned`.
+
+## Implementation status
+
+| Feature | Status | Current evidence / gap |
+| --- | --- | --- |
+| Native engine, saves and pixel identity preserved | Fully implemented and verified | Existing engine patched by production workflow; saves untouched. |
+| Mobile/desktop announcement replacement | Implemented but unverified | Root cause fixed with controller fallback and Low Lag/off handling; 3 focused Node tests pass; live 0.18.1 check pending. |
+| Obsolete `TOUCHDOWN!` overlay removal | Fully implemented and verified | Unused `expansion/touchdown-presentation.js` removed; no build reference. |
+| Broadcast result graphics and network scorebugs | Partially implemented | Modern and classic packages render in Node tests; full package/browser checklist incomplete. |
+| Pregame introductions, featured players and lineups | Partially implemented | Pregame and verified stat selection tested; some historical and package flows still need live checks. |
+| Dynamic commentary and player recognition | Partially implemented | Stat commentary and name/pronunciation tests pass; browser speech support varies and mobile audio needs checks. |
+| Stadium crowd atmosphere | Partially implemented | Synthesized crowd model tested; physical-device audio and full-game checks incomplete. |
+| Superstar and X-Factor field markers/cards | Implemented but unverified | Overlay/ability tests cover anchoring, snap hiding, Vision and roster-star suppression; native browser checklist still open. |
+| Ability gameplay effects and editor | Implemented but unverified | Modifier hooks and tests exist; full live verification across positions and modes incomplete. |
+| Penalty flags, referee presentation and play clock | Partially implemented | Engine and event-driven tests pass; full native browser checklist and every rule family remain open. |
+| HUD layout, stat strip and Change Play placement | Implemented but unverified | HUD tests pass; 390×844 / 844×390 visual checks still needed for latest changes. |
+| Lineup Lab / depth charts | Verified on live desktop browser | Live desktop rendered real rosters/portraits with no card overlaps; mobile emulation checked earlier; physical phone/tablet unverified. |
+| Playbook, situational play calling and custom plays | Partially implemented | Playbook/designer tests exist; full route editor/mobile drawing and in-game play checks incomplete. |
+| Practice Mode | Partially implemented | Exhibition-based sandbox and controls exist; indoor facility and full scenario checks incomplete. |
+| Historic Moments auto-injection | Partially implemented | 14 curated moments inject teams/state where data exists; some roster and exact-state gaps remain. |
+| Historical NFL seasons 2002–2026 | Partially implemented | nflverse/fbgm pipeline exists; completeness and franchise playthroughs not fully verified. |
+| Historical college seasons and conferences | Partially implemented | 1998 research and 2009+ previews/archive data exist; no season certified complete. |
+| Coach Mode / dynasty / staff | Partially implemented | Multiple subsystems and tests exist; connected full-season playthrough incomplete. |
+| Recruiting, transfer portal and signing day | Partially implemented | Recruiting/portal modules and tests exist; full CPU and UI verification incomplete. |
+| NFL front office, contracts, draft war room | Partially implemented | Native-backed mechanisms tested in unit/simulation; live flow checks incomplete. |
+| Campus View and City View | Partially implemented | Optional registry and buildings exist; not every location connected and visual/device checks incomplete. |
+| Trophy Room, Hall of Fame, records and stats | Partially implemented | Some modules/trophy views exist; global sortable stats and complete history links incomplete. |
+| Career Mode (high school → college → pro) | Partially implemented | Career settings/journey exist; full multi-level progression incomplete. |
+| CFL / UFL leagues and rules | Partially implemented | Modules/logos/scorebars exist; authentic CFL field/rules verification incomplete. |
+| Broadcast settings and Low Lag | Implemented but unverified | Settings tested; low-lag keeps compact scoring strap; live 0.18.1 check pending. |
+| Save management and release stamping | Fully implemented and verified | Saves preserved; hashed assets/version stamping in workflow; release verification recorded after deploy. |
+| Physical-device acceptance matrix | Missing | No physical iPhone/Android/tablet/Chromebook pass recorded for latest build. |
+| Automated browser/device parity CI | Missing | Next step: Playwright/Chromium/WebKit/Firefox smoke tests for viewports, touch, saves and core gameplay. |
+
+## Platform verification matrix
+
+Use `✅ PASS`, `❌ FAIL`, `🟡 PARTIAL`, `⚠️ UNVERIFIED`. Browser emulation and automated tests are not physical-device passes.
+
+| Feature / flow | iOS | Android | Tablet | Chromebook | Desktop |
+| --- | --- | --- | --- | --- | --- |
+| Page load, branding and build stamp | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (browser check on latest pre-0.18.1 build) |
+| Touch controls and HUD layout | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (emulated checks only) |
+| Broadcast result messages / no old banners | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (unit tests pass; live 0.18.1 pending) |
+| Core gameplay events and penalties | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (Node tests; full live checklist incomplete) |
+| Save/load and cached-session update | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (workflow hashing + earlier live checks) |
+| Lineup Lab | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ✅ PASS (live desktop browser; earlier emulated mobile layout) |
+| Practice Mode | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (source/unit checks) |
+| Historical seasons / Historic Moments | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (unit/data checks; live flows incomplete) |
+
+Update these cells only with new evidence and name the platform/browser/engine used.

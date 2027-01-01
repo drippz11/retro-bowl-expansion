@@ -15,7 +15,7 @@ concurrency:
   group: pages
   cancel-in-progress: false
 env:
-  EXPANSION_RELEASE: '0.18.0'
+  EXPANSION_RELEASE: '0.18.1'
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -47,6 +47,7 @@ jobs:
           node --check expansion/broadcast-presentation.js
           node --test expansion/stats-voices.test.mjs
           node --test expansion/college-presentation.test.mjs
+          node --test expansion/mobile-announcements.test.mjs
           node --check expansion/pregame.js
           node expansion/patch-broadcast-settings.mjs site/retro-bowl-ultimate/game
           node expansion/patch-difficulty-default.mjs site/retro-bowl-ultimate/game

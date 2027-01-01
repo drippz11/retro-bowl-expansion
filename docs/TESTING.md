@@ -1,4 +1,6 @@
-# Testing procedures
+# Testing procedures (historical audit notes)
+
+Current entry point: see root `TESTING.md` and `AGENTS.md`. This file keeps the 2026-12-29 audit notes.
 
 Updated: 2026-12-29
 

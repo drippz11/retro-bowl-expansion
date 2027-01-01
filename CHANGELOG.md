@@ -1,3 +1,34 @@
+## V0.18.1 — Remove obsolete result announcements and add permanent parity guidance
+
+NEW FEATURES
+- Added permanent project governance files: `AGENTS.md`, `FEATURE_MATRIX.md`, `MOBILE_PARITY.md`, `TESTING.md` and `BUG_BACKLOG.md`. The master prompt now lives in the repository and applies to every future update.
+
+GAMEPLAY IMPROVEMENTS
+- Native result-message replacement now works when the game is in Simple scorebug mode or another mobile layout where `RBCScorebug.inspect().game` is `null`. The broadcast layer builds a read-only snapshot from the real native controller (teams, abbreviations, colors and score), so scoring, possession and statistics are not changed.
+- Practice Mode keeps its own feedback and does not add broadcast overlays.
+
+MOBILE IMPROVEMENTS
+- Turning scoring graphics off or enabling Low Lag no longer brings back the old oversized native announcements. Low Lag keeps a compact, non-animated result strap; graphics off hides the old banner with no replacement layer.
+- The result layer stays visible between polling ticks in Simple mode instead of disappearing after 150 ms.
+
+PRESENTATION IMPROVEMENTS
+- Removed the unused disconnected `expansion/touchdown-presentation.js` full-screen overlay and its old `TOUCHDOWN!` / `OPPONENT TOUCHDOWN` graphics.
+
+BUG FIXES
+- Fixed old `TOUCHDOWN!!!`, `INCOMPLETE`, `OUT OF BOUNDS`, `INTERCEPTION`, `IT'S GOOD` and similar oversized native result banners returning on mobile/Simple scorebug setups.
+- Fixed Low Lag and "Pregame intros & scoring graphics" off re-enabling the native result banner.
+- Added `expansion/mobile-announcements.test.mjs` covering Simple scorebug fallback, graphics-off suppression and Low Lag compact output. Updated broadcast-settings and presentation regression tests.
+
+VERIFICATION
+- Focused Node tests: `node --test expansion/mobile-announcements.test.mjs expansion/expansion.test.mjs expansion/community-fixes.test.mjs` passed (92 tests, after fixing the new test helper). New suite passed 3/3. Syntax checks on `broadcast-presentation.js` and `broadcast-settings.js` passed.
+- Production build/deploy and live 0.18.1 browser verification are recorded after deployment. Physical iPhone/Android/tablet/Chromebook testing was not done in this batch.
+
+KNOWN ISSUES
+- Physical-device parity remains unverified. Automated browser/device CI is still a next step. See `BUG_BACKLOG.md`.
+
+NEXT UPDATE
+- Add automated browser/device smoke coverage and continue the mobile parity audit.
+
 ## Coach Mode Lineup Lab — formation depth charts, Madden-style player cards and live gameplay hooks
 
 - Added `expansion/lineup-lab.js` (`window.RBC27LineupLab`), a formation-based depth-chart and lineup editor for NFL, UFL, CFL, college and high school Coach Mode. NFL labs save in `state.rbLineupLab`; college/high-school labs save in the dynasty save field (`rb_lineup_lab_v1`) with a localStorage fallback, keyed per team.

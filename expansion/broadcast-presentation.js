@@ -8,12 +8,46 @@
   'classic-1990s':['90s CLASSIC','#1a1a1a','#edbb55','split'],'classic-2000s':['00s CLASSIC','#30415a','#d8eaff','wipe'],'classic-2010s':['10s CLASSIC','#182031','#f2c84b','slam'],
   'sec-style':['SEC-INSPIRED','#173e70','#ffcf47','rise'],'big-ten-style':['BIG TEN-INSPIRED','#00496e','#87deff','slash'],'acc-style':['ACC-INSPIRED','#1d315a','#d7e4ff','zoom']
  };
- let lastBallState=null, nativeResults=new Map(), nativeState=null, active=null, sequence=0; let enabled=true,layer=null,match=null,previous=null,shownUntil=0,seenIntro=false,pendingScore=null,injuryConditions=new Map(),nextInjuryPoll=0; const keys=Object.keys(profiles);
+ let lastBallState=null, nativeResults=new Map(), nativeState=null, active=null, sequence=0; let enabled=true,liteMode=false,layer=null,match=null,previous=null,shownUntil=0,seenIntro=false,pendingScore=null,injuryConditions=new Map(),nextInjuryPoll=0; const keys=Object.keys(profiles);
  const text=t=>String(t??'').slice(0,80);
  const team=t=>text(t?.name||t?.code||'TEAM').toUpperCase();
  function activeGame(game){
   const league=[root.RBC27CFL,root.RBC27UFL].find(l=>l?.activeMatch?.());
   return league?league.scoreboard(game):game;
+ }
+ // SIMPLE scorebug mode (and some mobile layouts) leaves inspect().game null.
+ // The native controller still has the real teams and score, so build a
+ // read-only snapshot from it instead of letting the old native banner return.
+ function controllerGame(c){
+  const teams=c?.gmlteam;
+  if(!Array.isArray(teams)||teams.length<2||!teams[0]||!teams[1])return null;
+  const read=(team,key)=>{
+   try{
+    if(typeof root.ds_map_find_value==='function'){const value=root.ds_map_find_value(team,key);if(value!==undefined&&value!==null)return value;}
+    if(team&&typeof team==='object'&&Object.prototype.hasOwnProperty.call(team,key))return team[key];
+   }catch(_){}
+   return undefined;
+  };
+  const side=team=>{
+   const name=text(read(team,'name')||read(team,'team_name')||read(team,'nickname')||read(team,'tla')||'TEAM');
+   const code=text(read(team,'tla')||read(team,'abbr')||read(team,'code')||name.slice(0,3)).toUpperCase();
+   const raw=read(team,'color')||read(team,'primary_color')||read(team,'main_color');
+   const color=typeof raw==='string'&&/^#[0-9a-f]{6}$/i.test(raw)?raw:null;
+   return {name,code,color};
+  };
+  const scores=Array.isArray(c.gmlteam_score)?c.gmlteam_score:null;
+  const awayScore=Number(scores?.[0]??c.awayScore??c.gmlaway_score),homeScore=Number(scores?.[1]??c.homeScore??c.gmlhome_score);
+  if(!Number.isInteger(awayScore)||awayScore<0||!Number.isInteger(homeScore)||homeScore<0)return null;
+  return {away:side(teams[0]),home:side(teams[1]),awayScore,homeScore,scorebug:text(c.gmlscorebug||'')};
+ }
+ function gameFrom(c){
+  const live=root.RBCScorebug?.inspect?.()?.game;
+  const scoreGame=live?activeGame(live):null;
+  if(scoreGame?.away&&scoreGame?.home)return scoreGame;
+  const fallback=controllerGame(c);
+  if(!fallback)return null;
+  const leagueGame=activeGame(fallback);
+  return leagueGame?.away&&leagueGame?.home?leagueGame:fallback;
  }
  function create(){
   const e=root.document.createElement('div');e.hidden=true;e.id='rbu-broadcast-presentation';e.setAttribute('aria-live','off');
@@ -329,9 +363,10 @@
   layer.replaceChildren();layer.setAttribute('data-event-package','standard');Object.assign(layer.style,{clipPath:'none',color:'#fff',left:'50%',transform:'translateX(-50%)',height:'auto',fontFamily:'RBUBoot,monospace',textAlign:'center',top:'auto',bottom:'10%',width:'min(88vw,700px)',borderRadius:'2px',padding:'0',background:'#0a111c',border:'2px solid '+accent});
   const m=message(kind,g,side,play),color=m.color||bg;
   if(play?.nativeDetail&&(!play.yards||!['td','field-goal','field-goal-missed'].includes(kind)))m.detail=play.nativeDetail;
-  if(root.RBEFeatureHub?.lowEffects){
+  if(root.RBEFeatureHub?.lowEffects||liteMode){
    active=null;
    layer.textContent=[m.code,m.title,m.name,m.detail].filter(Boolean).join(' • ');
+   Object.assign(layer.style,{width:'min(80vw,420px)',padding:'8px 10px',fontSize:'clamp(11px,2vw,16px)',lineHeight:'1.35'});
    layer.hidden=false;
    shownUntil=Date.now()+2000;
    return;
@@ -443,10 +478,9 @@
   if(booting())return;
   try{
    if(!enabled||!root.RBC27||root.RBC27.online()||root.RBC27CareerStart?.practice?.() || root.RBEPracticeMode?.active?.() || root.sessionStorage?.getItem?.('rbe_practice_mode') === '1'||root.RBC27H2HGameplay?.suppressScorebug){match=null;previous=null;lastBallState=null;hide();return;}
-   const info=root.RBCScorebug?.inspect?.(),g=activeGame(info?.game);
-   if(!g?.away||!g?.home){match=null;previous=null;lastBallState=null;hide();return;}
    const key=root.RBC27.controller?.();
-   if(!key){lastBallState=null;hide();return;}
+   const g=gameFrom(key);
+   if(!key||!g?.away||!g?.home){match=null;previous=null;lastBallState=null;hide();return;}
    const scores=[Number(g.awayScore),Number(g.homeScore)];
    if(scores.some(n=>!Number.isInteger(n)||n<0))return;
    const profile=profiles[activeProfile(g)]||profiles.espn;
@@ -536,13 +570,20 @@
  }
  function nativeAnnouncement(state,title,detail,c){
   try{
-   if(!enabled||!c||!root.RBC27||root.RBC27.online()||root.RBC27CareerStart?.practice?.() || root.RBEPracticeMode?.active?.() || root.sessionStorage?.getItem?.('rbe_practice_mode') === '1'||root.RBC27H2HGameplay?.suppressScorebug)return false;
-   const live=root.RBCScorebug?.inspect?.()?.game,g=activeGame(live);
+   if(!c||!root.RBC27||root.RBC27.online()||root.RBC27H2HGameplay?.suppressScorebug)return false;
+   const kind=nativeKind(Number(state),title,detail,Number(c.gmldown));
+   if(!kind)return false;
+   // Practice has its own feedback and no broadcast audio. Hide the old
+   // oversized native result banner but do not add a broadcast layer there.
+   const practice=!!(root.RBC27CareerStart?.practice?.() || root.RBEPracticeMode?.active?.() || root.sessionStorage?.getItem?.('rbe_practice_mode') === '1');
+   if(practice)return true;
+   // Turning scoring graphics off must not bring back the old native banner.
+   // Keep the message hidden and show no replacement layer.
+   if(!enabled){hide();return true;}
+   const g=gameFrom(c);
    if(!g?.away||!g?.home)return false;
    const scores=[Number(g.awayScore),Number(g.homeScore)];
    if(scores.some(n=>!Number.isInteger(n)||n<0))return false;
-   const kind=nativeKind(Number(state),title,detail,Number(c.gmldown));
-   if(!kind)return false;
    const possession=Number(c.gmlpossession);
    if(![0,1].includes(possession))return false;
    if(c!==match)resetMatch(c,scores);
@@ -573,7 +614,7 @@
   }catch(_){return false;}
  }
  function activeProfile(g){const style=root.RBUClassicBroadcast?.getStyle?.();const detected=String(g?.scorebug||'').toLowerCase();return style&&style!=='native'&&profiles[style]?style:profiles[detected]?detected:'espn';}
- root.RBUBroadcastPresentation={profiles:keys,profileFor:activeProfile,family,eventPackage,scoringLayout,resultEvent,scoreEvent,message,scanInjuries,nativeKind,nativeAnnouncement,collegeDock,current(){return active&&Date.now()<active.until?{...active}:null;},theme(id){const p=profiles[id];return p?{label:p[0],bg:p[1],accent:p[2],index:keys.indexOf(id)}:null;},setEnabled(v){enabled=!!v;if(!enabled)hide();}};
+ root.RBUBroadcastPresentation={profiles:keys,profileFor:activeProfile,family,eventPackage,scoringLayout,resultEvent,scoreEvent,message,scanInjuries,nativeKind,nativeAnnouncement,collegeDock,current(){return active&&Date.now()<active.until?{...active}:null;},theme(id){const p=profiles[id];return p?{label:p[0],bg:p[1],accent:p[2],index:keys.indexOf(id)}:null;},setEnabled(v){enabled=!!v;if(!enabled)hide();},setLowLag(v){liteMode=!!v;}};
  const timer=root.setInterval(tick,150);
  root.addEventListener('pagehide',()=>{root.clearInterval(timer);hide();});
 })(window);

@@ -25,6 +25,8 @@ Updated: 2026-12-31
 
 ## Fixed in this batch
 
+- Obsolete native result announcements (`TOUCHDOWN!!!`, `INCOMPLETE`, `OUT OF BOUNDS`, `INTERCEPTION`, `IT'S GOOD`) returned in Simple scorebug mode because `RBCScorebug.inspect().game` was null, and returned when Low Lag or scoring graphics off disabled the replacement. Fixed in `broadcast-presentation.js` / `broadcast-settings.js`; see `BUG_BACKLOG.md` and `expansion/mobile-announcements.test.mjs`.
+- Unused disconnected `expansion/touchdown-presentation.js` old full-screen overlay removed.
 - Event feed dropped events when `speechSynthesis` was absent. Fixed in `stat-commentary.js` and covered by a new test in `broadcast-event-data.test.mjs`.
 - Event recording now runs even when commentary audio is off: the native commentary patch calls `nativeCall` with `audioOn` before its enabled check, and `broadcast-event-data.test.mjs` covers the record-only path.
 - Commentary speech now normalizes suffixes, initials, `St.`/`Mt.`/`Ft.`, `vs.` and football abbreviations for the voice only. Covered in `stats-voices.test.mjs`.

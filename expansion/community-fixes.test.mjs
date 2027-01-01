@@ -26,12 +26,12 @@ test('unavailable exhibition leaves practice inactive and shows error',()=>{
 test('low lag overrides optional extras and restores the original preferences',()=>{
  const data=new Map(),effective={};
  const root={localStorage:{getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v)},RBUClassicBroadcast:{setStyle(){}},
- RBUBroadcastPresentation:{setEnabled:v=>effective.presentation=v},RBUPregame:{setEnabled:v=>effective.intro=v},
+ RBUBroadcastPresentation:{setEnabled:v=>effective.presentation=v,setLowLag:v=>effective.lowLag=v},RBUPregame:{setEnabled:v=>effective.intro=v},
  RBUStatCommentary:{setEnabled:v=>effective.analyst=v},RBUStadiumAtmosphere:{setEnabled:v=>effective.crowd=v,setVolume(){}}};
  run('broadcast-settings.js',root);const settings=root.RBUBroadcastSettings;
- settings.setLowLag(true);assert.deepEqual(effective,{presentation:false,intro:false,analyst:false,crowd:false});
+ settings.setLowLag(true);assert.deepEqual(effective,{presentation:true,lowLag:true,intro:false,analyst:false,crowd:false});
  assert.equal(settings.get().presentation,true);assert.equal(settings.get().lowLag,true);
- settings.setLowLag(false);assert.deepEqual(effective,{presentation:true,intro:true,analyst:true,crowd:true});
+ settings.setLowLag(false);assert.deepEqual(effective,{presentation:true,lowLag:false,intro:true,analyst:true,crowd:true});
  settings.setLowLag(true);delete root.RBUBroadcastSettings;run('broadcast-settings.js',root);assert.equal(root.RBUBroadcastSettings.get().lowLag,true);assert.equal(effective.crowd,false);
 });
 test('packaged script paths ignore cache-busting suffixes',()=>{

@@ -517,7 +517,8 @@ test('native presentation replaces touchdown at play end and never repeats it at
  assert.equal(a.nativeKind(8,'Out of bounds','',1),'out-of-bounds');
  assert.equal(a.nativeKind(0,'First down!','',1),'first-down');
  a.setEnabled(false);
- assert.equal(a.nativeAnnouncement(6,'Touchdown','',c),false);
+ assert.equal(a.nativeAnnouncement(6,'Touchdown','',c),true,'disabled graphics still suppress the old native banner');
+ assert.equal(layer.hidden,true);
 });
 
 test('college package docks score events above the persistent live scorebug at desktop and narrow widths',()=>{

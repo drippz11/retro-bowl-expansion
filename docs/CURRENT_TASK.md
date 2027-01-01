@@ -1,27 +1,29 @@
 # CURRENT_TASK.md
 
-Last updated: 2026-12-31
+Last updated: 2027-01-01
 Branch: main
-Release: 0.15.0 (integration inventory: `docs/INTEGRATION-INVENTORY-2026-12-31.md`)
+Release: 0.18.1
 
 ## Current task
 
-V0.15.0 integration batch: merged newer `origin/main` work, kept the local X-Factor overlay, longer quarters, QWERTY names and live penalty follow-through, and added speech-only name normalization in commentary.
+V0.18.1 mobile announcement fix: the old oversized native result banners were returning when Simple scorebug mode left `RBCScorebug.inspect().game` null and when Low Lag / scoring graphics off disabled the broadcast presentation. The replacement now falls back to the real native controller, stays visible in the polling tick, and keeps native banners hidden in every result path. Permanent governance files were added: `AGENTS.md`, `FEATURE_MATRIX.md`, `MOBILE_PARITY.md`, `TESTING.md`, `BUG_BACKLOG.md`.
+
+## Previous release context
+
+V0.15.0 integration inventory remains at `docs/INTEGRATION-INVENTORY-2026-12-31.md`.
 
 ## Verified in this batch
 
-- No new uploaded commentary audio, images or game packs were found in the workspace or on `origin/main`.
-- `origin/main` (six commits through `a47bb96`) merged into local `main` without conflicts.
-- Focused tests pass, including the new pronunciation regression test.
-- Generated `expansion/__pycache__/` removed.
+- Node tests for Simple scorebug fallback, graphics-off suppression and Low Lag compact output: 3/3 pass.
+- Updated broadcast and community-fixes suites pass with the new behavior.
+- Production deploy/live verification of 0.18.1 and physical-device checks are still pending.
 
 ## Next priorities
 
-1. Native browser checklist for live X-Factor cards, penalties, Historic Moments and commentary timing.
-2. Obtain verified roster `Tone` sources for the 268 named players on 14 college teams that still have a blank tone. Do not infer tones from names.
-3. Browser and mobile tests for QWERTY name entry, longer quarters and broadcast packages.
+1. Verify the live 0.18.1 build in desktop and mobile-emulated browsers, then record physical-device status.
+2. Add automated browser/device smoke coverage for viewports, touch, save/load and core gameplay events.
+3. Continue the native browser checklist for X-Factor cards, penalties, Historic Moments and commentary timing.
 4. Complete verified historical season data and missing network presentation packages.
-5. Inspect Vitrilx `.rbcpack` only if its format and license become clear.
 
 ## Notes
 
