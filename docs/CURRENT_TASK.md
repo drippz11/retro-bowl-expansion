@@ -19,10 +19,12 @@ V0.19.0 Stadium Builder, save/memory cleanup and hub layout fix.
 
 ### Verification
 - Focused Node tests (79 pass, 1 skipped for missing `RBU_GAME_DIR`): `stadium-builder`, `memory`, `feature-hub`, `coach-dashboard`, `lineup-lab`, `world-view`, `nfl-franchise`, `startup-polling`, `uploads-integration`, `coaching-staff`, `recruiting-central`.
-- Browser-emulation CSS check on the live 0.18.1 page confirmed the new portrait menu rule removes clipping at 390×844 and 320×568; desktop 1366×768, tablet 768×1024 and landscape 844×390 remain without overlaps or clipping.
-- Live 0.19.0 verification is pending deployment. A full played home game with the custom field and dome weather, save reload, and physical-device tests are still open.
+- Live deployment passed for code commit `ba42ae6` (build `BA42AE6F`): `release.json` showed `release: 0.19.0`, the index stamp showed `V0.19.0 · BUILD BA42AE6F`, the live field switcher contained the custom tile hooks, and the old stadium polling path was gone.
+- Live browser checks at 390×844, 320×568, 768×1024, 844×390 and 1366×768 showed no main-menu overlap or clipping. Native `RBC27Stadium` keys (`open, get, set, name, cancelOnline`) were intact.
+- Synthetic Coach Mode browser check: opened the builder at 390×844 and 844×390, no control overlap, dialog fit viewport width with scrollable actions, cost updated 0→50 CC for elite + artificial turf + dome, preview painted pixels, synthetic save charged 56 CC from a mock 100 CC wallet, and `collegeTile` returned a painted 1300×237 canvas. This was not a played match or real save.
+- Still open: a full played college/NFL home game with real field upload and dome weather, real save reload, and physical-device checks. No physical memory/FPS measurement was made.
 
 ### Next steps
-1. Deploy 0.19.0 on `main`, verify `release.json`, build stamp, changed script hashes and live browser layout.
-2. Play a college and NFL home game on the live build to verify the custom tile and dome weather, then reload the save.
+1. Play a college and NFL home game on the live build to verify the custom tile, native field upload and dome weather, then reload the save.
+2. Add automated browser smoke coverage for the builder dialog and hub layout.
 3. Record physical-device results separately from browser emulation.

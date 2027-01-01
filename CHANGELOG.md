@@ -21,10 +21,12 @@ MEMORY AND SAVE IMPROVEMENTS
 VERIFICATION
 - Focused Node suites passed: `stadium-builder.test.mjs`, `memory.test.mjs`, `feature-hub.test.mjs`, `coach-dashboard.test.mjs`, `lineup-lab.test.mjs`, `world-view.test.mjs`, `nfl-franchise.test.mjs`, `startup-polling.test.mjs`, `uploads-integration.test.mjs`, `coaching-staff.test.mjs`, `recruiting-central.test.mjs` — 79 passed, 1 skipped because `RBU_GAME_DIR` is not available locally.
 - Browser-emulation CSS check on the live 0.18.1 page at 390×844, 320×568, 768×1024, 844×390 and 1366×768 showed no menu overlap or clipping after the portrait rule. This was a style injection check, not a played match.
-- Live deployment verification for 0.19.0 is pending at commit time and is recorded in `TESTING.md` after the build finishes.
+- Live deployment passed for code commit `ba42ae6` (build `BA42AE6F`). `release.json` reports `release: 0.19.0` and version `ba42ae6...`; the game index shows `V0.19.0 · BUILD BA42AE6F`; hashed URLs for the changed modules and the patched field switcher were confirmed on the live site.
+- Live browser checks on the deployed page at 390×844, 320×568, 768×1024, 844×390 and 1366×768 showed no main-menu overlap or clipping. The native `RBC27Stadium` picker API was preserved (`open, get, set, name, cancelOnline`), the old polling stadium button was absent, and `RBC27StadiumBuilder` loaded its full API.
+- A synthetic Coach Mode state in the live browser opened the Stadium Builder at 390×844 and 844×390: the dialog fit the viewport width, controls had 42–50 px touch targets with no control overlap, scrolling reached the bottom actions, and the price updated from 0 to 50 CC for elite + artificial turf + dome. The preview painted real canvas pixels. A synthetic save charged 56 CC from a 100 CC mock wallet and returned a painted 1300×237 college tile; no real save was changed. This did not play a match or upload a custom field through the real game flow.
 
 KNOWN ISSUES
-- A full played home game with the custom field tile, save reload, dome weather and the Stadium Builder dialog has not yet been verified in a live browser. Physical iPhone/Android/tablet/Chromebook checks remain unverified. No physical-device memory or FPS measurement was made.
+- A full played home game with the custom field tile, real save reload, dome weather and native field upload has not yet been verified in a live browser. Physical iPhone/Android/tablet/Chromebook checks remain unverified. No physical-device memory or FPS measurement was made.
 
 NEXT UPDATE
 - Play a college and NFL home game on the deployed build, inspect the custom field and dome weather, reload the save, then add automated browser smoke coverage.

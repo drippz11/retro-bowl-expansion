@@ -26,9 +26,9 @@ Status labels: `Fully implemented and verified`, `Implemented but unverified`, `
 | Historical NFL seasons 2002–2026 | Partially implemented | nflverse/fbgm pipeline exists; completeness and franchise playthroughs not fully verified. |
 | Historical college seasons and conferences | Partially implemented | 1998 research and 2009+ previews/archive data exist; no season certified complete. |
 | Coach Mode / dynasty / staff | Partially implemented | Multiple subsystems and tests exist; connected full-season playthrough incomplete. |
-| Coach Mode Stadium Builder (college + NFL) | Implemented but unverified | Save-backed builder, real CC wallets, field tile patch, dome roof hook and 7 passing Node tests; live played home game and save reload pending. |
-| Old-save compaction and weak-device memory bounds | Implemented but unverified | Lineup/stadium compaction, duplicate localStorage cleanup, badge cap and tile cache bounds tested in Node; no physical-device memory trace or live measurement. |
-| Hub menu portrait fit and header title overlap fix | Implemented but unverified | Portrait CSS rule and zero-min Coach header tracks; CSS-injection browser check passed at 390×844/320×568/768×1024/844×390/1366×768; live 0.19.0 check pending. |
+| Coach Mode Stadium Builder (college + NFL) | Implemented but unverified | Save-backed builder, real CC wallets, field tile patch, dome roof hook, 7 Node tests and live 0.19.0 synthetic browser checks (dialog, pricing, painted tile, mock save); real played home game and save reload pending. |
+| Old-save compaction and weak-device memory bounds | Implemented but unverified | Lineup/stadium compaction, duplicate localStorage cleanup, badge cap and tile cache bounds tested in Node; live page loaded 0.19.0; no physical-device memory trace or FPS measurement. |
+| Hub menu portrait fit and header title overlap fix | Implemented but unverified | Portrait CSS rule and zero-min Coach header tracks; live 0.19.0 browser checks passed at 390×844/320×568/768×1024/844×390/1366×768 with no menu overlap or clipping; Coach header live flow still needs a real save check. |
 | Recruiting, transfer portal and signing day | Partially implemented | Recruiting/portal modules and tests exist; full CPU and UI verification incomplete. |
 | NFL front office, contracts, draft war room | Partially implemented | Native-backed mechanisms tested in unit/simulation; live flow checks incomplete. |
 | Campus View and City View | Partially implemented | Optional registry and buildings exist; not every location connected and visual/device checks incomplete. |
@@ -52,9 +52,9 @@ Use `✅ PASS`, `❌ FAIL`, `🟡 PARTIAL`, `⚠️ UNVERIFIED`. Browser emulati
 | Core gameplay events and penalties | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (Node tests; full live checklist incomplete) |
 | Save/load and cached-session update | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (workflow hashing + earlier live checks) |
 | Lineup Lab | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ✅ PASS (live desktop browser; earlier emulated mobile layout) |
-| Coach Mode Stadium Builder | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (Node tests + field patch check; live played game pending) |
-| Old-save compaction / weak-device memory bounds | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (Node tests; no live memory/FPS measurement) |
-| Hub menu portrait layout / header title | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (CSS injection browser check at 5 viewports; live 0.19.0 check pending) |
+| Coach Mode Stadium Builder | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (Node tests + live 0.19.0 synthetic builder/tile check; played game pending) |
+| Old-save compaction / weak-device memory bounds | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (Node tests; live 0.19.0 load; no memory/FPS measurement) |
+| Hub menu portrait layout / header title | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (live 0.19.0 browser check at 5 viewports: no menu overlap/clipping) |
 | Practice Mode | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (source/unit checks) |
 | Historical seasons / Historic Moments | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (unit/data checks; live flows incomplete) |
 

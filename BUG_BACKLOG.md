@@ -4,7 +4,7 @@ Updated for the `0.19.0` stadium-builder and memory/layout fix. Keep this list h
 
 ## Fixed in this batch
 
-- **Hub buttons overlapping the title / clipped on portrait phones.** The 480 px main menu overflowed 390×844 and 320×568 viewports. `feature-hub.js` now fits `#rbe-main` to the visible 16:9 area in portrait, and `coach-dashboard.js` uses zero-min header columns with ellipsis so buttons cannot overlap the title. Browser-emulation CSS check on the live 0.18.1 page passed at 390×844, 320×568, 768×1024, 844×390 and 1366×768; live 0.19.0 check pending.
+- **Hub buttons overlapping the title / clipped on portrait phones.** The 480 px main menu overflowed 390×844 and 320×568 viewports. `feature-hub.js` now fits `#rbe-main` to the visible 16:9 area in portrait, and `coach-dashboard.js` uses zero-min header columns with ellipsis so buttons cannot overlap the title. Browser-emulation CSS check on 0.18.1 and live 0.19.0 browser checks at 390×844, 320×568, 768×1024, 844×390 and 1366×768 passed with no menu overlap or clipping.
 - **Old saves carrying stale duplicate and unused expansion data.** Lineup Lab now trims to 8 newest college team labs and removes its stale localStorage duplicate after save-field load; Stadium Builder trims to 64 valid team records; World View and NFL franchise setup write through `saveFields.writeNow` and remove stale localStorage duplicates. Focused Node tests verify compaction and write-through.
 - **Weak-device memory and startup polling.** `expansion/stadium.js` no longer runs a 500 ms `setInterval`; club badge canvases are capped at 384 px (160 weak devices/Perf Mode); badge URL cache and stadium tile cache are bounded/clearable; `RBUPerf.memory` releases caches and probe keys on hide. No physical-device FPS or memory measurement was made.
 - **Native stadium picker overwritten.** `expansion/stadium.js` no longer assigns `window.RBC27Stadium`; native exhibition venue selection is restored.
@@ -23,7 +23,7 @@ Updated for the `0.19.0` stadium-builder and memory/layout fix. Keep this list h
 
 - **Physical-device parity is unverified.** The latest builds have emulator/browser checks only for selected flows. A real iPhone Safari/Chrome, Android, tablet and Chromebook checklist is still required. See `MOBILE_PARITY.md`.
 - **Automated browser/device regression workflow is not complete.** Node tests cover logic and source patches. Add Playwright/WebKit/Chromium/Firefox smoke tests for live page load, mobile viewport, touch, save/load, core gameplay events and the result-message regression.
-- **Live 0.19.0 check is pending.** Local Node suites and the injected-CSS portrait check passed. Verify the deployed build stamp, release.json, custom stadium field in a played college/NFL home game, dome weather, save reload, dialog layout at mobile sizes, and native stadium picker. Physical-device checks remain unverified.
+- **Live 0.19.0 check is partially done.** Build `BA42AE6F` loaded with `release.json` release `0.19.0`; live browser checks verified the portrait menu layout, preserved native `RBC27Stadium`, absence of the old polling button, builder API, dialog layout at 390×844/844×390, cost updates, painted preview, synthetic save charging and a painted tile canvas. A real played college/NFL home game, native field upload, dome weather, real save reload and physical-device checks remain required.
 
 ## P2 — Moderate
 
