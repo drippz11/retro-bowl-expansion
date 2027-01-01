@@ -166,6 +166,13 @@
  function liveLeague(){
   return root.RBC27CFL?.activeMatch?.()?'cfl':root.RBC27UFL?.activeMatch?.()?'ufl':null;
  }
+ // Keep the weekly ticker as its own strip above the broadcast scorebug with a
+ // visible gap. `bug` is the scorebug's viewport rect.
+ function tickerBottomOffset(innerHeight,bug,extra=4){
+  const h=Number(innerHeight)||0,top=Number(bug?.top);
+  if(!(Number(bug?.height)>0)||!(top>h/2))return 0;
+  return Math.max(0,Math.round(h-top)+Math.max(0,Number(extra)||0));
+ }
  function updateTicker(){
   if(ticker)ticker.hidden=true;
   const inGame=room()==='rm_game'||root.g_pBuiltIn?.room===17;
@@ -186,11 +193,11 @@
   if(!ticker){
    ticker=doc.createElement('div');
    ticker.id='rbe-weekly-ticker';
-   ticker.style.cssText='position:fixed;bottom:0;left:0;right:0;z-index:29;pointer-events:none;background:linear-gradient(105deg,#99243b 0 16%,#0b1529 16%);border-top:2px solid #ffcc65;color:white;font:clamp(9px,1.15vw,15px)/1.7 RBUBoot,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center';
+   ticker.style.cssText='position:fixed;bottom:0;left:calc(env(safe-area-inset-left,0px) + 6px);right:calc(env(safe-area-inset-right,0px) + 6px);z-index:28;pointer-events:none;background:linear-gradient(105deg,#99243b 0 16%,#0b1529 16%);border-top:2px solid #ffcc65;border-bottom:2px solid #ffcc65;border-radius:2px;color:white;font:clamp(9px,1.15vw,15px)/1.7 RBUBoot,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;box-shadow:0 2px 0 rgba(0,0,0,.55)';
    doc.body.appendChild(ticker);
   }
   const bug=doc.getElementById('rbc-scorebug')?.getBoundingClientRect?.();
-  ticker.style.bottom=bug?.height&&bug.top>root.innerHeight/2?Math.max(0,root.innerHeight-bug.top)+'px':'0px';
+  ticker.style.bottom=tickerBottomOffset(root.innerHeight,bug,4)+'px';
   const {text:item,clubs}=lines[Math.floor(Date.now()/5200)%lines.length];
   const prefix=(clubs?side.toUpperCase()+' ':'')+'WEEK '+games[0].week+'   |   ';
   ticker.textContent=prefix+item;
@@ -339,6 +346,6 @@
   }
   strip.hidden=false;
  }
- root.RBECoachDashboard={coachSide,activeSide,tools,update,weeklyGames,result};
+ root.RBECoachDashboard={coachSide,activeSide,tools,update,weeklyGames,result,tickerBottomOffset};
  if(doc?.body&&root.setInterval){update();timer=root.setInterval(update,250);root.addEventListener?.('pagehide',()=>{root.clearInterval?.(timer);hide();});}
 })(window);

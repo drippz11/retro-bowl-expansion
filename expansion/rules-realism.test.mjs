@@ -66,9 +66,28 @@ function throwPass(env,o={}){
  Object.assign(env.ball,{gmlstate:o.state??4,gmlholder:o.holder??-4,gmlxdead:dx,gmlydead:dy,x:dx,y:dy,gmlis_dead:true});
  return env.api.liveTick(env.c,rng);
 }
+function flagPlayers(){
+ // Real formation/geometry: QB behind LOS (world x 800), target receiver
+ // downfield, and a defender 20 yards away closing to 8 after the receiver
+ // pushes off. Other eligibles are far from the legal pass trajectory.
+ const mk=(id,pos,x,y,off)=>({id,gmlposition:pos,x,y,gmloffense:off});
+ return {
+  offense:[
+   mk(1,1,740,300,true),mk(2,2,650,400,true),
+   mk(3,4,1080,220,true),mk(4,4,900,500,true),mk(5,3,820,450,true),
+   mk(6,5,784,260,true),mk(7,5,784,280,true),mk(8,5,784,300,true),mk(9,5,784,320,true),mk(10,5,784,340,true)
+  ],
+  defense:[mk(16,8,1100,220,false)]
+ };
+}
 function flagPlay(env,draw=0.02){
+ env.setPlayers(flagPlayers());
  env.c.gmlsnaps=(Number(env.c.gmlsnaps)||0)+1;
- env.ball.gmlstate=2;env.ball.gmlholder=-4;
+ Object.assign(env.ball,{gmlstate:3,gmlholder:-4,gmlxthrow:740,gmlythrow:300,gmlvelocity:25,gmldirec:-13,gmlheight:10,x:910,y:260});
+ assert.equal(env.api.liveTick(env.c,()=>0.99),null); // flight tick records receiver position
+ env.ball.gmlstate=3;env.ball.gmlholder=-4;
+ env.root.GetWithArray(0x6c).find(p=>p.id===3).x=1092; // receiver pushes into defender
+ env.root.GetWithArray(0x6d)[0].x=1106; // defender is displaced away by the push-off
  const event=env.api.liveTick(env.c,()=>draw);
  env.ball.gmlstate=4;env.ball.gmlholder=-4;
  return event;

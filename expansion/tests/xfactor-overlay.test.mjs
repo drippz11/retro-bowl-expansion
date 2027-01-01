@@ -961,10 +961,19 @@ test('X-Factor overlay hides on touchdown, two-point choice and paused prompt st
  assert.equal(root.style.display,'none');
  assert.ok(root.querySelectorAll('.rbuxf-marker').every(m=>m.style.display==='none'));
  s.controller.gmldown=1;
+ // Offense pre-snap keeps gmlcomm_proceed=false while the formation is live:
+ // this is not a pause prompt and the pre-snap overlay must remain visible.
  s.controller.gmlcomm_proceed=false;
- assert.equal(s.api.refresh().visible,false,'paused choice prompt must not show the overlay');
+ assert.equal(s.api.refresh().visible,true,'offense pre-snap formation must show the overlay');
+ assert.ok(root.querySelectorAll('.rbuxf-marker').every(m=>m.style.display==='grid'));
+ // Real pause/prompt states still hide it.
+ s.controller.gmlis_paused=true;
+ assert.equal(s.api.refresh().visible,false,'paused state must hide the overlay');
  assert.equal(root.querySelector('#rbuxf-hint').style.display,'none');
- s.controller.gmlcomm_proceed=true;
+ s.controller.gmlis_paused=false;
+ s.controller.gmltap_msg='Flag on the play';
+ assert.equal(s.api.refresh().visible,false,'prompt text must hide the overlay');
+ s.controller.gmltap_msg='';
  assert.equal(s.api.refresh().visible,true);
  assert.ok(root.querySelectorAll('.rbuxf-marker').every(m=>m.style.display==='grid'));
 });
@@ -1001,4 +1010,58 @@ test('X-Factor overlay yields to the live penalty card and returns when the card
  pen.remove();
  assert.equal(s.api.refresh().visible,true);
  assert.equal(root.style.display,'block');
+});
+
+test('X-Factor markers use native view_camera[0] and recalculate with camera and player movement every frame',()=>{
+ const s=overlaySetup();
+ const alt={x:500,y:200,w:400,h:300};
+ // view_current points at the secondary view; native gameplay and the overlay
+ // must use view_camera[0] so markers stay on the real field.
+ s.built.view_camera=[s.mainView,alt];s.built.view_current=1;
+ s.api.refresh();
+ const root=s.el(),qb=s.lineup.find(c=>c.slot==='QB').player;
+ const marker=()=>root.querySelectorAll('.rbuxf-marker').find(m=>m.getAttribute('data-slot')==='QB');
+ const line=()=>root.querySelectorAll('.rbuxf-line')[0];
+ assert.equal(marker().style.transform,'translate(300.0px,209.0px) translate(-50%,-50%)');
+ assert.equal(s.api.represents(qb),true);
+ s.api.openVision();
+ const before=line().getAttribute('d');assert.ok(before);
+ // Camera pans 25 world px: icon and its connector both follow the player.
+ s.mainView.x=25;s.api.refresh();
+ assert.equal(marker().style.transform,'translate(275.0px,209.0px) translate(-50%,-50%)');
+ const moved=line().getAttribute('d');assert.notEqual(moved,before);assert.match(moved,/275\.0 209\.0$/);
+ // Player moves: icon stays attached to his feet and the connector updates.
+ qb.x=350;qb.y=220;s.api.refresh();
+ assert.equal(marker().style.transform,'translate(325.0px,229.0px) translate(-50%,-50%)');
+ assert.match(line().getAttribute('d'),/325\.0 229\.0$/);
+ // Zoom/scale changes use the live camera width and height.
+ s.built.view_camera=[{x:0,y:0,w:480,h:270},alt];s.built.view_current=1;s.api.refresh();
+ assert.equal(marker().style.transform,'translate(700.0px,458.0px) translate(-50%,-50%)');
+ // Player leaves the field view: marker and connector are hidden, never drawn outside.
+ qb.x=2000;s.api.refresh();
+ assert.equal(marker().style.display,'none');assert.equal(line().style.display,'none');
+ // No duplicate markers are created across repeated refreshes with camera changes.
+ const count=root.querySelectorAll('.rbuxf-marker').length;
+ s.built.view_camera=[s.mainView,alt];s.api.refresh();s.api.refresh();
+ assert.equal(root.querySelectorAll('.rbuxf-marker').length,count);
+ assert.equal(root.querySelectorAll('.rbuxf-marker').filter(m=>m.getAttribute('data-slot')==='QB').length,1);
+});
+
+test('X-Factor panels stay above both the live weekly ticker and the broadcast scorebug',()=>{
+ const s=overlaySetup();
+ const ticker=new s.El('div');ticker.id='rbe-weekly-ticker';
+ ticker._rect={left:0,top:430,width:960,height:24};
+ s.document.body.appendChild(ticker);
+ assert.equal(s.api.refresh().visible,true);
+ const root=s.el();
+ const panels=()=>root.querySelectorAll('.rbuxf-panel');
+ assert.ok(panels().length>=2);
+ // Canvas bottom is 540; ticker top 430 => inset 118px keeps an 8px gap above the ticker.
+ assert.ok(panels().every(p=>p.style.bottom==='118px'));
+ const rect={left:0,top:0,width:960,height:540};
+ assert.equal(s.api.bottomInset(rect,[{top:460,width:872,height:60}]),88);
+ assert.equal(s.api.bottomInset(rect,[{top:460,width:872,height:60},{top:430,width:960,height:24}]),118);
+ // Hiding the ticker lets panels sit above the scorebug alone, still separate.
+ ticker.hidden=true;s.api.refresh();
+ assert.ok(panels().every(p=>p.style.bottom==='88px'));
 });

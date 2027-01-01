@@ -39,18 +39,27 @@ test('rejects unknown, live-ball, malformed and conversion situations',()=>{
  assert.equal(api.enforce('false-start',{...state,distance:NaN}),null);
  assert.equal(api.enforce('false-start',{...state,spot:50}),null);
 });
-test('real modifier registration, one enforcement per formation and no score or clock mutation',()=>{
+test('real modifier registration, no arbitrary formation flag, pre-snap flags need real movement',()=>{
  const {api,c,records,hooks}=boot();
  assert.equal(api.status(),'pre-snap-connected');
  assert.equal(hooks.size,1);assert.equal(api.install(),true);assert.equal(hooks.size,1);
+ // Setting up a formation alone cannot draw a random flag.
  assert.equal(api.beforeSnap(false,{cont:c},()=>0),false);
- assert.equal(c.gmlscrimmage,-30);assert.equal(c.gmlyards,15);assert.equal(c.gmldown,2);
+ assert.equal(c.gmlscrimmage,-25);assert.equal(c.gmlyards,10);assert.equal(c.gmldown,2);assert.equal(records.length,0);
  assert.equal(c.gmlminutes,4);assert.equal(c.gmlseconds,30);assert.deepEqual(c.gmlteam_score,[7,3]);
- assert.equal(records.length,1);assert.equal(records[0].kind,'penalty');assert.equal(api.history(c).length,1);
- api.beforeSnap(false,{cont:c},()=>0);assert.equal(c.gmlscrimmage,-30);assert.equal(records.length,1);
- c.gmlseconds=18;c.gmldown=3;
- api.beforeSnap(false,{cont:c},()=>0.02);assert.equal(c.gmlscrimmage,-25);assert.equal(records.length,2);
+ // A real false start (lineman moving forward) is detected from formation state.
+ const env=eventBoot({ball:{gmlstate:0}});
+ assert.equal(settlePreSnap(env),null);
+ env.ol[0].x+=14;
+ const ev=env.api.liveTick(env.c,()=>0,900);
+ assert.ok(ev);assert.equal(ev.id,'false-start');
+ assert.equal(env.c.gmlscrimmage,-30);assert.equal(env.c.gmlyards,15);assert.equal(env.c.gmldown,2);
+ assert.equal(env.c.gmlminutes,4);assert.equal(env.c.gmlseconds,30);assert.deepEqual(env.c.gmlteam_score,[7,3]);
+ assert.equal(env.records.length,1);assert.equal(env.records[0].kind,'penalty');assert.equal(env.api.history(env.c).length,1);
+ // Cooldown prevents re-flagging the same stopped formation.
+ assert.equal(env.api.liveTick(env.c,()=>0,1000),null);assert.equal(env.records.length,1);
 });
+
 test('settings, per-foul slider, global slider and referee toggle independent of gameplay',()=>{
  const {api,c,settings}=boot();
  settings.set({frequency:0});api.beforeSnap(false,{cont:c},()=>0);assert.equal(c.gmlscrimmage,-25);
@@ -66,12 +75,12 @@ test('all penalty types and the 25-second play clock are on by default, and dela
  for(const id of ['false-start','offensive-holding','defensive-holding','tripping','chop-block','blindside-block','leaping'])assert.ok(api.chance(id,cfg,{risk:10})>0,id);
  const pre=api.select({spot:-25,down:2,distance:10,possession:0},cfg,{},()=>0);assert.equal(pre.id,'false-start');
  const live=api.selectLive({spot:-25,down:2,distance:10,possession:0},cfg,{},()=>0);assert.equal(live.id,'offensive-holding');
- api.beforeSnap(false,{cont:c},()=>0);assert.equal(c.gmlscrimmage,-30);
+ api.beforeSnap(false,{cont:c},()=>0);assert.equal(c.gmlscrimmage,-25);
  settings.set({realisticRules:false});assert.equal(settings.get().realisticRules,false);
  assert.equal(api.chance('false-start',settings.get(),{risk:10}),0);
  assert.equal(api.chance('offensive-holding',settings.get(),{risk:10}),0);
  assert.equal(api.selectLive({spot:-25,down:2,distance:10,possession:0},settings.get(),{},()=>0),null);
- c.gmlseconds=20;api.beforeSnap(false,{cont:c},()=>0);assert.equal(c.gmlscrimmage,-30);
+ c.gmlseconds=20;api.beforeSnap(false,{cont:c},()=>0);assert.equal(c.gmlscrimmage,-25);
  const delay=api.enforce('delay-of-game',{spot:-25,down:2,distance:10,possession:0},{config:cfg});
  assert.equal(delay.yards,5);assert.equal(delay.replayDown,true);
 });
@@ -95,19 +104,18 @@ test('skips online, practice, historic, forced relineup, invalid possession and 
  api.beforeSnap(false,{cont:c,force:true},()=>0);assert.equal(c.gmlscrimmage,-25);
 });
 test('visible flag and announcement produced by an enforced foul, and can be hidden separately',()=>{
- const ids=new Map();
- function element(tag){return {tag,children:[],appendChild(child){this.children.push(child);if(child.id)ids.set(child.id,child);},setAttribute(){},remove(){if(this.id)ids.delete(this.id);}};}
- const document={head:element('head'),body:element('body'),createElement:element,createTextNode:text=>({textContent:text}),getElementById:id=>ids.get(id)};
- const {api,c}=boot({root:{document,setTimeout:()=>1,clearTimeout:()=>{}}});
- api.beforeSnap(false,{cont:c},()=>0);
- const notice=ids.get('rbe-live-penalty');
+ const env=eventBoot({ball:{gmlstate:0}});
+ settlePreSnap(env);
+ env.ol[0].x+=14;
+ const ev=env.api.liveTick(env.c,()=>0,900);
+ assert.ok(ev);assert.equal(ev.id,'false-start');
+ const notice=env.ids.get('rbe-live-penalty');
  assert.ok(notice);assert.equal(notice.children[0].className,'flag');
  const copy=notice.children.find(e=>e.className==='copy');
  assert.equal(copy.children[0].textContent,'PENALTY');assert.equal(copy.children[1].textContent,'False start');
  assert.match(copy.children[2].textContent,/False start/);
  assert.ok(notice.children.some(e=>e.className==='ref-signal'));
 });
-
 
 function timedBoot(options={}){
  let clock=0,reforms=0,paused=false;const ball={gmlstate:0};
@@ -155,6 +163,30 @@ test('delay of game uses half distance at the goal line',()=>{
  const {api}=boot(),e=api.enforce('delay-of-game',{spot:-48,down:3,distance:5,possession:0});
  assert.equal(e.spot,-49);assert.equal(e.distance,6);assert.equal(e.down,3);assert.equal(e.halfDistance,true);
 });
+test('delay of game reform near the goal line never flags a legal defensive back aligned 12px off the line',()=>{
+ let clock=0,reforms=0;
+ const env=eventBoot({ball:{gmlstate:0},controller:{gmlpossession:0,gmlhuman_team:0,gmldown:2,gmlyards:10,gmlscrimmage:-25,gmlsnaps:1,gmlkicking:0},root:{performance:{now:()=>clock}}});
+ const {root,c,api,db,dl}=env;
+ let placedLineX=800;
+ root.gml_Script_s_set_up_play=(cont,other,force)=>{
+  assert.equal(cont,c);assert.equal(force,true);reforms++;
+  const lineX=1300+Number(c.gmlscrimmage)*20,delta=lineX-placedLineX;placedLineX=lineX;
+  for(const p of env.off.concat(env.def))p.x+=delta;
+  for(const d of dl)d.x=lineX+20;db.x=lineX+12;
+  api.beforeSnap(false,{cont,other,force},()=>0);
+ };
+ const step=ms=>{clock+=ms;return api.tick(clock);};
+ api.beforeSnap(false,{cont:c,other:c},()=>0);assert.equal(step(0),25);
+ for(let i=0;i<24;i++)step(1000);
+ assert.equal(api.history(c).length,0);
+ step(1000);
+ assert.equal(reforms,1);assert.equal(c.gmlscrimmage,-30);
+ assert.equal(Math.round(db.x-(1300+c.gmlscrimmage*20)),12);
+ for(let i=0;i<44;i++)step(100);
+ const flags=api.history(c);
+ assert.equal(flags.length,1);assert.equal(flags[0].id,'delay-of-game');
+ assert.equal(api.clockStatus(c),23);
+});
 test('penalty card shows a compact referee signal instead of the old full-screen cutaway',()=>{
  const ids=new Map();
  function element(tag){
@@ -173,9 +205,12 @@ test('penalty card shows a compact referee signal instead of the old full-screen
  const copy=notice.children.find(e=>e.className==='copy');
  assert.equal(copy.children[0].textContent,'PENALTY');assert.equal(copy.children[1].textContent,'Delay of game');
  assert.match(copy.children[2].textContent,/Delay of game/);
- settings.set({refereeCloseup:false,frequency:50});
- c.gmldown=3;c.gmlseconds=13;api.beforeSnap(false,{cont:c},()=>0);
- assert.ok(!ids.get('rbe-live-penalty').children.some(e=>e.className==='ref-signal'));
+ // Compact signal can be hidden independently on a real pre-snap foul.
+ const env=eventBoot({ball:{gmlstate:0}});env.settings.set({refereeCloseup:false});
+ settlePreSnap(env);env.ol[0].x+=14;
+ const ev=env.api.liveTick(env.c,()=>0,900);assert.ok(ev);assert.equal(ev.id,'false-start');
+ const notice2=env.ids.get('rbe-live-penalty');assert.ok(notice2);
+ assert.ok(!notice2.children.some(e=>e.className==='ref-signal'));
 });
 
 test('tripping, chop block, blindside block and leaping enforce with the correct yardage',()=>{
@@ -208,6 +243,42 @@ function liveBoot(options={}){
  return {root,c,api,settings,ball,ids,records,reforms:()=>reforms};
 }
 const pre={spot:-25,down:2,distance:10,possession:0};
+// Real-geometry roster for event-driven live/pre-snap tests. The line of
+// scrimmage is at world x 800 (spot -25, drive right). Seven offensive players
+// are on the line, all defenders are legally onside, and the target receiver is
+// closely covered by CB1 while the pass is in the air.
+function makeRoster(){
+ const mk=(id,pos,x,y,off,extra={})=>({id,gmlposition:pos,gmlpmap:{},x,y,gmloffense:off,...extra});
+ const qb=mk(1,1,790,300,true),rb=mk(2,2,740,300,true),wr=mk(3,4,1100,200,true),wr2=mk(4,4,796,120,true),te=mk(5,3,795,440,true),wr3=mk(20,4,760,480,true);
+ const ol=[mk(6,5,790,250,true),mk(7,5,790,270,true),mk(8,5,790,290,true),mk(9,5,790,330,true),mk(10,5,790,350,true)];
+ const dl=[mk(11,6,830,240,false),mk(12,6,830,270,false),mk(13,6,830,330,false),mk(14,6,830,360,false)];
+ const db=mk(16,8,1088,200,false);
+ const def=dl.concat([mk(15,7,880,250,false),mk(17,8,1088,120,false),db,mk(18,9,1200,300,false),mk(19,7,880,350,false)]);
+ for(const d of def)d.gmloffense=0;
+ const off=[qb,rb,wr,wr2,te,wr3,...ol];
+ return {off,def,qb,rb,wr,wr2,te,wr3,ol,dl,db};
+}
+function eventBoot(opts={}){
+ const roster=makeRoster(),ball={gmlstate:5,gmlholder:roster.qb.id,...opts.ball};
+ const oldRoot=opts.root||{};
+ const env=liveBoot({...opts,ball,root:{...oldRoot,YYASSET_REF:id=>id,GetWithArray:key=>key===0x6c?roster.off:key===0x6d?roster.def:[],...oldRoot}});
+ return Object.assign(env,roster,{ball:env.ball});
+}
+function only(api,settings,ids,extra={}){
+ const sliders={};for(const r of api.liveRules())sliders[r.id]=0;
+ for(const id of ids)sliders[id]=100;
+ settings.set({enabled:true,frequency:100,league:'nfl',realisticRules:true,sliders,...extra});
+}
+function setFlight(ball,over={}){
+ Object.assign(ball,{gmlstate:3,gmlholder:-4,gmlxthrow:790,gmlythrow:300,gmlvelocity:25,gmldirec:-18,gmlheight:10,x:980,y:239,...over});
+}
+// Let a pre-snap formation settle (native formations animate into place after
+// a play) and return the first static-alignment check tick.
+function settlePreSnap(env,start=0){
+ const t=at=>env.api.liveTick(env.c,()=>0,at);
+ t(start);t(start+500);t(start+520);t(start+840);
+ return t(start+850);
+}
 test('live-ball enforcement covers holding, pass interference, roughing and illegal formation',()=>{
  const {api}=liveBoot();
  const hold=api.enforceLive('offensive-holding',pre);
@@ -224,20 +295,43 @@ test('live-ball enforcement covers holding, pass interference, roughing and ille
  assert.equal(api.enforceLive('offensive-holding',{...pre,down:6}),null);
  assert.equal(api.enforceLive('unknown',pre),null);
 });
-test('live-ball frequency follows settings and contextual risk, one roll per snap',()=>{
- const {api,c,ball}=liveBoot();
+test('live-ball flags require a real event, frequency gates them and an event is never rolled twice',()=>{
+ const {api}=liveBoot();
  assert.equal(api.selectLive(pre,{enabled:false,frequency:100},{},()=>0),null);
  assert.equal(api.selectLive(pre,{enabled:true,frequency:0},{},()=>0),null);
  assert.ok(api.selectLive(pre,{enabled:100,frequency:100},{},()=>0));
- const first=api.liveTick(c,()=>0);assert.ok(first&&first.live);assert.equal(ball.gmlstate,2);
- assert.equal(api.liveTick(c,()=>0),null); // one roll per snap
- const {api:api2,c:c2}=liveBoot();
- assert.equal(api2.liveTick(c2,()=>0.99),null); // high draw misses the weighted table
- assert.equal(api2.liveTick(c2,()=>0),null); // still the same snap, no second roll
+ // A clean dropback with no contact cannot draw a flag, even with draw 0.
+ const env=eventBoot();only(env.api,env.settings,['offensive-holding']);
+ assert.equal(env.api.liveTick(env.c,()=>0,0),null);
+ assert.equal(env.api.liveTick(env.c,()=>0,200),null);
+ assert.equal(env.api.liveTick(env.c,()=>0,400),null);
+ // With real blocker-defender contact but frequency 0, nothing is called.
+ const muted=eventBoot();only(muted.api,muted.settings,['offensive-holding']);
+ muted.settings.set({frequency:0});
+ muted.dl[0].x=muted.ol[0].x+16;muted.dl[0].y=muted.ol[0].y;
+ assert.equal(muted.api.liveTick(muted.c,()=>0,0),null);
+ assert.equal(muted.api.liveTick(muted.c,()=>0,200),null);
+ // Real sustained contact + enabled rule triggers once, then the pending foul
+ // is not rolled again on later ticks of the same snap.
+ const hit=eventBoot();only(hit.api,hit.settings,['offensive-holding']);
+ hit.dl[0].x=hit.ol[0].x+16;hit.dl[0].y=hit.ol[0].y;
+ assert.equal(hit.api.liveTick(hit.c,()=>0,0),null);
+ const first=hit.api.liveTick(hit.c,()=>0,200);assert.ok(first);assert.equal(first.id,'offensive-holding');
+ assert.equal(hit.api.liveTick(hit.c,()=>0,300),null);
+ // A missed weighted draw on real contact is not re-rolled for that snap.
+ const miss=eventBoot();only(miss.api,miss.settings,['offensive-holding']);
+ miss.dl[0].x=miss.ol[0].x+16;miss.dl[0].y=miss.ol[0].y;
+ assert.equal(miss.api.liveTick(miss.c,()=>0.999,0),null);
+ assert.equal(miss.api.liveTick(miss.c,()=>0.999,200),null);
+ assert.equal(miss.api.liveTick(miss.c,()=>0,400),null);
 });
-test('live flag appears during the play, then accept applies enforcement and reforms once',()=>{
- const {api,c,ball,ids,records,reforms}=liveBoot();
- const event=api.liveTick(c,()=>0);
+
+test('live holding flag appears during the play, then accept applies enforcement and reforms once',()=>{
+ const env=eventBoot();const {api,c,ball,ids,records,reforms}=env;
+ only(api,env.settings,['offensive-holding']);
+ env.dl[0].x=env.ol[0].x+16;env.dl[0].y=env.ol[0].y;
+ assert.equal(api.liveTick(c,()=>0,0),null); // first contact sample
+ const event=api.liveTick(c,()=>0,200);
  assert.ok(event);assert.equal(event.id,'offensive-holding');
  const flag=ids.get('rbe-live-flag');assert.ok(flag);
  assert.ok(flag.children.some(e=>e.className==='flag'&&e.style.left&&e.style.top));
@@ -246,7 +340,7 @@ test('live flag appears during the play, then accept applies enforcement and ref
  assert.match(flag.children.find(e=>e.className==='call').children[1].textContent,/Offensive holding/);
  assert.equal(ids.get('rbe-penalty-decision'),undefined);
  ball.gmlstate=4; // play ends at the whistle
- assert.equal(api.liveTick(c,()=>0.99).id,event.id);
+ assert.equal(api.liveTick(c,()=>0.99,300).id,event.id);
  const prompt=ids.get('rbe-penalty-decision');assert.ok(prompt);
  const accept=ids.get('rbe-penalty-accept');assert.equal(accept.textContent,'ACCEPT PENALTY');
  accept.onclick();
@@ -255,24 +349,31 @@ test('live flag appears during the play, then accept applies enforcement and ref
  assert.equal(records.at(-1).kind,'penalty');assert.equal(records.at(-1).data.accepted,true);
  assert.equal(api.history(c).length,1);assert.equal(api.livePending(c),false);
 });
+
 test('defensive live foul accept awards an automatic first down and decline keeps the play',()=>{
- const {api,c,ids,records,reforms}=liveBoot({controller:{gmlsnaps:3},ball:{gmlstate:2}});
- c.gmldown=2;c.gmlyards=10;c.gmlscrimmage=-30;c.gmlsnaps=3;
- // Pick a defensive foul directly by drawing into the defensive part of the weighted table.
- const event=api.liveTick(c,()=>0.075);
- assert.ok(event);assert.equal(event.offensive,false);
- assert.equal(event.automaticFirstDown,true);
- c.gmlsnaps=4;c.gmlscrimmage=-30;c.gmldown=2;c.gmlyards=10;
- const {api:a2,c:c2,ids:i2,reforms:r2,records:rec2,ball:b2}=liveBoot({controller:{gmlsnaps:5},ball:{gmlstate:2}});
- c2.gmlscrimmage=-30;c2.gmldown=2;c2.gmlyards=10;
- const e2=a2.liveTick(c2,()=>0.075);assert.ok(e2);
- i2.get('rbe-live-flag'); // flag exists
- b2.gmlstate=4;assert.ok(a2.liveTick(c2,()=>0.99));
- const before={spot:c2.gmlscrimmage,down:c2.gmldown,yards:c2.gmlyards};
- i2.get('rbe-penalty-decline').onclick();
- assert.equal(r2(),0);assert.equal(c2.gmlscrimmage,before.spot);assert.equal(c2.gmldown,before.down);assert.equal(c2.gmlyards,before.yards);
- assert.equal(rec2.at(-1).data.declined,true);assert.match(rec2.at(-1).detail,/declined/);
+ const env=eventBoot();only(env.api,env.settings,['illegal-contact']);
+ assert.equal(env.api.liveTick(env.c,()=>0,0),null); // first contact sample with QB holding
+ const event=env.api.liveTick(env.c,()=>0,200);
+ assert.ok(event);assert.equal(event.id,'illegal-contact');assert.equal(event.offensive,false);
+ assert.equal(event.automaticFirstDown,true);assert.equal(event.firstDown,true);assert.equal(event.down,1);
+ env.ball.gmlstate=4;
+ assert.equal(env.api.liveTick(env.c,()=>0.99,300).id,'illegal-contact');
+ env.ids.get('rbe-penalty-accept').onclick();
+ assert.equal(env.c.gmlscrimmage,-20);assert.equal(env.c.gmldown,1);assert.equal(env.c.gmlyards,10);
+ assert.equal(env.reforms(),1);
+ // Decline on a fresh snap keeps the play result untouched.
+ const off=eventBoot();only(off.api,off.settings,['illegal-contact']);
+ assert.equal(off.api.liveTick(off.c,()=>0,0),null);
+ const e2=off.api.liveTick(off.c,()=>0,200);assert.ok(e2);
+ off.ball.gmlstate=4;
+ assert.ok(off.api.liveTick(off.c,()=>0.99,300));
+ const before={spot:off.c.gmlscrimmage,down:off.c.gmldown,yards:off.c.gmlyards};
+ off.ids.get('rbe-penalty-decline').onclick();
+ assert.equal(off.reforms(),0);assert.equal(off.c.gmlscrimmage,before.spot);
+ assert.equal(off.c.gmldown,before.down);assert.equal(off.c.gmlyards,before.yards);
+ assert.equal(off.records.at(-1).data.declined,true);assert.match(off.records.at(-1).detail,/declined/);
 });
+
 test('live flags do not run online, in practice, or when penalties are disabled',()=>{
  for(const opts of [{online:true},{controller:{rbExpansionSandbox:true}},{root:{global:{gmlgamepractice:4}}},{controller:{gmlpossession:2}}]){
   const {api,c}=liveBoot(opts);assert.equal(api.liveTick(c,()=>0),null);
@@ -395,44 +496,48 @@ test('league and era profiles change yardage, spot fouls, caps, automatic first 
 });
 
 test('offsetting penalties cancel, replay the down once, restore a score and do not ask for a decision',()=>{
- const {api,c,ball,ids,records,reforms,settings}=liveBoot({controller:{gmlsnaps:2}});
- let calls=0;const rng=()=>{calls++;return calls===1?0.02:calls===2?0:0.99;};
- c.gmlsnaps=2;
- const event=api.liveTick(c,rng);
- assert.ok(event&&event.offsetting);assert.equal(event.offense.id,'offensive-pass-interference');assert.equal(event.defense.id,'defensive-holding');
+ const env=eventBoot();const {api,c,ball,ids,records,reforms}=env;
+ only(api,env.settings,['offensive-holding','illegal-contact']);
+ env.dl[0].x=env.ol[0].x+16;env.dl[0].y=env.ol[0].y;
+ assert.equal(api.liveTick(c,()=>0,0),null); // both contacts start
+ const event=api.liveTick(c,()=>0,200);
+ assert.ok(event&&event.offsetting);
+ assert.equal(event.offense.id,'offensive-holding');assert.equal(event.defense.id,'illegal-contact');
  assert.equal(event.accept.spot,-25);assert.equal(event.accept.down,2);assert.equal(event.accept.distance,10);
  const flag=ids.get('rbe-live-flag');assert.ok(flag);
- assert.match(flag.children.find(e=>e.className==='call').children[1].textContent,/Offensive pass interference \+ Defensive holding/);
+ assert.match(flag.children.find(e=>e.className==='call').children[1].textContent,/Offensive holding \+ Illegal contact/);
  assert.equal(ids.get('rbe-penalty-decision'),undefined);
  c.gmlteam_score=[14,3];ball.gmlstate=4;
- const dead=api.liveTick(c,()=>0.99);
+ const dead=api.liveTick(c,()=>0.99,300);
  assert.ok(dead&&dead.offsetting);
  assert.equal(reforms(),1);assert.equal(c.gmlscrimmage,-25);assert.equal(c.gmldown,2);assert.equal(c.gmlyards,10);
  assert.equal(c.gmlpossession,0);assert.deepEqual(c.gmlteam_score,[7,3]);
  assert.equal(ids.get('rbe-penalty-decision'),undefined);assert.equal(ids.get('rbe-live-flag'),undefined);
  const rec=records.at(-1);assert.equal(rec.kind,'penalty');assert.equal(rec.data.offsetting,true);assert.equal(rec.data.accepted,true);assert.equal(rec.data.nullifiedScore,true);
  assert.match(rec.detail,/Offsetting penalties/);assert.match(rec.detail,/Touchdown nullified/);
- const hist=api.history(c);assert.equal(hist.at(-1).id,'offsetting');assert.equal(hist.at(-1).offense.label,'Offensive pass interference');assert.equal(hist.at(-1).defense.label,'Defensive holding');
+ const hist=api.history(c);assert.equal(hist.at(-1).id,'offsetting');
+ assert.equal(hist.at(-1).offense.label,'Offensive holding');assert.equal(hist.at(-1).defense.label,'Illegal contact');
  assert.equal(api.livePending(c),false);
- // A duplicate dead tick or resolve cannot reform, score or log twice.
  const count=records.length;
- assert.equal(api.liveTick(c,()=>0.99),null);assert.equal(api.resolveLive(c,true),null);
+ assert.equal(api.liveTick(c,()=>0.99,400),null);assert.equal(api.resolveLive(c,true),null);
  assert.equal(reforms(),1);assert.equal(records.length,count);assert.deepEqual(c.gmlteam_score,[7,3]);
- assert.equal(settings.get().league,'nfl');
 });
 
 test('accepted live penalty nullifies a touchdown, restores clock and player stats, and cannot duplicate the score',()=>{
- const qb={gmlposition:1,x:740,y:300,gmloffense:true,gmlpmap:{stat_attempts:10,stat_complete:7,stat_yards:100,stat_touchdowns:2}};
- const wr={gmlposition:3,x:600,y:150,gmloffense:true,gmlpmap:{stat_attempts:4,stat_complete:3,stat_yards:80,stat_touchdowns:1}};
- const db={gmlposition:9,x:780,y:300,gmloffense:0,gmlpmap:{stat_tackles:4,stat_int:0}};
- const {api,c,ball,ids,records,reforms}=liveBoot({root:{YYASSET_REF:id=>id,GetWithArray:key=>key===0x6c?[qb,wr]:key===0x6d?[db]:[]}});
- const flag=api.liveTick(c,()=>0);assert.ok(flag);assert.equal(flag.id,'offensive-holding');
+ const env=eventBoot();const {api,c,ball,ids,records,reforms,qb,wr,db}=env;
+ qb.gmlpmap={stat_attempts:10,stat_complete:7,stat_yards:100,stat_touchdowns:2};
+ wr.gmlpmap={stat_attempts:4,stat_complete:3,stat_yards:80,stat_touchdowns:1};
+ db.gmlpmap={stat_tackles:4,stat_int:0};
+ only(api,env.settings,['offensive-holding']);
+ env.dl[0].x=env.ol[0].x+16;env.dl[0].y=env.ol[0].y;
+ api.liveTick(c,()=>0,0);
+ const flag=api.liveTick(c,()=>0,200);assert.ok(flag);assert.equal(flag.id,'offensive-holding');
  // Simulate the native play result: touchdown, clock runoff and stat updates.
  c.gmlteam_score=[14,3];c.gmlminutes=3;c.gmlseconds=12;
  qb.gmlpmap.stat_attempts=11;qb.gmlpmap.stat_complete=8;qb.gmlpmap.stat_yards=140;qb.gmlpmap.stat_touchdowns=3;qb.gmlpmap.stat_rush_yards=12;qb.gmlpmap.stat_rush_touchdowns=1;
  wr.gmlpmap.stat_attempts=5;wr.gmlpmap.stat_complete=4;wr.gmlpmap.stat_yards=140;wr.gmlpmap.stat_touchdowns=2;db.gmlpmap.stat_tackles=6;db.gmlpmap.stat_int=1;
  ball.gmlstate=4;
- assert.equal(api.liveTick(c,()=>0.99).id,'offensive-holding');
+ assert.equal(api.liveTick(c,()=>0.99,300).id,'offensive-holding');
  assert.ok(ids.get('rbe-penalty-accept'));
  ids.get('rbe-penalty-accept').onclick();
  assert.deepEqual(c.gmlteam_score,[7,3]);assert.equal(c.gmlminutes,4);assert.equal(c.gmlseconds,30);assert.equal(c.gmlquarter,1);
@@ -444,30 +549,32 @@ test('accepted live penalty nullifies a touchdown, restores clock and player sta
  assert.equal(reforms(),1);
  const rec=records.at(-1);assert.equal(rec.data.accepted,true);assert.equal(rec.data.nullifiedScore,true);assert.equal(rec.data.statsRestored,true);assert.match(rec.detail,/Touchdown nullified/);
  const h=api.history(c).at(-1);assert.equal(h.nullifiedScore,true);assert.equal(h.statsRestored,true);assert.equal(h.clockRestored,true);assert.ok(h.statsRestoredCount>=6);
- // Duplicate accept / dead ticks are idempotent: no extra score, reform or record.
  const count=records.length;
- assert.equal(api.resolveLive(c,true),null);assert.equal(api.liveTick(c,()=>0.99),null);assert.equal(reforms(),1);assert.equal(records.length,count);
+ assert.equal(api.resolveLive(c,true),null);assert.equal(api.liveTick(c,()=>0.99,400),null);assert.equal(reforms(),1);assert.equal(records.length,count);
  assert.deepEqual(c.gmlteam_score,[7,3]);assert.equal(qb.gmlpmap.stat_yards,100);
 });
 
 test('clean snaps do not read player stat maps; a flagged snap snapshots them once',()=>{
  let reads=0;
- const player={gmlpmap:{stat_attempts:5,stat_complete:4}};
  const ds={
   ds_map_exists:(m,k)=>{reads++;return Object.prototype.hasOwnProperty.call(m,k);},
   ds_map_find_value:(m,k)=>{reads++;return m[k];},
   ds_map_set:(m,k,v)=>{m[k]=v;},
   ds_map_delete:(m,k)=>{delete m[k];}
  };
- const {api,c,ids}=liveBoot({controller:{gmlsnaps:1},root:{YYASSET_REF:id=>id,GetWithArray:key=>key===0x6c?[player]:[],...ds}});
- assert.equal(api.liveTick(c,()=>0.99),null);
- assert.equal(reads,0); // clean snap: no stat map reads at all
- c.gmlsnaps=2;
- const flag=api.liveTick(c,()=>0);
+ const clean=eventBoot({root:ds});only(clean.api,clean.settings,['offensive-holding']);
+ assert.equal(clean.api.liveTick(clean.c,()=>0.999,0),null);
+ assert.equal(clean.api.liveTick(clean.c,()=>0.999,200),null);
+ assert.equal(reads,0); // no flag: stat maps were never read
+ reads=0;
+ const flagged=eventBoot({root:ds});only(flagged.api,flagged.settings,['offensive-holding']);
+ flagged.dl[0].x=flagged.ol[0].x+16;flagged.dl[0].y=flagged.ol[0].y;
+ assert.equal(flagged.api.liveTick(flagged.c,()=>0,0),null);
+ const flag=flagged.api.liveTick(flagged.c,()=>0,200);
  assert.ok(flag);assert.equal(flag.id,'offensive-holding');assert.ok(reads>0); // captured only when the flag is thrown
  const after=reads;
- assert.equal(api.liveTick(c,()=>0),null);assert.equal(reads,after); // no second roll or snapshot on the same snap
- assert.ok(ids.get('rbe-live-flag'));
+ assert.equal(flagged.api.liveTick(flagged.c,()=>0,300),null);assert.equal(reads,after); // no second roll or snapshot on the same snap
+ assert.ok(flagged.ids.get('rbe-live-flag'));
 });
 
 test('end-of-run and pass-interference spot enforcement use actual play spots when the whistle blows',()=>{
@@ -476,30 +583,43 @@ test('end-of-run and pass-interference spot enforcement use actual play spots wh
  assert.equal(face.spot,20);assert.equal(face.yards,45);assert.equal(face.halfDistance,false);assert.equal(face.firstDown,true);
  const behind=api.enforceLive('face-mask',{spot:-25,down:2,distance:10,possession:0},{endSpot:-40});
  assert.equal(behind.spot,-10);assert.equal(behind.yards,15);
- // Live DPI uses the tracked throw target as the foul spot, not just 15 yards.
- const {api:a2,c,ball,ids,reforms}=liveBoot({controller:{gmlsnaps:7}});
- let calls=0;const rng=()=>{calls++;return calls===1?0.99:calls===2?0.025:0.99;};
- c.gmlsnaps=7;
- const event=a2.liveTick(c,rng);
- assert.ok(event);assert.equal(event.id,'defensive-pass-interference');assert.equal(event.spot,-10); // pre-whistle fallback is previous spot + 15
- Object.assign(ball,{gmlstate:3,gmlholder:-4,gmlxthrow:1400,gmlythrow:300}); // target at +5 yard line
- assert.equal(a2.liveTick(c,rng),null);
- Object.assign(ball,{gmlstate:4,gmlholder:-4,gmlxdead:1400,gmlydead:300,gmlis_dead:true});
- const dead=a2.liveTick(c,rng);
- assert.equal(dead.id,'defensive-pass-interference');assert.equal(dead.spot,5);assert.equal(dead.yards,30);assert.equal(dead.down,1);assert.equal(dead.distance,10);
- assert.ok(ids.get('rbe-penalty-decision'));
- ids.get('rbe-penalty-accept').onclick();
- assert.equal(c.gmlscrimmage,5);assert.equal(c.gmldown,1);assert.equal(c.gmlyards,10);assert.equal(reforms(),1);
- assert.equal(a2.history(c).at(-1).spot,5);
+ // Live DPI uses the actual contact spot while the catchable pass is airborne,
+ // and that spot survives the dead-ball refresh and penalty acceptance.
+ const env=eventBoot();only(env.api,env.settings,['defensive-pass-interference']);
+ setFlight(env.ball);
+ const event=env.api.liveTick(env.c,()=>0,100);
+ assert.ok(event);assert.equal(event.id,'defensive-pass-interference');
+ const spot=(1088-1300)/20; // CB1 contact spot
+ assert.ok(Math.abs(event.spot-spot)<1e-9);assert.equal(event.firstDown,true);assert.equal(event.automaticFirstDown,true);
+ assert.ok(Math.abs(event.yards-(spot+25))<1e-9);
+ Object.assign(env.ball,{gmlstate:4,gmlholder:-4,gmlxdead:1400,gmlydead:200,gmlis_dead:true});
+ const dead=env.api.liveTick(env.c,()=>0.99,300);
+ assert.ok(dead);assert.equal(dead.id,'defensive-pass-interference');assert.ok(Math.abs(dead.spot-spot)<1e-9);
+ assert.equal(dead.down,1);assert.equal(dead.distance,10);assert.ok(env.ids.get('rbe-penalty-decision'));
+ env.ids.get('rbe-penalty-accept').onclick();
+ assert.ok(Math.abs(env.c.gmlscrimmage-spot)<1e-9);assert.equal(env.c.gmldown,1);assert.equal(env.c.gmlyards,10);assert.equal(env.reforms(),1);
+ assert.ok(Math.abs(env.api.history(env.c).at(-1).spot-spot)<1e-9);
+ // Post-play face mask at the end of a run uses the actual dead-ball spot.
+ const fm=eventBoot();only(fm.api,fm.settings,['face-mask']);
+ fm.dl[0].x=800;fm.dl[0].y=300; // defender in contact with the QB ball carrier
+ assert.equal(fm.api.liveTick(fm.c,()=>0,0),null);
+ Object.assign(fm.ball,{gmlstate:4,gmlholder:fm.qb.id,gmlxdead:1400,gmlydead:300});
+ const faceEv=fm.api.liveTick(fm.c,()=>0,300);
+ assert.ok(faceEv);assert.equal(faceEv.id,'face-mask');assert.equal(faceEv.postPlay,true);
+ assert.equal(faceEv.spot,20);assert.equal(faceEv.yards,45);assert.equal(faceEv.firstDown,true);
+ fm.ids.get('rbe-penalty-accept').onclick();
+ assert.equal(fm.c.gmlscrimmage,20);assert.equal(fm.c.gmldown,1);assert.equal(fm.c.gmlyards,10);assert.equal(fm.reforms(),1);
+ assert.equal(fm.api.history(fm.c).at(-1).spot,20);
 });
 
 test('pre-snap and recorded fouls throw a field flag first, then clear the banner when the card appears',()=>{
- const env=liveBoot();
+ const env=eventBoot({ball:{gmlstate:0}});
  const timers=[];let next=1;
  env.root.setTimeout=(fn,ms)=>{const id=next++;timers.push({id,fn,ms,cleared:false});return id;};
  env.root.clearTimeout=id=>{const t=timers.find(x=>x.id===id);if(t)t.cleared=true;};
  const run=ms=>{for(const t of timers.slice().sort((a,b)=>a.ms-b.ms)){if(!t.cleared&&t.ms<=ms){t.cleared=true;t.fn();}}};
- env.api.beforeSnap(false,{cont:env.c},()=>0);
+ settlePreSnap(env);env.ol[0].x+=14;
+ const pre=env.api.liveTick(env.c,()=>0,900);assert.ok(pre);assert.equal(pre.id,'false-start');
  const flag=env.ids.get('rbe-live-flag');assert.ok(flag);assert.ok(flag.children.some(e=>e.className==='ref official'));
  const card=env.ids.get('rbe-live-penalty');assert.ok(card);assert.equal(card.className,'after-flag');
  run(1100);assert.equal(env.ids.get('rbe-live-flag'),undefined);assert.ok(env.ids.get('rbe-live-penalty'));
@@ -535,34 +655,39 @@ function specialConfig(api,settings,target,extra={}){
  settings.set({enabled:true,frequency:100,league:'nfl',realisticRules:true,sliders,...extra});
 }
 
-test('CPU possession pre-snap snaps enforce once and never start the human play clock',()=>{
- const {api,c,records}=boot({controller:{gmlpossession:1,gmlhuman_team:0}});
- assert.equal(api.beforeSnap(false,{cont:c},()=>0),false);
- assert.equal(c.gmlscrimmage,-30);assert.equal(c.gmlscrimmage,-30);assert.equal(c.gmlyards,15);assert.equal(c.gmldown,2);assert.equal(c.gmlpossession,1);
+test('CPU possession pre-snap snaps enforce once from real movement and never start the human play clock',()=>{
+ const env=eventBoot({controller:{gmlpossession:1,gmlhuman_team:0,gmlscrimmage:-25,gmlyards:10,gmldown:2},ball:{gmlstate:0}});
+ const {api,c,records}=env;
+ assert.equal(settlePreSnap(env),null);
+ env.ol[0].x+=14;
+ const ev=api.liveTick(c,()=>0,900);
+ assert.ok(ev);assert.equal(ev.id,'false-start');
+ assert.equal(c.gmlscrimmage,-30);assert.equal(c.gmlyards,15);assert.equal(c.gmldown,2);assert.equal(c.gmlpossession,1);
  assert.equal(records.length,1);assert.equal(records[0].kind,'penalty');assert.equal(api.history(c).at(-1).id,'false-start');
  assert.equal(api.tick(0),null);assert.equal(api.clockStatus(c),null);
- api.beforeSnap(false,{cont:c},()=>0);assert.equal(c.gmlscrimmage,-30);assert.equal(records.length,1);
+ assert.equal(api.liveTick(c,()=>0,1000),null);assert.equal(c.gmlscrimmage,-30);assert.equal(records.length,1);
 });
 
 test('CPU possession live fouls auto-accept atomically without a prompt or a second roll',()=>{
- const {api,c,ball,ids,records,reforms}=liveBoot({controller:{gmlpossession:1,gmlhuman_team:0,gmlsnaps:8},ball:{gmlstate:2}});
- c.gmlteam_score=[7,10];
- let calls=0;const rng=()=>{calls++;return 0;};
- const event=api.liveTick(c,rng);
- assert.ok(event);assert.equal(event.id,'offensive-holding');assert.equal(event.side,1);assert.equal(calls,2);
+ const env=eventBoot({controller:{gmlpossession:1,gmlhuman_team:0,gmlteam_score:[7,10],gmldown:2,gmlyards:10,gmlscrimmage:-25,gmlsnaps:8}});
+ const {api,c,ball,ids,records,reforms}=env;only(api,env.settings,['offensive-holding']);
+ env.dl[0].x=env.ol[0].x+16;env.dl[0].y=env.ol[0].y;
+ assert.equal(api.liveTick(c,()=>0,0),null);
+ const event=api.liveTick(c,()=>0,200);
+ assert.ok(event);assert.equal(event.id,'offensive-holding');assert.equal(event.side,1);
  assert.equal(ids.get('rbe-penalty-decision'),undefined);
  // Simulate the native CPU play result before the dead-ball tick.
  c.gmlteam_score=[7,16];c.gmlminutes=3;c.gmlseconds=10;ball.gmlstate=4;
- const callsBefore=calls;
- const resolved=api.liveTick(c,rng);
- assert.ok(resolved);assert.equal(calls,callsBefore); // no second roll for the same snap
+ const flagEl=ids.get('rbe-live-flag');assert.ok(flagEl);
+ const resolved=api.liveTick(c,()=>0.99,300);
+ assert.ok(resolved);assert.equal(resolved.id,'offensive-holding');
  assert.equal(reforms(),1);assert.equal(c.gmlscrimmage,-35);assert.equal(c.gmlyards,20);assert.equal(c.gmldown,2);assert.equal(c.gmlpossession,1);
  assert.deepEqual(c.gmlteam_score,[7,10]);assert.equal(c.gmlminutes,4);assert.equal(c.gmlseconds,30);
  assert.equal(ids.get('rbe-penalty-decision'),undefined);assert.equal(api.livePending(c),false);
  const rec=records.at(-1);assert.equal(rec.kind,'penalty');assert.equal(rec.data.accepted,true);assert.equal(rec.data.automatic,true);assert.equal(rec.data.nullifiedScore,true);
  const count=records.length;
- assert.equal(api.liveTick(c,rng),null);assert.equal(api.resolveLive(c,true),null);
- assert.equal(calls,callsBefore);assert.equal(reforms(),1);assert.equal(records.length,count);
+ assert.equal(api.liveTick(c,()=>0.99,400),null);assert.equal(api.resolveLive(c,true),null);
+ assert.equal(reforms(),1);assert.equal(records.length,count);
 });
 
 test('live punt special-teams draw enforces roughing the kicker once and cleans up the punt before setup',()=>{
@@ -721,17 +846,22 @@ test('special-teams resolver checks support before rolling or native cleanup',()
  assert.equal(res.handled,false);assert.equal(res.rolled,false);assert.equal(calls,0);assert.equal(cleaned,0);assert.equal(b.c.gmlscrimmage,-25);
 });
 
-test('CPU live reform failure clears pending state so the next snap can roll once',()=>{
- const {api,c,root,ball,ids,records}=liveBoot({controller:{gmlpossession:1,gmlhuman_team:0,gmlsnaps:30},ball:{gmlstate:2}});
- let calls=0;const rng=()=>{calls++;return 0;};
- let event=api.liveTick(c,rng);assert.ok(event);assert.equal(calls,2);
+test('CPU live reform failure clears pending state so the next snap can flag once again',()=>{
+ const env=eventBoot({controller:{gmlpossession:1,gmlhuman_team:0,gmlsnaps:30}});
+ const {api,c,root,ball,ids,records}=env;only(api,env.settings,['offensive-holding']);
+ env.dl[0].x=env.ol[0].x+16;env.dl[0].y=env.ol[0].y;
+ assert.equal(api.liveTick(c,()=>0,0),null);
+ let event=api.liveTick(c,()=>0,200);assert.ok(event);assert.equal(event.id,'offensive-holding');
  const setup=root.gml_Script_s_set_up_play;root.gml_Script_s_set_up_play=()=>{throw new Error('setup failed');};
  ball.gmlstate=4;
- assert.ok(api.liveTick(c,rng)); // automatic attempt fails: no prompt, state cleared
+ assert.ok(api.liveTick(c,()=>0.99,300)); // automatic attempt fails: no prompt, state cleared
  assert.equal(api.livePending(c),false);assert.equal(ids.get('rbe-penalty-decision'),undefined);assert.equal(records.length,0);
  root.gml_Script_s_set_up_play=setup;
- c.gmlsnaps=31;c.gmlscrimmage=-30;c.gmldown=2;c.gmlyards=10;c.gmlteam_score=[7,3];c.gmlminutes=4;c.gmlseconds=30;ball.gmlstate=2;
- const next=api.liveTick(c,rng);assert.ok(next);assert.equal(next.id,'offensive-holding');assert.equal(calls,4);assert.equal(api.livePending(c),true);
+ c.gmlsnaps=31;c.gmlteam_score=[7,3];c.gmlminutes=4;c.gmlseconds=30;
+ Object.assign(ball,{gmlstate:5,gmlholder:env.qb.id});
+ const next=api.liveTick(c,()=>0,500);assert.equal(next,null); // first contact sample on the new snap
+ const flagged=api.liveTick(c,()=>0,700);assert.ok(flagged);assert.equal(flagged.id,'offensive-holding');
+ assert.equal(api.livePending(c),true);
 });
 
 test('special teams can draw common personal fouls on returns',()=>{
@@ -755,4 +885,210 @@ test('live special-teams patch markers and kickoff OOB bridge are present in the
  assert.match(core,/rbKickBallState !== 8 && rbKickBallState !== 20/);
  assert.match(punt,/kind:'punt'/);assert.match(punt,/rbFairCatch && !tx.rbFairCatchDone/);
  assert.match(kick,/recordSpecialTeamsFoul\('kickoff-out-of-bounds'/);
+});
+
+test('OPI requires a real push-off: a receiver running into a stationary defender is not flagged',()=>{
+ const setup=()=>{const env=eventBoot();only(env.api,env.settings,['offensive-pass-interference']);env.wr.x=1090;env.wr.y=200;env.db.x=1100;env.db.y=200;setFlight(env.ball,{x:980,y:239});return env;};
+ // First flight tick records the receiver and defender positions.
+ const still=setup();assert.equal(still.api.liveTick(still.c,()=>0,100),null);
+ still.wr.x=1098; // receiver runs into a stationary defender
+ assert.equal(still.api.liveTick(still.c,()=>0,130),null);
+ // The same contact is OPI only when the defender is pushed away from the receiver.
+ const push=setup();assert.equal(push.api.liveTick(push.c,()=>0,100),null);
+ push.wr.x=1098;push.db.x=1110;
+ const ev=push.api.liveTick(push.c,()=>0,130);
+ assert.ok(ev);assert.equal(ev.id,'offensive-pass-interference');assert.equal(ev.pushOff,true);
+});
+test('DPI regression: never before a legal forward pass, only while a catchable pass is airborne',()=>{
+ // 1. Pre-snap formations and play selection: no live state, no DPI.
+ const pre=eventBoot({ball:{gmlstate:0}});only(pre.api,pre.settings,['defensive-pass-interference']);
+ for(const at of [0,500,600,700])assert.equal(pre.api.liveTick(pre.c,()=>0,at),null);
+ assert.equal(pre.records.length,0);assert.equal(pre.ids.get('rbe-live-flag'),undefined);
+ // 2. Quarterback dropback before the throw, with the defender draped on the receiver.
+ const drop=eventBoot();only(drop.api,drop.settings,['defensive-pass-interference']);
+ for(const at of [0,200,400])assert.equal(drop.api.liveTick(drop.c,()=>0,at),null);
+ assert.equal(drop.api.history(drop.c).length,0);
+ // 3. Handoff / running play: defender contact with a receiver is not DPI.
+ const run=eventBoot();only(run.api,run.settings,['defensive-pass-interference']);
+ Object.assign(run.ball,{gmlstate:5,gmlholder:run.rb.id});
+ for(const at of [0,200,400])assert.equal(run.api.liveTick(run.c,()=>0,at),null);
+ // 4. Sack / dead-ball situation: no DPI.
+ const sack=eventBoot();only(sack.api,sack.settings,['defensive-pass-interference']);
+ sack.api.liveTick(sack.c,()=>0,0);
+ Object.assign(sack.ball,{gmlstate:4,gmlholder:sack.qb.id,gmlxdead:780,gmlydead:300});
+ assert.equal(sack.api.liveTick(sack.c,()=>0,300),null);
+ // 5. Release beyond the line of scrimmage is not a legal forward pass.
+ const illegal=eventBoot();only(illegal.api,illegal.settings,['defensive-pass-interference']);
+ setFlight(illegal.ball,{gmlxthrow:850});
+ assert.equal(illegal.api.liveTick(illegal.c,()=>0,100),null);
+ // The illegal pass itself is detected as its own event when enabled.
+ const ip=eventBoot();only(ip.api,ip.settings,['illegal-forward-pass']);
+ setFlight(ip.ball,{gmlxthrow:850});
+ const ipEv=ip.api.liveTick(ip.c,()=>0,100);
+ assert.ok(ipEv);assert.equal(ipEv.id,'illegal-forward-pass');assert.equal(ipEv.lossOfDown,true);assert.equal(ipEv.spot,-30);assert.equal(ipEv.down,3);
+ // 6. An airborne pass whose trajectory cannot reach any eligible receiver is uncatchable.
+ const air=eventBoot();only(air.api,air.settings,['defensive-pass-interference']);
+ setFlight(air.ball,{gmldirec:90,x:980,y:400});
+ assert.equal(air.api.liveTick(air.c,()=>0,100),null);
+ // 7. Legal coverage: defender playing the ball is not interference.
+ const legal=eventBoot();only(legal.api,legal.settings,['defensive-pass-interference']);
+ legal.db.x=980;legal.db.y=239;setFlight(legal.ball);
+ assert.equal(legal.api.liveTick(legal.c,()=>0,100),null);
+ // 8. Legal forward pass, ball airborne, catchable, defender restricting receiver -> DPI.
+ const hit=eventBoot();only(hit.api,hit.settings,['defensive-pass-interference']);
+ setFlight(hit.ball);
+ const ev=hit.api.liveTick(hit.c,()=>0,100);
+ assert.ok(ev);assert.equal(ev.id,'defensive-pass-interference');assert.equal(ev.offensive,false);
+ assert.equal(ev.catchable,true);assert.equal(ev.restrictedReceiver,3);assert.equal(ev.automaticFirstDown,true);
+ assert.equal(hit.records.length,0);assert.ok(hit.ids.get('rbe-live-flag')); // pending decision, recorded on resolution
+ // 9. Weighted draw miss and frequency 0 suppress the call even on real contact.
+ const miss=eventBoot();only(miss.api,miss.settings,['defensive-pass-interference']);setFlight(miss.ball);
+ assert.equal(miss.api.liveTick(miss.c,()=>0.999,100),null);
+ const zero=eventBoot();only(zero.api,zero.settings,['defensive-pass-interference']);
+ zero.settings.set({frequency:0});setFlight(zero.ball);
+ assert.equal(zero.api.liveTick(zero.c,()=>0,100),null);
+ // 10. League rule: high school DPI is 15 yards from the previous spot with no automatic first down.
+ const hs=eventBoot({controller:{gmlyards:20}});only(hs.api,hs.settings,['defensive-pass-interference'],{league:'highschool',eraYear:2024});
+ setFlight(hs.ball);
+ const hsEv=hs.api.liveTick(hs.c,()=>0,100);
+ assert.ok(hsEv);assert.equal(hsEv.id,'defensive-pass-interference');assert.equal(hsEv.yards,15);assert.equal(hsEv.spot,-10);
+ assert.equal(hsEv.automaticFirstDown,false);assert.equal(hsEv.firstDown,false);assert.equal(hsEv.down,2);assert.equal(hsEv.distance,5);
+ // 11. Pass interference must be evaluated against a legal throw while the
+ // ball is still in flight; after the catch (holder changes) it cannot start.
+ const caught=eventBoot();only(caught.api,caught.settings,['defensive-pass-interference']);
+ caught.api.liveTick(caught.c,()=>0,50); // pre-throw dropback, no contact rule enabled
+ setFlight(caught.ball);
+ Object.assign(caught.ball,{gmlstate:5,gmlholder:caught.wr.id,gmlxdead:1100,gmlydead:200});
+ assert.equal(caught.api.liveTick(caught.c,()=>0,200),null);
+});
+
+test('pre-snap audit: alignment, movement and player-count fouls come from real formation state',()=>{
+ const setup=(ball={gmlstate:0})=>eventBoot({ball});
+ // Offside: defender lined up inside the neutral zone before the snap.
+ let env=setup();env.dl[0].x=808;
+ let ev=settlePreSnap(env);assert.ok(ev);assert.equal(ev.id,'offside');assert.equal(ev.spot,-20);assert.equal(ev.yards,5);assert.equal(ev.firstDown,false);
+ // Neutral zone infraction: defender onside at the ready, then jumps forward.
+ env=setup();env.dl[0].x=820;assert.equal(settlePreSnap(env),null);env.dl[0].x=808;
+ ev=env.api.liveTick(env.c,()=>0,900);assert.ok(ev);assert.equal(ev.id,'neutral-zone-infractions');assert.equal(ev.spot,-20);assert.equal(ev.yards,5);
+ // Encroachment: defender crosses the line before the snap.
+ env=setup();env.dl[0].x=780;
+ ev=settlePreSnap(env);assert.ok(ev);assert.equal(ev.id,'encroachment');assert.equal(ev.spot,-20);assert.equal(ev.yards,5);
+ // Illegal formation: fewer than seven offensive players on the line.
+ env=setup();env.wr2.x=740;env.te.x=740;
+ ev=settlePreSnap(env);assert.ok(ev);assert.equal(ev.id,'illegal-formation');assert.equal(ev.spot,-30);assert.equal(ev.yards,5);
+ // Illegal shift: two offensive players moving together after the ready signal.
+ env=setup();assert.equal(settlePreSnap(env),null);env.rb.y+=20;env.te.y+=20;
+ ev=env.api.liveTick(env.c,()=>0,900);assert.ok(ev);assert.equal(ev.id,'illegal-shift');assert.equal(ev.spot,-30);
+ // Illegal motion: one back moving forward while already in motion.
+ env=setup();assert.equal(settlePreSnap(env),null);env.wr2.x+=6;env.wr2.y+=20;
+ ev=env.api.liveTick(env.c,()=>0,900);assert.ok(ev);assert.equal(ev.id,'illegal-motion');assert.equal(ev.spot,-30);
+ // Too many players: 12 on offense or 12 on defense.
+ env=setup();env.off.push({id:90,gmlposition:4,x:760,y:300,gmloffense:true,gmlpmap:{}});
+ ev=settlePreSnap(env);assert.ok(ev);assert.equal(ev.id,'too-many-players');assert.equal(ev.offensive,true);assert.equal(ev.spot,-30);
+ env=setup();for(let i=0;i<3;i++)env.def.push({id:91+i,gmlposition:7,x:900+i*10,y:300+i*15,gmloffense:0,gmlpmap:{}});
+ ev=settlePreSnap(env);assert.ok(ev);assert.equal(ev.id,'too-many-players');assert.equal(ev.offensive,false);assert.equal(ev.spot,-20);assert.equal(ev.firstDown,true);
+ // A clean legal formation produces no pre-snap flag at all.
+ env=setup();assert.equal(settlePreSnap(env),null);assert.equal(env.api.liveTick(env.c,()=>0,900),null);assert.equal(env.api.liveTick(env.c,()=>0,1000),null);assert.equal(env.records.length,0);
+});
+
+test('formation transition does not call offside while players animate back into alignment',()=>{
+ const env=eventBoot({ball:{gmlstate:0}});only(env.api,env.settings,['offside','encroachment','neutral-zone-infractions']);
+ // Previous play ends with a defender near the new line of scrimmage. The
+ // native formation then moves him back to his legal alignment over ~0.4s.
+ for(let t=0;t<=760;t+=16){env.dl[0].x=Math.max(808,Math.min(830,808+Math.max(0,t-430)*0.066));env.api.liveTick(env.c,()=>0,t);}
+ for(let t=780;t<=1300;t+=20){env.dl[0].x=830;env.api.liveTick(env.c,()=>0,t);}
+ assert.equal(env.records.length,0,'transitional near-LOS positioning must not be offside');
+ assert.equal(env.api.history(env.c).length,0);
+ // Once settled, a real defender jump into the neutral zone is still called.
+ env.dl[0].x=808;
+ const ev=env.api.liveTick(env.c,()=>0,1320);
+ assert.ok(ev);assert.equal(ev.id,'neutral-zone-infractions');
+});
+test('live penalty audit: holding, illegal contact, roughing the passer and post-play fouls need contact events',()=>{
+ // Defensive holding within five yards before the throw.
+ let env=eventBoot();only(env.api,env.settings,['defensive-holding']);
+ env.wr.x=870;env.db.x=862;env.db.y=200;
+ assert.equal(env.api.liveTick(env.c,()=>0,0),null);
+ let ev=env.api.liveTick(env.c,()=>0,200);assert.ok(ev);assert.equal(ev.id,'defensive-holding');assert.equal(ev.offensive,false);
+ assert.equal(ev.automaticFirstDown,true);assert.equal(ev.spot,-20);assert.equal(ev.down,1);
+ // Illegal contact beyond five yards before the throw.
+ env=eventBoot();only(env.api,env.settings,['illegal-contact']);
+ assert.equal(env.api.liveTick(env.c,()=>0,0),null);
+ ev=env.api.liveTick(env.c,()=>0,200);assert.ok(ev);assert.equal(ev.id,'illegal-contact');assert.equal(ev.spot,-20);assert.equal(ev.firstDown,true);
+ // No contact (defender well off the receiver) -> no defensive holding or illegal contact.
+ env=eventBoot();only(env.api,env.settings,['defensive-holding','illegal-contact']);
+ env.db.x=1350;env.db.y=420;
+ for(const at of [0,200,400])assert.equal(env.api.liveTick(env.c,()=>0,at),null);
+ // Roughing the passer: defender in contact with the QB as the legal pass is released.
+ env=eventBoot();only(env.api,env.settings,['roughing-the-passer']);
+ env.dl[0].x=800;env.dl[0].y=300;setFlight(env.ball);
+ ev=env.api.liveTick(env.c,()=>0,100);assert.ok(ev);assert.equal(ev.id,'roughing-the-passer');assert.equal(ev.hitAfterThrow,true);
+ assert.equal(ev.automaticFirstDown,true);assert.equal(ev.spot,-10);assert.equal(ev.yards,15);
+ // Roughing is not called when no defender is near the passer.
+ env=eventBoot();only(env.api,env.settings,['roughing-the-passer']);setFlight(env.ball);
+ assert.equal(env.api.liveTick(env.c,()=>0,100),null);
+ // Post-play unnecessary roughness / late hit requires a tackle with a defender in contact.
+ env=eventBoot();only(env.api,env.settings,['unnecessary-roughness']);
+ env.dl[0].x=800;env.dl[0].y=300;
+ env.api.liveTick(env.c,()=>0,0);
+ Object.assign(env.ball,{gmlstate:4,gmlholder:env.qb.id,gmlxdead:1400,gmlydead:300});
+ ev=env.api.liveTick(env.c,()=>0,300);assert.ok(ev);assert.equal(ev.id,'unnecessary-roughness');assert.equal(ev.postPlay,true);assert.equal(ev.subtype,'late-hit');
+ assert.equal(env.api.history(env.c).length,0); // pending decision, not enforced yet
+ // No tackle contact -> no post-play roughness.
+ env=eventBoot();only(env.api,env.settings,['unnecessary-roughness']);
+ env.api.liveTick(env.c,()=>0,0);
+ Object.assign(env.ball,{gmlstate:4,gmlholder:env.qb.id,gmlxdead:1400,gmlydead:300});
+ assert.equal(env.api.liveTick(env.c,()=>0,300),null);
+ // Unsportsmanlike conduct after a score is its own post-play event.
+ env=eventBoot();only(env.api,env.settings,['unsportsmanlike-conduct']);
+ env.api.liveTick(env.c,()=>0,0);
+ env.c.gmlteam_score=[14,3];env.ball.gmlstate=4;
+ ev=env.api.liveTick(env.c,()=>0,300);assert.ok(ev);assert.equal(ev.id,'unsportsmanlike-conduct');assert.equal(ev.postPlay,true);assert.equal(ev.offensive,true);
+});
+
+test('an unresolved penalty never carries into an unrelated next play',()=>{
+ const env=eventBoot();const {api,c,ball,ids,records}=env;only(api,env.settings,['offensive-holding']);
+ env.dl[0].x=env.ol[0].x+16;env.dl[0].y=env.ol[0].y;
+ api.liveTick(c,()=>0,0);
+ const old=api.liveTick(c,()=>0,200);assert.ok(old);assert.equal(old.id,'offensive-holding');
+ assert.equal(api.livePending(c),true);assert.ok(ids.get('rbe-live-flag'));
+ // Next play begins with a fresh formation (pre-snap): the pending flag,
+ // prompt and live state are discarded rather than carried over.
+ c.gmlsnaps=2;c.gmlscrimmage=-25;c.gmldown=2;c.gmlyards=10;ball.gmlstate=0;ball.gmlholder=-4;
+ assert.equal(api.liveTick(c,()=>0,1000),null);
+ assert.equal(api.livePending(c),false);assert.equal(ids.get('rbe-live-flag'),undefined);assert.equal(ids.get('rbe-penalty-decision'),undefined);
+ assert.equal(api.resolveLive(c,true),null);assert.equal(records.length,0);assert.equal(api.history(c).length,0);
+ // The new play is clean (no contact) and cannot inherit the old holding foul.
+ env.dl[0].x=830;env.dl[0].y=240;ball.gmlstate=5;ball.gmlholder=env.qb.id;
+ assert.equal(api.liveTick(c,()=>0,1100),null);assert.equal(api.liveTick(c,()=>0,1300),null);
+ // A real new-play DPI event is reported as DPI, never as the old holding flag.
+ only(api,env.settings,['defensive-pass-interference']);env.dl[0].x=800;env.dl[0].y=300; // move DL off the receiver
+ setFlight(ball);
+ const next=api.liveTick(c,()=>0,1400);assert.ok(next);assert.equal(next.id,'defensive-pass-interference');
+ assert.equal(next.offensive,false);assert.equal(next.id==='offensive-holding',false);
+});
+
+test('drive-left mirror: pre-snap and DPI geometry follow gmldrivedir=-1',()=>{
+ const mirror=env=>{for(const p of env.off.concat(env.def))p.x=2600-Number(p.x);env.c.gmldrivedir=-1;return env;};
+ // Mirrored roster keeps seven on the line and all defenders legally onside.
+ const os=mirror(eventBoot({ball:{gmlstate:0}}));only(os.api,os.settings,['offside']);
+ os.dl[0].x=1792; // 8 yards off the mirrored line of scrimmage at world x=1800
+ const oev=settlePreSnap(os);assert.ok(oev);assert.equal(oev.id,'offside');
+ // False start moving toward the line (left) on a left-going drive.
+ const fs=mirror(eventBoot({ball:{gmlstate:0}}));only(fs.api,fs.settings,['false-start']);
+ assert.equal(settlePreSnap(fs),null);fs.ol[0].x-=14;
+ const fev=fs.api.liveTick(fs.c,()=>0,900);assert.ok(fev);assert.equal(fev.id,'false-start');
+ // Dropback before the throw never calls DPI, even with tight contact.
+ const drop=mirror(eventBoot());only(drop.api,drop.settings,['defensive-pass-interference']);
+ drop.db.x=1512;drop.wr.x=1500;for(const at of [0,200,400])assert.equal(drop.api.liveTick(drop.c,()=>0,at),null);
+ // Legal left-going forward pass: release point 1810 is behind LOS 1800,
+ // trajectory reaches the mirrored target and contact spot is downfield.
+ const env=mirror(eventBoot());only(env.api,env.settings,['defensive-pass-interference']);
+ Object.assign(env.ball,{gmlstate:3,gmlholder:-4,gmlxthrow:1810,gmlythrow:300,gmlvelocity:25,gmldirec:-162,gmlheight:10,x:1620,y:239});
+ const ev=env.api.liveTick(env.c,()=>0,100);
+ assert.ok(ev);assert.equal(ev.id,'defensive-pass-interference');assert.equal(ev.offensive,false);
+ assert.equal(ev.catchable,true);assert.equal(ev.automaticFirstDown,true);
+ assert.ok(Math.abs(ev.foulSpot-(-10.6))<0.01,'foul spot must be the mirrored contact spot, got '+ev.foulSpot);
+ assert.ok(Math.abs(ev.spot-(-10.6))<0.05,'enforced spot must move toward the defense goal line, got '+ev.spot);
+ assert.ok(ev.yards>13&&ev.yards<16,'spot foul distance follows the contact spot, got '+ev.yards);
 });

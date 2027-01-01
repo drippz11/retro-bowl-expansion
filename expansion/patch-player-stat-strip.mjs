@@ -36,7 +36,24 @@ s=s.replace(playerDraw,playerDraw+`
   var rbFootDrawn=false,rbFieldIndicators=false;
   try {
     var rbAs=window.RBUAbilitySettings?.get?.();
-    if (_inst.gmlpmap!=null && rbAs?.indicators!==false && rbAs?.enabled!==false && window.RBC27 && !window.RBC27.online?.() && (!(window.RBEPracticeMode?.active?.() || window.RBC27CareerStart?.practice?.()) || rbAs?.practiceAbilities===true)) {
+    // Foot markers belong to a live snap only. Hide them at the whistle, on
+    // dead/turnover states and for dead or removed players so no stale symbol
+    // is left behind after a tackle, substitution or possession change.
+    var rbMarkerLive=false,rbMarkerOnField=false,rbMarkerState=0;
+    try {
+      if(_inst.gmldead!==true && Number(_inst.gmldead)!==1 && _inst.gmlpmap!=null && _inst.gmlpmap!==-4 && _inst.visible!==false){
+        rbMarkerOnField=true;
+        var rbMarkerCont=yyInst(_inst,(typeof _other!=='undefined'?_other:undefined),YYASSET_REF(0x00000069));
+        rbMarkerState=rbMarkerCont?Number(rbMarkerCont.gmlstate):0;
+        var rbMarkerBalls=GetWithArray(global.gmlmaster_ball),rbMarkerBall=null;
+        for(var rbMbi in rbMarkerBalls){var rbMbb=rbMarkerBalls[rbMbi];if(rbMbb){rbMarkerBall=rbMbb;break;}}
+        if(rbMarkerBall){
+          var rbMbs=Number(rbMarkerBall.gmlstate);
+          rbMarkerLive=[0,1,2,3,5,9,13,19].indexOf(rbMbs)>=0;
+        }
+      }
+    } catch (_) {}
+    if (rbMarkerOnField && rbMarkerLive && rbMarkerState===2 && rbAs?.indicators!==false && rbAs?.enabled!==false && window.RBC27 && !window.RBC27.online?.() && (!(window.RBEPracticeMode?.active?.() || window.RBC27CareerStart?.practice?.()) || rbAs?.practiceAbilities===true)) {
       rbFieldIndicators=true;
       var rbAbility=window.RBUPlayerAbilities?.nativeProfile?.(_inst);
       var rbX=rbAbility?.gamebreaker;
@@ -145,6 +162,14 @@ const awardHook='gml_Script_s_add_cv_entry_from_key(__yy__v1767, _inst, gmlpmap,
 if(s.split(awardHook).length!==2)throw Error('Season award hook changed');
 s=s.replace(awardHook,awardHook+`
   try { window.RBUTrophyRoom?.honor(__yy__v1767,gmlpmap,ds_map_find_value(gmlpmap,"award_recieved")); } catch(e){console.warn('[Awards]',e);}`);
+// Keep the native Change Play / Coverage button off eligible receivers and
+// inside the safe area on every frame (draw, hit testing and formation setup).
+for(const [fn,stop] of [['gml_Script_s_btn_audible_reposition',true],['gml_Object_obj_btn_audible_Step_0',false],['gml_Object_obj_btn_audible_Draw_64',false]]){
+ const start='function '+fn+'(_inst, _other) {';
+ if(s.split(start).length!==2)throw Error('Change Play anchor changed: '+fn);
+ s=s.replace(start,start+`
+  try { if(window.RBUPlayerStats?.placeAudible?.(_inst)){${stop?' return;':''}} } catch (_) {}`);
+}
 writeFileSync(p,s);
 
 

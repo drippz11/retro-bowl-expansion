@@ -447,7 +447,7 @@ test('injected field draw supports map zero, practice opt-in and fallback line r
  const patch=read('patch-player-stat-strip.mjs');
  const body=patch.split('s=s.replace(playerDraw,playerDraw+`')[1].split('`);')[0];
  const lines=[];let color=123,enabled=false;
- const env={_inst:{gmlpmap:0,x:100,y:80},window:{
+ const env={_inst:{gmlpmap:0,x:100,y:80},global:{gmlmaster_ball:-4},GetWithArray:()=>[{gmlstate:0}],yyInst:()=>({gmlstate:2}),YYASSET_REF:x=>x,window:{
   RBUAbilitySettings:{get:()=>({practiceAbilities:enabled})},
   RBC27:{online:()=>false},RBC27CareerStart:{practice:()=>true},
   RBUPlayerAbilities:{nativeProfile:()=>({gamebreaker:{active:true}})}

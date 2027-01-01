@@ -288,6 +288,7 @@ jobs:
           node --check expansion/expansion-player-abilities.js
           node --check expansion/expansion-xfactor-overlay.js
           node --test expansion/tests/player-abilities.test.mjs expansion/tests/player-abilities-native.test.mjs expansion/tests/player-abilities-integration.test.mjs expansion/tests/ability-system.test.mjs expansion/tests/xfactor-overlay.test.mjs
+          node --test expansion/tests/hud-layout.test.mjs
           cp expansion/expansion-player-abilities.js site/retro-bowl-ultimate/game/js/expansion-player-abilities.js
           node --check expansion/player-xp-development.js
           node --test expansion/player-xp-development.test.mjs

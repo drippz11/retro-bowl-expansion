@@ -284,7 +284,8 @@
   const year=eraYear(cfg,leagueOf(cfg));
   const rule=effectiveRule(id,RULES,cfg,year);if(!rule)return null;
   const {spot,down,distance,possession}=situation;
-  const offensive=rule.side==='offense';
+  const side=opts&&(opts.side==='offense'||opts.side==='defense')?opts.side:rule.side;
+  const offensive=side==='offense';
   const room=offensive?spot+50:50-spot;
   const yards=Math.min(rule.yards,room/2);
   const nextSpot=spot+(offensive?-yards:yards);
@@ -759,6 +760,13 @@
    return Array.isArray(a)?a:(a&&typeof a==='object'?Object.keys(a).map(k=>a[k]):[]);}catch(_){return [];}
  }
  function firstHolder(b){const list=instances(b?.gmlholder);return list[0]||null;}
+ function holderFromBall(b){
+  const h=b?.gmlholder;if(h==null||h===-4||h===false)return null;
+  if(typeof h==='object')return h;
+  const list=instances(h);if(list[0])return list[0];
+  const all=instances(assetRef(0x6c)).concat(instances(assetRef(0x6d)));
+  return all.find(p=>p&&p.id!=null&&String(p.id)===String(h))||all.find(p=>p&&Number(p.id)===Number(h))||null;
+ }
 
  // Player statistics live in each player's gmlpmap. Snapshot the active
  // players' stat keys at the snap and restore them when a penalty wipes the
@@ -801,16 +809,23 @@
  }
 
  function trackThrow(c,b,st,at){
-  if(st.throw||!b)return;
-  if(Number(b.gmlstate)!==3||Number(b.gmlholder)!==-4||Number(c.gmlkicking||0)!==0)return;
+  if(!b)return;
+  const bs=Number(b.gmlstate);
+  if(st.throw){
+   if(bs===5&&b.gmlholder!=null&&b.gmlholder!==-4){st.throw.caught=true;st.passInFlight=false;}
+   else if(bs===3&&Number(b.gmlholder)===-4){st.passInFlight=true;}
+   else if(bs!==3&&bs!==4){st.passInFlight=false;}
+   return;
+  }
+  if(bs!==3||Number(b.gmlholder)!==-4||Number(c.gmlkicking||0)!==0)return;
   const rawX=Number(b.gmlxthrow),rawY=Number(b.gmlythrow);
-  const x=Number.isFinite(rawX)?rawX:Number(b.x),y=Number.isFinite(rawY)?rawY:Number(b.y);
+  const x=Number.isFinite(rawX)&&rawX>1?rawX:Number(b.x),y=Number.isFinite(rawY)&&rawY>1?rawY:Number(b.y);
   if(!Number.isFinite(x)||!Number.isFinite(y))return;
   const dir=Number(c.gmldrivedir)===-1?-1:1;
   const lineX=1300+Number(st.previous.spot)*20*dir;
   const offense=instances(assetRef(0x6c)),defense=instances(assetRef(0x6d));
   let qb=offense.find(p=>p&&!p.gmldead&&Number(p.gmlposition)===1)||null;
-  if(!qb)qb=offense.find(p=>p&&!p.gmldead&&p.gmloffense)||null;
+  if(!qb)qb=offense.find(p=>p&&!p.gmldead&&p.gmloffense!==false)||null;
   const linemen=offense.filter(p=>p&&!p.gmldead&&Number(p.gmlposition)===5);
   const qy=qb&&Number.isFinite(Number(qb.y))?Number(qb.y):y;
   let minY=qy-60,maxY=qy+60;
@@ -819,7 +834,16 @@
   let nearest=Infinity;
   for(const d of defense){if(!d||d.gmldead||d.gmloffense)continue;const dx=Number(d.x)-x,dy=Number(d.y)-y;if(Number.isFinite(dx)&&Number.isFinite(dy))nearest=Math.min(nearest,Math.hypot(dx,dy));}
   if(!st.statsSnapshot)st.statsSnapshot=captureStats();
-  st.throw={x,y,inside:qy>=minY&&qy<=maxY,pressure:nearest<=52,lineX,dir,nearestDefender:Number.isFinite(nearest)?nearest:null,at};
+  const passNo=(Number(st.passCount)||0)+1;
+  // A legal forward pass must be released at or behind the line of scrimmage.
+  // The release point is the native gmlxthrow/gmlythrow position.
+  const legal=(x-lineX)*dir<=2;
+  st.throw={x,y,releaseX:x,releaseY:y,inside:qy>=minY&&qy<=maxY,pressure:nearest<=52,lineX,dir,nearestDefender:Number.isFinite(nearest)?nearest:null,at,legal,passNo,caught:false};
+  st.passCount=passNo;
+  if(legal){
+   st.pass={released:true,legal:true,releaseX:x,releaseY:y,lineX,dir,at,passNo,caught:false};
+   st.passInFlight=true;st.passTarget=null;st.dpiRolled=false;st.opiRolled=false;st.rtpRolled=false;st.ineligibleRolled=false;st.lastWr=null;st.lastDefs=null;
+  }
  }
  function deadSpot(c,st,b){
   const dir=st?.dir||1;
@@ -830,21 +854,31 @@
   return null;
  }
  function foulSpotFor(st){
-  const t=st?.throw,s=st?.previous;if(!t||!s||!Number.isFinite(Number(t.x)))return null;
-  const dir=st.dir||1;return clamp((Number(t.x)-1300)/(20*dir),s.spot,49);
+  const s=st?.previous;if(!s)return null;
+  const dir=st?.dir||1;
+  // Prefer the actual pass target; gmlxthrow is the release point, not the target.
+  const target=st?.passTarget||st?.event?.restrictedReceiver;
+  if(target&&typeof target==='object'&&Number.isFinite(Number(target.x)))return clamp((Number(target.x)-1300)/(20*dir),s.spot,49);
+  const t=st?.throw;if(!t||!Number.isFinite(Number(t.x)))return null;
+  return clamp((Number(t.x)-1300)/(20*dir),s.spot,49);
  }
  function refreshDeadEvent(c,st){
   const e=st?.event;if(!e||e.offsetting||st.grounding||st.noRefresh)return e;
   if(!e.endOfRun&&!e.spotFoul)return e;
   const cfg=root.RBUPenaltySystem?.get?.()||{league:'nfl'};
-  const fresh=enforceLive(e.id,st.previous,{config:cfg,endSpot:deadSpot(c,st,getBall()),foulSpot:foulSpotFor(st),side:e.offensive?'offense':'defense'});
-  if(fresh){st.event=fresh;return fresh;}
+  const spot=Number.isFinite(Number(e.foulSpot))?Number(e.foulSpot):foulSpotFor(st);
+  const fresh=enforceLive(e.id,st.previous,{config:cfg,endSpot:deadSpot(c,st,getBall()),foulSpot:spot,side:e.offensive?'offense':'defense'});
+  if(fresh){
+   if(spot!=null)fresh.foulSpot=spot;
+   for(const k of ['restrictedReceiver','catchable','pushOff','postPlay','subtype','tackleContact','hitAfterThrow','releaseBeyondLine','secondForwardPass','contact','releaseSpot'])if(e[k]!==undefined)fresh[k]=e[k];
+   st.event=fresh;return fresh;
+  }
   return e;
  }
  function detectGrounding(c,st,b){
   const t=st&&st.throw,s=st&&st.previous;if(!t||!s||!t.pressure||t.caught)return null;
   if(Number(c.gmlpossession)!==Number(s.possession))return null;
-  if(firstHolder(b)||Number(b?.gmlholder)>0)return null;
+  if(holderFromBall(b))return null;
   const state=Number(b?.gmlstate);if(state===6||state===9||state===20)return null;
   const dx=Number(b?.gmlxdead),dy=Number(b?.gmlydead);
   const x=Number.isFinite(dx)&&dx>1?dx:Number(b?.x),y=Number.isFinite(dy)&&dy>1?dy:Number(b?.y);
@@ -871,6 +905,359 @@
  function cpuPossession(c,st){const snap=Number(st?.previous?.possession);const p=Number.isFinite(snap)?snap:Number(c?.gmlpossession);return p!==Number(c?.gmlhuman_team);}
  function liveAllowed(c){return liveResolvable(c)&&Number(c.gmldown)>=1&&Number(c.gmldown)<=4;}
 
+ // ---- Event-driven detection -------------------------------------------
+ // Flags are only created from real gameplay evidence: pre-snap alignment and
+ // movement, an airborne legal forward pass, sustained contact, a ball carrier
+ // being tackled, or a kick/return that actually happened. Randomness is only
+ // the frequency gate on that evidence; it never invents the event itself.
+ const preWatch=new WeakMap(),preFlagState=new WeakMap();
+ const clampNum=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+ function isOffenseSide(p){return p?.gmloffense===true||p?.gmloffense===1;}
+ function onField(p){
+  if(!p||typeof p!=='object'||p.gmldead||p.visible===false)return false;
+  const x=Number(p.x),y=Number(p.y);
+  return Number.isFinite(x)&&x>=0&&x<=2600&&Number.isFinite(y)&&y>=0&&y<=540;
+ }
+ function offensePlayers(){return instances(assetRef(0x6c)).filter(p=>onField(p)&&p.gmloffense!==false&&p.gmloffense!==0);}
+ function defensePlayers(){return instances(assetRef(0x6d)).filter(p=>onField(p)&&!isOffenseSide(p));}
+ function eligiblePlayers(){return offensePlayers().filter(p=>[2,3,4].includes(Number(p.gmlposition)));}
+ function preSnapKey(c){return [c.gmlpossession,c.gmlquarter,c.gmlsnaps,c.gmldown,c.gmlscrimmage,c.gmlyards].join('|');}
+ function applyPreSnap(c,event,cfg,pk,at){
+  if(!event)return null;
+  c.gmlscrimmage=event.spot;c.gmldown=event.down;c.gmlyards=event.distance;
+  try{if(typeof root.gml_Script_s_set_up_play==='function')root.gml_Script_s_set_up_play(c,c,true);}catch(_){}
+  lastFormation.set(c,key(c));preFlagState.set(c,at+1800);preWatch.delete(c);
+  const clock=clockState.get(c);if(clock){clock.signature=key(c);clock.remaining=playClockMs(cfg);clock.last=null;clock.ball=null;clock.reforming=false;clock.resumeAfter=now()+2400;}
+  throwFlag(event);recorded(c,event);return event;
+ }
+ function preSnapTick(c,b,at,cfg,random){
+  if(Number(c.gmlstate)!==2||Number(b?.gmlstate)!==0||Number(c.gmlkicking||0)!==0)return null;
+  if(!supported({cont:c})||!realisticOn(cfg)||paused(c,b))return null;
+  const wait=preFlagState.get(c);if(wait&&at<wait)return null;
+  const pk=preSnapKey(c);let watch=preWatch.get(c);
+  if(!watch||watch.pk!==pk){watch={pk,start:at,baseline:null,positions:null,settledAt:null};preWatch.set(c,watch);}
+  if(at-watch.start<450)return null;
+  const off=offensePlayers(),def=defensePlayers();
+  if(off.length<7||!def.length)return null;
+  const dir=Number(c.gmldrivedir)===-1?-1:1,lineX=1300+Number(c.gmlscrimmage)*20*dir;
+  const fieldDist=(p,ref)=>(Number(p?.x)-ref)*dir;
+  const snapshot=new Map();
+  for(const p of off.concat(def)){const x=Number(p.x),y=Number(p.y);if(Number.isFinite(x)&&Number.isFinite(y))snapshot.set(p,{x,y});}
+  // Wait for the native formation to finish moving into place. Live play
+  // leftovers and formation transitions can sit near the new line of
+  // scrimmage; never mistake that movement for an offside alignment. Once
+  // settled, the first baseline is recorded and later movement is officiated.
+  if(!watch.baseline){
+   const prev=watch.positions;
+   let moved=0,seen=0;
+   for(const [p,pos] of snapshot){const q=prev?.get(p);if(!q)continue;seen++;moved=Math.max(moved,Math.hypot(pos.x-q.x,pos.y-q.y));}
+   watch.positions=snapshot;
+   if(!prev||seen<off.length+def.length-1||moved>0.75){watch.settledAt=null;return null;}
+   if(watch.settledAt==null)watch.settledAt=at;
+   if(at-watch.settledAt<300)return null;
+   watch.baseline=new Map();
+   for(const p of off){const pos=snapshot.get(p);if(pos)watch.baseline.set(p,{x:pos.x,y:pos.y});}
+   return null;
+  }
+  const prevPos=watch.positions;
+  // Too many players on either side.
+  if(off.length>11){
+   const ev=enforce('too-many-players',situation(c),{config:cfg,side:'offense'});
+   if(ev)return applyPreSnap(c,ev,cfg,pk,at);
+  }
+  if(def.length>11){
+   const ev=enforce('too-many-players',situation(c),{config:cfg,side:'defense'});
+   if(ev)return applyPreSnap(c,ev,cfg,pk,at);
+  }
+  // Illegal formation: at least seven offensive players on the line of
+  // scrimmage (linemen plus attached ends/wide receivers at the line).
+  if(off.length>=11){
+   const onLine=off.filter(p=>{const d=fieldDist(p,lineX);return d>=-36&&d<=6&&![1,2].includes(Number(p.gmlposition));}).length;
+   if(onLine<7){
+    const ev=enforce('illegal-formation',situation(c),{config:cfg});
+    if(ev)return applyPreSnap(c,ev,cfg,pk,at);
+   }
+  }
+  // False start / illegal motion / illegal shift from actual movement.
+  let forwardMover=null;const lateralMovers=[];const defMoves=[];
+  for(const p of off){
+   const cur=snapshot.get(p),base=watch.baseline.get(p),prior=prevPos?.get(p)||base;
+   if(!cur||!base||!prior)continue;
+   const tickFwd=(cur.x-prior.x)*dir,tickLat=cur.y-prior.y;
+   if(Math.hypot(cur.x-prior.x,cur.y-prior.y)<0.8)continue;
+   const advanced=fieldDist(cur,lineX)-fieldDist(base,lineX);
+   if(advanced>9&&tickFwd>0.8){forwardMover={p,advanced};break;}
+   if(Math.abs(cur.y-base.y)>13||Math.abs(tickLat)>2.2){lateralMovers.push({p,advanced,tickFwd});}
+  }
+  for(const p of def){
+   const cur=snapshot.get(p),prior=prevPos?.get(p);if(!cur||!prior)continue;
+   const tickFwd=(cur.x-prior.x)*dir;if(Math.abs(tickFwd)>1)defMoves.push({p,tickFwd,cur});
+  }
+  watch.positions=snapshot;
+  if(forwardMover){
+   // One back moving laterally is legal motion; two moving backs is an
+   // illegal shift, and a lineman moving forward is a false start.
+   const lineman=Number(forwardMover.p.gmlposition)===5;
+   if(!lineman&&lateralMovers.length>=2&&forwardMover.advanced<=14){
+    const ev=enforce('illegal-shift',situation(c),{config:cfg});
+    if(ev)return applyPreSnap(c,ev,cfg,pk,at);
+   }else if(lineman||lateralMovers.length<2){
+    const ev=enforce('false-start',situation(c),{config:cfg});
+    if(ev)return applyPreSnap(c,ev,cfg,pk,at);
+   }
+  }
+  if(lateralMovers.length>=2){
+   const ev=enforce('illegal-shift',situation(c),{config:cfg});
+   if(ev)return applyPreSnap(c,ev,cfg,pk,at);
+  }
+  if(lateralMovers.length===1&&lateralMovers[0].advanced>4&&lateralMovers[0].tickFwd>0.5){
+   const ev=enforce('illegal-motion',situation(c),{config:cfg});
+   if(ev)return applyPreSnap(c,ev,cfg,pk,at);
+  }
+  // Offside / neutral zone infraction / encroachment from defender alignment
+  // and movement relative to the line of scrimmage.
+  for(const p of def){
+   const cur=snapshot.get(p),prior=prevPos?.get(p);if(!cur)continue;
+   const d=fieldDist(cur,lineX),priorD=prior?fieldDist(prior,lineX):null;
+   // Native defensive backs can legally align 12px off the line near their
+   // own goal line, so only count a defender clearly inside the neutral zone.
+   const movedUp=(priorD!==null&&priorD>=10&&d<10&&d<priorD-1.2)||defMoves.some(m=>m.p===p&&m.tickFwd<-1);
+   if(d<=-12){
+    const ev=enforce('encroachment',situation(c),{config:cfg});
+    if(ev)return applyPreSnap(c,ev,cfg,pk,at);
+   }
+   if(d<10){
+    const ev=enforce(movedUp?'neutral-zone-infractions':'offside',situation(c),{config:cfg});
+    if(ev)return applyPreSnap(c,ev,cfg,pk,at);
+   }
+  }
+  return null;
+ }
+
+ // Frequency gate on a real event. Returns null when settings disable the rule
+ // or the weighted draw misses; never used without an event predicate.
+ function rollEvent(id,cfg,c,random,mult,previous,opts={}){
+  if(!cfg?.enabled||!realisticOn(cfg)||!previous)return null;
+  let p=0;try{p=chance(id,cfg,contexts(LIVE_RULES,c)[id]||{});}catch(_){p=0;}
+  if(!(p>0))return null;
+  const limit=Math.min(0.95,Math.max(0.02,p*(Number(mult)||1)));
+  let draw;try{draw=random();}catch(_){draw=0;}
+  if(!(Number.isFinite(draw)&&draw>=0&&draw<limit))return null;
+  return enforceLive(id,previous,{...opts,config:cfg});
+ }
+ function registerEvent(c,st,event,random,at){
+  if(!event||!st||st.resolved)return null;
+  const cur=st.event;
+  if(cur&&!cur.offsetting&&!cur.overturned){
+   const sameSide=!!cur.offensive===!!event.offensive;
+   if(sameSide)return null; // one accepted foul per side; keep the first
+   const offenseEv=cur.offensive?cur:event,defEv=cur.offensive?event:cur;
+   const off=offsettingEvent(offenseEv,defEv,st.previous);
+   st.event=off;
+   try{throwFlag(off);root.RBURefereePresentation?.announce?.('offsetting','',c.gmldown);}catch(_){}
+   return off;
+  }
+  if(cur)return null;
+  if(!st.statsSnapshot)st.statsSnapshot=captureStats();
+  st.event=event;
+  try{throwFlag(event);root.RBURefereePresentation?.announce?.(event.offsetting?'offsetting':event.id,'',c.gmldown);}catch(_){}
+  return event;
+ }
+
+ // Pass flight geometry. DPI/OPI are only evaluated when the ball is in the
+ // air (state 3, holder -4) after a legal forward pass from at/behind the line.
+ function passFlightInfo(c,b,st,at){
+  const p=st?.pass;if(!p||!p.legal||!b)return null;
+  if(Number(b.gmlstate)!==3||Number(b.gmlholder)!==-4||Number(c.gmlkicking||0)!==0)return null;
+  const bx=Number(b.x),by=Number(b.y);if(!Number.isFinite(bx)||!Number.isFinite(by))return null;
+  if(bx<40||bx>2560||by<40||by>500)return null; // out of bounds = uncatchable
+  const height=Number(b.gmlheight);if(Number.isFinite(height)&&height>95)return null;
+  const speed=Number(b.gmlvelocity);if(Number.isFinite(speed)&&speed<=0.01)return null;
+  const rad=(Number(b.gmldirec)||0)*Math.PI/180,ux=Math.cos(rad),uy=Math.sin(rad);
+  const recs=eligiblePlayers();if(!recs.length)return null;
+  let target=null,best=Infinity;
+  for(const r of recs){
+   const rx=Number(r.x),ry=Number(r.y);if(!Number.isFinite(rx)||!Number.isFinite(ry))continue;
+   const dx=rx-p.releaseX,dy=ry-p.releaseY,proj=dx*ux+dy*uy,perp=Math.abs(dx*uy-dy*ux);
+   const distBall=Math.hypot(rx-bx,ry-by),fromLine=(rx-p.lineX)*p.dir;
+   if(proj<-30&&distBall>60)continue; // behind the release point
+   const score=perp*0.75+distBall*0.55+Math.max(0,-proj)*2+(fromLine>=-30?0:120);
+   if(score<best){best=score;target=r;}
+  }
+  if(!target)return null;
+  const tx=Number(target.x),ty=Number(target.y),dx=tx-p.releaseX,dy=ty-p.releaseY;
+  const proj=dx*ux+dy*uy,perp=Math.abs(dx*uy-dy*ux),distBall=Math.hypot(tx-bx,ty-by);
+  const fromLine=(tx-p.lineX)*p.dir;
+  const ballAlong=(bx-p.releaseX)*ux+(by-p.releaseY)*uy;
+  const passed=ballAlong>proj+48; // ball has already flown past the receiver
+  const trajectoryReach=perp<=78&&proj>=-20;
+  // A catchable pass must be an airborne forward pass whose trajectory can
+  // still reach an eligible receiver in the field of play.
+  const catchable=trajectoryReach&&!passed&&distBall<=240&&fromLine>=-30&&best<320;
+  return {target,targetScore:best,distBall,perp,fromLine,catchable,bx,by,ux,uy,ballAlong,targetAlong:proj,passed};
+ }
+ function detectPassInterference(c,st,b,cfg,random,at){
+  const p=st.pass,info=passFlightInfo(c,b,st,at);
+  if(!p||!p.legal||!info)return null;
+  st.passTarget=info.target;
+  if(!info.catchable)return {target:info.target,catchable:false};
+  const wr=info.target,wrX=Number(wr.x),wrY=Number(wr.y),defs=defensePlayers();
+  let dpi=null,opi=null;
+  // Offensive pass interference: independent detector. Requires the receiver
+  // to move into/through a defender away from the ball (push-off), not simply
+  // tight legal coverage by the defender. Evaluate this evidence first so a
+  // receiver creating contact is not mislabeled as defensive interference.
+  let opiCandidate=null;
+  if(!st.opiRolled&&st.lastWr){
+   let cScore=Infinity;
+   for(const d of defs){
+    const dx=Number(d.x),dy=Number(d.y);if(!Number.isFinite(dx)||!Number.isFinite(dy))continue;
+    const dist=Math.hypot(dx-wrX,dy-wrY);if(dist>16)continue;
+    const distBall=Math.hypot(dx-info.bx,dy-info.by);if(distBall<=28)continue; // defender playing ball
+    const vx=wrX-st.lastWr.x,vy=wrY-st.lastWr.y,moved=Math.hypot(vx,vy);
+    if(moved<1.5||dist<0.01)continue;
+    const into=((dx-wrX)*vx+(dy-wrY)*vy)/Math.max(1,dist);
+    if(into<=1.1)continue;
+    // A receiver running a route into a stationary or retreating cover man is
+    // not a push-off. The defender must be visibly displaced away from the
+    // receiver during the contact for OPI evidence.
+    const prev=st.lastDefs?.get?.(d.id),mx=prev?dx-prev.x:0,my=prev?dy-prev.y:0;
+    if(!prev||Math.hypot(mx,my)<0.9||((dx-wrX)*mx+(dy-wrY)*my)/Math.max(1,dist)<0.9)continue;
+    if(dist<cScore){cScore=dist;opiCandidate=d;}
+   }
+  }
+  // Defensive pass interference: separate detector. Requires illegal contact
+  // (not playing the ball cleanly) that materially restricts the target while
+  // the catchable pass is in the air. A receiver push-off takes precedence.
+  let dpiCandidate=null;
+  if(!st.dpiRolled&&!opiCandidate){
+   let cScore=Infinity;
+   for(const d of defs){
+    const dx=Number(d.x),dy=Number(d.y);if(!Number.isFinite(dx)||!Number.isFinite(dy))continue;
+    const distWR=Math.hypot(dx-wrX,dy-wrY);if(distWR>30)continue;
+    const distBall=Math.hypot(dx-info.bx,dy-info.by);
+    const playingBall=distBall<=24&&distBall+8<info.distBall; // clean play on the ball
+    if(playingBall)continue;
+    const engaged=distWR<=23;
+    const between=((dx-wrX)*p.dir<=6)&&((info.bx-wrX)*p.dir>0);
+    const material=distWR<=19||(distWR<=26&&info.distBall<=120&&between);
+    if(!engaged||!material)continue;
+    const score=distWR*2+distBall*0.2;
+    if(score<cScore){cScore=score;dpiCandidate=d;}
+   }
+  }
+  // Remember defender positions for push-off displacement on the next tick.
+  const marks=new Map();
+  for(const d of defs){const id=d.id??d.gmlposition;if(id!=null&&Number.isFinite(Number(d.x))&&Number.isFinite(Number(d.y)))marks.set(id,{x:Number(d.x),y:Number(d.y)});}
+  st.lastDefs=marks;
+  if(dpiCandidate){
+   st.dpiRolled=true;
+   const foulSpot=clamp((Number(dpiCandidate.x)-1300)/(20*p.dir),st.previous.spot,49);
+   const ev=rollEvent('defensive-pass-interference',cfg,c,random,6,st.previous,{foulSpot});
+   if(ev){
+    ev.foulSpot=foulSpot;
+    ev.restrictedReceiver=info.target.id??info.target.gmlposition??null;
+    ev.catchable=true;dpi=ev;
+   }
+  }else if(opiCandidate&&!st.opiRolled){
+   st.opiRolled=true;
+   const ev=rollEvent('offensive-pass-interference',cfg,c,random,5,st.previous,{});
+   if(ev){ev.foulSpot=info.fromLine;ev.pushOff=true;ev.restrictedReceiver=info.target.id??info.target.gmlposition??null;ev.catchable=true;opi=ev;}
+  }
+  if(Number.isFinite(wrX)&&Number.isFinite(wrY))st.lastWr={x:wrX,y:wrY};
+  return {target:info.target,catchable:true,dpi,opi};
+ }
+ // Offensive holding: a blocker engaged with a defender on a live play after
+ // the snap. Sustained contact is required before the frequency gate runs.
+ function detectBlockingHolding(c,st,b,holder,cfg,random,at){
+  const blockers=offensePlayers().filter(p=>[5,2,3].includes(Number(p.gmlposition))&&p!==holder);
+  const defs=defensePlayers();let pair=null,min=Infinity;
+  for(const o of blockers){
+   const ox=Number(o.x),oy=Number(o.y);if(!Number.isFinite(ox)||!Number.isFinite(oy))continue;
+   for(const d of defs){
+    const dx=Number(d.x),dy=Number(d.y);if(!Number.isFinite(dx)||!Number.isFinite(dy))continue;
+    const dist=Math.hypot(ox-dx,oy-dy);if(dist<=24&&dist<min){min=dist;pair={o,d};}
+   }
+  }
+  if(!pair){st.hold=null;return null;}
+  const key=String(pair.o.id??pair.o.gmlposition)+':'+String(pair.d.id??pair.d.gmlposition);
+  if(!st.hold||st.hold.key!==key){st.hold={key,since:at};return null;}
+  if(st.holdRolled||at-st.hold.since<180)return null;
+  st.holdRolled=true;
+  const ev=rollEvent('offensive-holding',cfg,c,random,3,st.previous,{});
+  if(ev){const dir=st.dir||1;ev.foulSpot=clamp((Number(pair.o.x)-1300)/(20*dir),st.previous.spot,49);ev.contact='block';}
+  return ev;
+ }
+ // Defensive holding and illegal contact are separate sustained-contact
+ // detectors that only run before the throw while the quarterback holds the
+ // ball: holding within five yards, illegal contact beyond five yards.
+ function detectOffBallContact(c,st,b,holder,cfg,random,at){
+  const dir=st.dir||1,lineX=1300+Number(st.previous.spot)*20*dir;
+  if((Number(holder.x)-lineX)*dir>10)return null; // past the line: run/scramble
+  const recs=eligiblePlayers(),defs=defensePlayers();
+  if(!recs.length||!defs.length)return null;
+  for(const r of recs){
+   const rx=Number(r.x),ry=Number(r.y);if(!Number.isFinite(rx)||!Number.isFinite(ry))continue;
+   const wrFwd=(rx-lineX)*dir;
+   for(const d of defs){
+    const dx=Number(d.x),dy=Number(d.y);if(!Number.isFinite(dx)||!Number.isFinite(dy))continue;
+    if(Math.hypot(dx-rx,dy-ry)>22)continue;
+    const key=String(r.id??r.gmlposition)+'/'+String(d.id??d.gmlposition);
+    const seen=st.contacts.get(key);
+    if(!seen){st.contacts.set(key,{since:at});continue;}
+    if(at-seen.since<160)continue;
+    if(wrFwd>100){
+     if(st.icRolled)continue;
+     st.icRolled=true;
+     const ev=rollEvent('illegal-contact',cfg,c,random,4,st.previous,{});
+     if(ev){ev.contact='downfield';return ev;}
+    }else{
+     if(st.dhRolled)continue;
+     st.dhRolled=true;
+     const ev=rollEvent('defensive-holding',cfg,c,random,4,st.previous,{});
+     if(ev){ev.contact='held';return ev;}
+    }
+   }
+  }
+  return null;
+ }
+ // Post-play / tackle fouls. Require a live ball carrier who was actually
+ // tackled (or a score that changed) and a defender in contact at the tackle.
+ function detectDeadBallEvents(c,st,b,cfg,random,at){
+  if(st.deadDone||st.event)return null;
+  st.deadDone=true;
+  const snapScore=Array.isArray(st.snapshot?.score)?st.snapshot.score:null;
+  const curScore=Array.isArray(c.gmlteam_score)?c.gmlteam_score:null;
+  const scoreChanged=!!(snapScore&&curScore&&(Number(snapScore[0])!==Number(curScore[0])||Number(snapScore[1])!==Number(curScore[1])));
+  const incomplete=!!(st.throw&&!st.throw.caught);
+  const carrier=st.lastCarrier;
+  const samePossession=Number(c.gmlpossession)===Number(st.previous.possession);
+  const isTackle=!!(carrier&&carrier.offense&&!incomplete&&samePossession);
+  let nearest=Infinity;
+  if(isTackle||scoreChanged){
+   for(const d of defensePlayers()){
+    if(!Number.isFinite(Number(carrier?.x))||!Number.isFinite(Number(carrier?.y)))continue;
+    const dist=Math.hypot(Number(d.x)-Number(carrier.x),Number(d.y)-Number(carrier.y));if(dist<nearest)nearest=dist;
+   }
+  }
+  const contact=isTackle&&Number.isFinite(nearest)&&nearest<=34;
+  if(contact&&!st.personalRolled){
+   st.personalRolled=true;
+   for(const [id,mult] of [['face-mask',4],['horse-collar',3],['targeting',2],['unnecessary-roughness',3]]){
+    const endSpot=deadSpot(c,st,b);
+    const ev=rollEvent(id,cfg,c,random,mult,st.previous,{endSpot,side:'defense'});
+    if(ev){ev.postPlay=true;ev.subtype=id==='unnecessary-roughness'?'late-hit':id;ev.tackleContact=true;return ev;}
+   }
+  }
+  if(!st.uscRolled&&(scoreChanged||contact)){
+   st.uscRolled=true;
+   const side=scoreChanged?'offense':'defense';
+   const ev=rollEvent('unsportsmanlike-conduct',cfg,c,random,2,st.previous,{side});
+   if(ev){ev.postPlay=true;ev.subtype='unsportsmanlike';return ev;}
+  }
+  return null;
+ }
+
  function liveTick(c,random=Math.random,at=now()){
   try{
    c=c||root.RBC27?.controller?.();const cfg=root.RBUPenaltySystem?.get?.(),b=getBall();
@@ -878,39 +1265,124 @@
    if(!realisticOn(cfg)){liveState.delete(c);return null;}
    const state=Number(c.gmlstate),bs=Number(b.gmlstate);
    if(state===2)observeKick(c);
-   const liveStates=[1,2,3,5,9,13,19],deadNow=state!==2||!liveStates.includes(bs);
    let st=liveState.get(c);
+   // Dead-ball / pre-snap reset. An unresolved foul never carries into the
+   // next formation: drop its prompt, flag and state immediately.
+   if(state===2&&bs===0){
+    if(st){if(st.event||st.awaiting){removePrompt();removeLiveFlag();}liveState.delete(c);st=null;}
+    if(Number(c.gmlkicking||0)===0){
+     if(!supported({cont:c}))return null;
+     return preSnapTick(c,b,at,cfg,random);
+    }
+    return null;
+   }
+   const liveStates=[1,2,3,5,9,13,19],deadNow=state!==2||!liveStates.includes(bs);
    if(state===2&&liveStates.includes(bs)){
     if(st&&st.event&&!st.resolved){
-     // Keep reading the flight of the ball so a pending DPI flag can use the
-     // actual target spot when the play ends. No second roll is allowed.
+     // Keep reading the flight of the ball so a pending DPI/foul can use the
+     // actual target spot when the play ends. No second foul is created.
      trackThrow(c,b,st,at);
-     if(st.throw&&Number(b.gmlstate)===5&&Number(b.gmlholder)>0)st.throw.caught=true;
+     if(st.throw&&bs===5&&b.gmlholder!=null&&b.gmlholder!==-4)st.throw.caught=true;
+     st.phase='live';st.lastBallState=bs;
      return null;
     }
     if(!liveAllowed(c)||Number(c.gmldown)<1||Number(c.gmldown)>4){liveState.delete(c);return null;}
     const snapId=Number(c.gmlsnaps),snapKey=Number.isFinite(snapId)?snapId:null;
     if(!st||(snapKey===null?st.dead:st.snapId!==snapKey)){
-     st={snapId:snapKey,phase:'live',dead:false,previous:situation(c),rolled:false,event:null,resolved:false,awaiting:false,
-      grounding:false,throw:null,reviewed:false,snapshot:snap(c),statsSnapshot:null,dir:Number(c.gmldrivedir)===-1?-1:1};
+     if(st&&(st.event||st.awaiting)){removePrompt();removeLiveFlag();}
+     st={snapId:snapKey,phase:'live',dead:false,previous:situation(c),event:null,resolved:false,awaiting:false,
+      grounding:false,throw:null,pass:null,passCount:0,passInFlight:false,passTarget:null,
+      dpiRolled:false,opiRolled:false,rtpRolled:false,illegalRolled:false,secondPassRolled:false,ineligibleRolled:false,
+      holdRolled:false,hold:null,dhRolled:false,icRolled:false,contacts:new Map(),
+      personalRolled:false,uscRolled:false,deadDone:false,deadAt:0,lastCarrier:null,carrier:null,
+      lastWr:null,lastDefs:null,lastHolder:0,lastBallState:null,reviewed:false,snapshot:snap(c),statsSnapshot:null,
+      dir:Number(c.gmldrivedir)===-1?-1:1};
      liveState.set(c,st);
     }
+    const hadEvent=!!st.event,prevBallState=st.lastBallState;
+    // A second forward pass in the same snap is an actual illegal-pass event.
+    if(bs===3&&Number(b.gmlholder)===-4&&prevBallState!==3&&st.throw&&st.throw.passNo>=1&&st.throw.at!==at&&!st.secondPass&&(st.throw.caught||prevBallState===5||prevBallState===4)){
+     st.secondPass={at,x:Number(b.gmlxthrow)||Number(b.x),y:Number(b.gmlythrow)||Number(b.y)};
+    }
     trackThrow(c,b,st,at);
-    if(st.throw&&Number(b.gmlstate)===5&&Number(b.gmlholder)>0)st.throw.caught=true;
-    if(!st.rolled){
-     st.rolled=true;
-     const event=rollLive(st.previous,cfg,contexts(LIVE_RULES,c),random,{});
-     if(event){
-      if(!st.statsSnapshot)st.statsSnapshot=captureStats();
-      st.event=event;throwFlag(event);
-      try{root.RBURefereePresentation?.announce?.(event.offsetting?'offsetting':event.id,'',c.gmldown);}catch(_){}
-      return event;
+    if(st.throw&&bs===5&&b.gmlholder!=null&&b.gmlholder!==-4){st.throw.caught=true;st.passInFlight=false;}
+    // Locate the live ball carrier for contact and post-play detection.
+    let holder=null;
+    if(bs===5){
+     holder=holderFromBall(b);
+     if(!holder){
+      let best=Infinity;
+      for(const p of offensePlayers().concat(defensePlayers())){const dist=Math.hypot(Number(p.x)-Number(b.x),Number(p.y)-Number(b.y));if(dist<best&&dist<32){best=dist;holder=p;}}
      }
     }
-    return null;
+    const offNow=offensePlayers();
+    if(holder){
+     const hx=Number(holder.x),hy=Number(holder.y);
+     const holderOff=offNow.includes(holder)||isOffenseSide(holder)||holder.gmloffense!==0&&holder.gmloffense!==false&&Number(holder.gmlposition)>=1&&Number(holder.gmlposition)<=11&&!defensePlayers().includes(holder);
+     st.lastCarrier={p:holder,id:holder.id,x:Number.isFinite(hx)?hx:null,y:Number.isFinite(hy)?hy:null,pos:Number(holder.gmlposition),offense:holderOff};
+     if(st.throw&&st.throw.caught)st.throw.carrier=st.lastCarrier;
+     st.lastHolder=holder.id??holder.gmlposition??0;
+    }
+    if(!st.event){
+     // Illegal forward pass: release point beyond the line, or a second throw.
+     if(st.throw&&!st.throw.legal&&!st.illegalRolled){
+      st.illegalRolled=true;
+      const ev=rollEvent('illegal-forward-pass',cfg,c,random,8,st.previous,{});
+      if(ev){ev.foulSpot=clamp((st.throw.x-1300)/(20*st.throw.dir),st.previous.spot,49);ev.releaseBeyondLine=true;registerEvent(c,st,ev,random);}
+     }
+     if(st.secondPass&&!st.secondPassRolled&&!st.event){
+      st.secondPassRolled=true;
+      const ev=rollEvent('illegal-forward-pass',cfg,c,random,8,st.previous,{});
+      if(ev){ev.secondForwardPass=true;registerEvent(c,st,ev,random);}
+     }
+     // Ineligible receiver downfield is evaluated at the legal pass release.
+     if(!st.event&&st.pass&&st.throw?.passNo===1&&!st.ineligibleRolled&&bs===3){
+      st.ineligibleRolled=true;
+      const dir=st.pass.dir,lineX=st.pass.lineX;
+      if(offNow.some(p=>Number(p.gmlposition)===5&&(Number(p.x)-lineX)*dir>100)){
+       const ev=rollEvent('ineligible-receiver-downfield',cfg,c,random,6,st.previous,{});
+       if(ev)registerEvent(c,st,ev,random);
+      }
+     }
+     // Pass flight checks: roughing the passer, DPI and OPI. DPI/OPI require a
+     // legal forward pass already released and the ball still airborne.
+     if(!st.event&&bs===3&&Number(b.gmlholder)===-4&&st.pass&&st.throw?.passNo===1){
+      if(!st.rtpRolled){
+       const qb=offNow.find(p=>Number(p.gmlposition)===1);
+       if(qb){
+        let nearest=Infinity;
+        for(const d of defensePlayers()){const dist=Math.hypot(Number(d.x)-Number(qb.x),Number(d.y)-Number(qb.y));if(dist<nearest)nearest=dist;}
+        if(nearest<=30){
+         st.rtpRolled=true;
+         const ev=rollEvent('roughing-the-passer',cfg,c,random,5,st.previous,{});
+         if(ev){ev.hitAfterThrow=true;registerEvent(c,st,ev,random);}
+        }
+       }else st.rtpRolled=true;
+      }
+      if(!st.event){
+       const pi=detectPassInterference(c,st,b,cfg,random,at);
+       if(pi&&pi.dpi)registerEvent(c,st,pi.dpi,random,at);
+       if(pi&&pi.opi&&(!st.event||st.event.offensive))registerEvent(c,st,pi.opi,random,at);
+      }
+     }
+     // Live held-ball contact before the throw / during a run.
+     if(!st.event&&bs===5&&holder){
+      const carrierInfo=st.lastCarrier;
+      if(carrierInfo&&carrierInfo.offense){
+       // Both independent detectors run on the same tick; if one foul exists
+       // on each side, registerEvent combines them into offsetting penalties.
+       const holdEv=detectBlockingHolding(c,st,b,holder,cfg,random,at);
+       const contactEv=(Number(holder.gmlposition)===1&&!st.throw)?detectOffBallContact(c,st,b,holder,cfg,random,at):null;
+       if(holdEv)registerEvent(c,st,holdEv,random,at);
+       if(contactEv)registerEvent(c,st,contactEv,random,at);
+      }
+     }
+    }
+    st.lastBallState=bs;
+    return !hadEvent&&st.event?st.event:null;
    }
    if(!st)return null;
-   if(state===2&&bs===0&&!st.event&&!st.throw){liveState.delete(c);return null;}
+   if(deadNow&&!st.dead){st.phase='dead';st.deadAt=at;}
    if(deadNow&&!st.event&&!st.grounding&&st.throw&&cfg.grounding!==false&&Number(c.gmlkicking||0)===0){
     const event=detectGrounding(c,st,b);
     if(event){
@@ -923,6 +1395,12 @@
      try{promptDecision(c,st);}catch(e){root.console?.warn?.('[Expansion grounding decision]',e);}
      return event;
     }
+   }
+   // Post-play / tackle contact fouls. Only real tackles or scoring plays
+   // create these; they are checked once per dead ball.
+   if(deadNow&&!st.event&&!st.grounding&&!st.deadDone){
+    const post=detectDeadBallEvents(c,st,b,cfg,random,at);
+    if(post)registerEvent(c,st,post,random,at);
    }
    if(st.event&&!st.resolved&&!st.awaiting&&deadNow){
     st.phase='dead';st.awaiting=true;
@@ -1071,8 +1549,27 @@
   const kind=kickKind(c);
   if(!kind||kind==='extra-point'){kickWatch.delete(c);return;}
   const signature=kickSignature(c,kind),at=Date.now(),prev=kickWatch.get(c);
-  if(prev&&prev.kind===kind&&prev.signature===signature){prev.at=at;return;}
-  kickWatch.set(c,{kind,signature,at,statsSnapshot:captureStats()});
+  if(!prev||prev.kind!==kind||prev.signature!==signature){kickWatch.set(c,{kind,signature,at,statsSnapshot:captureStats(),kicked:false,kicker:null,contact:undefined});return;}
+  prev.at=at;
+  try{
+   const b=getBall(),bs=Number(b?.gmlstate);
+   if(bs===3||bs===4){
+    prev.kicked=true;
+    if(!prev.kicker){
+     let best=Infinity,candidate=null;
+     for(const p of offensePlayers()){
+      const dist=Math.hypot(Number(p.x)-Number(b.x),Number(p.y)-Number(b.y));
+      if(dist<best&&dist<=110){best=dist;candidate=p;}
+     }
+     if(candidate)prev.kicker=candidate;
+    }
+   }
+   if(prev.kicker&&prev.contact===undefined){
+    const kx=Number(prev.kicker.x),ky=Number(prev.kicker.y);let nearest=Infinity;
+    for(const d of defensePlayers()){const dist=Math.hypot(Number(d.x)-kx,Number(d.y)-ky);if(dist<nearest)nearest=dist;}
+    if(Number.isFinite(nearest))prev.contact=nearest<=36;
+   }
+  }catch(_){}
  }
  function specialTeamsSnapshot(c,previous){
   return {...snap(c),possession:Number(previous.possession),spot:Number(previous.spot),down:Number(previous.down),distance:Number(previous.distance)};
@@ -1101,7 +1598,15 @@
    if(done&&done.key===playKey&&at-done.at<1500)return {handled:false,rolled:false,duplicate:true,key:playKey};
    specialTeamsDone.set(c,{key:playKey,at});
    const random=typeof opts.random==='function'?opts.random:Math.random;
-   const event=rollLive(previous,cfg,contexts(LIVE_RULES,c),random,{specialTeams:true,allowedRules:allowed});
+   // If liveTick observed the kick and no defender was near the kicker, do
+   // not roll kicker-contact fouls that have no contact event. When evidence
+   // was not captured (direct hook / tests), keep the kick-gated rule set.
+   let playAllowed=allowed;
+   const kickObs=kickWatch.get(c);
+   if(kickObs&&kickObs.kind===kind&&kickObs.contact===false){
+    playAllowed=new Set(Array.from(allowed).filter(id=>['roughing-the-kicker','running-into-kicker','leaping'].indexOf(id)<0));
+   }
+   const event=rollLive(previous,cfg,contexts(LIVE_RULES,c),random,{specialTeams:true,allowedRules:playAllowed});
    if(!event)return {handled:false,rolled:true,event:null,key:playKey};
    event.specialTeams=true;
    const watch=kickWatch.get(c);
@@ -1152,16 +1657,11 @@
   if(handled)return handled;
   try{
    noteFormation(ctx);
-   if(!supported(ctx))return handled;
-   const c=ctx.cont,config=root.RBUPenaltySystem?.get?.();
-   if(!config?.enabled||config.league==='cfl')return handled;
-   const before=key(c);if(lastFormation.get(c)===before)return handled;
-   const s=situation(c),event=select(s,config,contexts(RULES,c),random);
-   lastFormation.set(c,before);if(!event)return handled;
-   c.gmlscrimmage=event.spot;c.gmldown=event.down;c.gmlyards=event.distance;
-   lastFormation.set(c,key(c));const clock=clockState.get(c);if(clock){clock.signature=key(c);clock.remaining=playClockMs(config);clock.last=null;clock.resumeAfter=now()+2400;}throwFlag(event);recorded(c,event);
+   if(ctx?.cont)preWatch.delete(ctx.cont);
   }catch(e){root.console?.warn?.('[Expansion penalties]',e);}
   // Do not consume beforeSnap: the existing engine builds the new formation.
+  // Pre-snap flags are detected from the real formation/movement in liveTick,
+  // never rolled here without a gameplay event.
   return handled;
  }
  function install(){

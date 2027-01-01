@@ -421,3 +421,21 @@ test('ten simulated seasons keep X-Factor rare, Superstar meaningful and 99 OVR 
  assert.ok(xfPromotions>0,'exceptional multi-season play can still earn X-Factor: promotions='+promotions+' xf='+xfPromotions+' demotions='+demotions+' counts='+JSON.stringify(finalCounts)+' avg='+finalOvr.toFixed(1));
  assert.ok(Math.abs(finalOvr-initialCounts.avg)<=14,'long-term league average does not explode ('+initialCounts.avg.toFixed(1)+' -> '+finalOvr.toFixed(1)+')');
 });
+
+
+test('XP patch injections never reference an undefined root binding in unwrapped native p797',()=>{
+ const patch=read('expansion/patch-player-xp-development.mjs');
+ assert.equal(patch.includes('root.RBUXPDevelopment'),false,'native p797 has no root binding; use window.RBUXPDevelopment');
+ const native=patch.slice(patch.indexOf('patchFile(NATIVE,['),patch.indexOf('// ---------- College'));
+ assert.ok(native.length>2000,'native patch section present');
+ assert.ok((native.match(/window\.RBUXPDevelopment/g)||[]).length>=20,'all native injected hooks guard through window');
+ // Run one injected hook body in a function scope that has window but no root variable,
+ // reproducing the native p797 failure mode (ReferenceError: root is not defined).
+ const guarded=`if(window.RBUXPDevelopment&&typeof window.RBUXPDevelopment.applyMatchXp==='function'){var s=Number(window.RBUXPDevelopment.applyMatchXp(12,{played:true},null,true));if(Number.isFinite(s))out=s;}`;
+ let out=0;const window={RBUXPDevelopment:{applyMatchXp:(v)=>v*2}};
+ new Function('window','out',guarded)(window,{set out(v){out=v;}});
+ assert.equal(out,0,'plain primitive out parameter cannot mutate; verify via object below');
+ const box={value:0};
+ new Function('window','box',guarded.replace(/out=s/g,'box.value=s'))(window,box);
+ assert.equal(box.value,24);
+});

@@ -149,7 +149,9 @@
    const c=root.RBC27?.controller?.();
    // Touchdown/two-point choice prompts and other paused menus reuse the
    // action state with a loose ball; they are not a normal formation.
-   if(c&&(c.gmlcomm_proceed===false||Number(c.gmldown)===6))return false;
+   // Offense pre-snap keeps gmlcomm_proceed=false while the formation is live,
+   // so only real pause/prompt states suppress the overlay.
+   if(c&&(Number(c.gmldown)===6||c.gmlis_paused===true||String(c.gmltap_msg||'')!==''))return false;
    const s=settings();
    if(s.enabled===false||s.indicators===false||s.gamebreakers===false)return false;
    if(online()||practiceBlocked()||modalsOpen())return false;
@@ -405,28 +407,38 @@
  function cameraMap(rect){
   try{
    const bu=root.g_pBuiltIn;if(!bu||typeof root.camera_get_view_x!=='function')return null;
-   const arr=bu.view_camera;
-   let vc=null;
-   if(Array.isArray(arr)){
+   const arr=bu.view_camera,ids=[];
+   if(Array.isArray(arr)||(arr&&typeof arr==='object')){
+    // Gameplay is rendered by view 0 (p797 uses view_camera[0] for its
+    // camera-independent math). Prefer it, then fall back to view_current and
+    // any populated slot. Using a stale view_current during transitions is
+    // what pulled markers away from the native field.
+    if(arr[0]!=null)ids.push(arr[0]);
     let cur=bu.view_current;if(Array.isArray(cur))cur=cur[0];
-    const idx=Number(cur);
-    if(Number.isInteger(idx)&&idx>=0&&idx<arr.length&&arr[idx]!=null)vc=arr[idx];
-    if(vc==null){for(const v of arr){if(v!=null){vc=v;break;}}}
-   }else if(arr&&typeof arr==='object'){
-    let cur=bu.view_current;if(Array.isArray(cur))cur=cur[0];
-    const idx=Number(cur);
-    if(Number.isFinite(idx)&&arr[idx]!=null)vc=arr[idx];
-    if(vc==null&&arr[0]!=null)vc=arr[0];
-    if(vc==null){for(const k of Object.keys(arr)){if(arr[k]!=null){vc=arr[k];break;}}}
+    const idx=Number(cur);if(Number.isFinite(idx)&&arr[idx]!=null)ids.push(arr[idx]);
+    for(const k of Object.keys(arr)){if(arr[k]!=null)ids.push(arr[k]);}
    }else{
-    vc=arr??bu.view_current??null;
+    ids.push(arr??bu.view_current);
    }
-   if(vc==null)return null;
-   const cx=Number(root.camera_get_view_x(vc)),cy=Number(root.camera_get_view_y(vc)),cw=Number(root.camera_get_view_width(vc)),ch=Number(root.camera_get_view_height(vc));
-   if(![cx,cy,cw,ch].every(Number.isFinite)||cw<=0||ch<=0)return null;
-   return {cx,cy,cw,ch,rect};
+   const seen=new Set();
+   for(const vc of ids){
+    if(vc==null||seen.has(vc))continue;seen.add(vc);
+    const cx=Number(root.camera_get_view_x(vc)),cy=Number(root.camera_get_view_y(vc)),cw=Number(root.camera_get_view_width(vc)),ch=Number(root.camera_get_view_height(vc));
+    if(![cx,cy,cw,ch].every(Number.isFinite)||cw<=0||ch<=0)continue;
+    return {cx,cy,cw,ch,rect,view:vc};
+   }
+   return null;
   }catch(_){return null;}
  }
+ function hudTopForRects(rect,rects){
+  let top=rect.top+rect.height;
+  for(const r of rects||[]){
+   if(!r||!(r.width>1)||!(r.height>1))continue;
+   if(r.top>rect.top+rect.height*.45&&r.top<top)top=r.top;
+  }
+  return top;
+ }
+ function bottomHudInset(rect,rects){return Math.max(8,Math.round(rect.top+rect.height-hudTopForRects(rect,rects)+8));}
  function markerFitMargin(){
   let size=NaN;
   try{
@@ -502,7 +514,16 @@
     if(hintEl)hintEl.style.top=Math.max(102,Math.min(160,rect.height*.197))+'px';
     // Keep the panels above the native broadcast scorebug when it sits at the bottom.
     let bottomInset=8;
-    try{const sb=doc.getElementById?.('rbc-scorebug');const sr=sb?.getBoundingClientRect?.();const cs=sb&&root.getComputedStyle?root.getComputedStyle(sb):null;if(sr&&sr.width>0&&sr.height>0&&(!cs||cs.display!=='none')&&sr.top>rect.top+rect.height*.55&&sr.top<rect.top+rect.height){bottomInset=Math.max(8,Math.round(rect.top+rect.height-sr.top+8));}}catch(_){}
+    try{
+     const rects=[];
+     for(const id of ['rbc-scorebug','rbe-weekly-ticker','rbu-classic-scorebug']){
+      const node=doc.getElementById?.(id);if(!node||node.hidden)continue;
+      const cs=root.getComputedStyle?root.getComputedStyle(node):null;
+      if(cs&&(cs.display==='none'||cs.visibility==='hidden'||Number(cs.opacity)===0))continue;
+      const rr=node.getBoundingClientRect?.();if(rr&&rr.width>1&&rr.height>1)rects.push(rr);
+     }
+     bottomInset=bottomHudInset(rect,rects);
+    }catch(_){}
     for(const side of ['offense','defense']){if(panels[side])panels[side].el.style.bottom=bottomInset+'px';}
     if(bottomInset!==lastBottomInset){lastBottomInset=bottomInset;if(cards.length){rebuildCards(doc);updateAnchors(rect);}}
    }catch(_){}
@@ -523,6 +544,9 @@
      if(pipsEl&&pipsEl.children)for(let i=0;i<pipsEl.children.length;i++){try{pipsEl.children[i].classList?.toggle('on',!!card.active||i<Number(card.progress||0));}catch(_){}}
     }
    }
+   // Re-read card DOM rectangles every frame so Vision connectors follow any
+   // responsive panel resize or ticker/scorebug lift immediately.
+   updateAnchors(rect);
    updateMarkers();
    return {visible:true,vision,cards:cards.map(summary)};
   }catch(err){return {visible:false,cards:[],vision,error:String(err)};}
@@ -573,6 +597,7 @@
   install,refresh:()=>refreshNow(true),setVision,openVision:()=>setVision(true),closeVision:()=>setVision(false),isVision:()=>vision,
   snapshot:()=>({installed,visible:lastActive,vision,cards:cards.map(summary)}),
   isLive:()=>!!(installed&&lastActive),
+  bottomInset:bottomHudInset,
   represents,
   destroy,status:()=>installed?'installed':'waiting-for-dom'
  };
