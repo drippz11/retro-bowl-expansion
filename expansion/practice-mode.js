@@ -7,9 +7,14 @@
  const doc=root.document;
  const STORAGE_KEY='rbe_practice_sessions';
  const PRACTICE_FLAG='rbe_practice_mode';
- let panel=null,sessions=0,pauseButton=null,pauseDialog=null,repeatTimer=null,lastState=0,pendingRepeat=false,originalSituation=null,sandboxJob=null,practiceActive=false,practicePending=0,practiceFixture=null,indoorPending=false;
+ let panel=null,sessions=0,pauseButton=null,pauseDialog=null,repeatTimer=null,lastState=0,pendingRepeat=false,originalSituation=null,sandboxJob=null,practiceActive=false,practicePending=0,practiceFixture=null,indoorPending=false,practiceDifficulty=null;
+ const DIFFICULTY_LEVELS=[[1,'FRESHMAN'],[2,'VARSITY'],[3,'ALL-AMERICAN'],[4,'HEISMAN'],[5,'PROFESSIONAL']];
  try{sessions=Number(root.localStorage?.getItem(STORAGE_KEY)||0)||0;}catch(_){sessions=0;}
  function storage(){try{const s=root.localStorage;if(s){const k='__rbe_practice_probe';s.setItem(k,'1');s.removeItem(k);return s;}}catch(_){}return null;}
+ function difficultySetting(){try{const n=Number(root.RBC27Difficulty?.setting?.());return n>=1&&n<=5?n:4;}catch(_){return 4;}}
+ function difficultyLabel(n){const hit=DIFFICULTY_LEVELS.find(x=>x[0]===Number(n));return hit?hit[1]:'HEISMAN';}
+ function difficultyOptions(selected){return DIFFICULTY_LEVELS.map(([n,label])=>`<option value="${n}" ${Number(selected)===n?'selected':''}>${label}</option>`).join('');}
+ function setPracticeDifficulty(value){const d=root.RBC27Difficulty,n=Number(value);if(!d||typeof d.set!=='function'||!DIFFICULTY_LEVELS.some(x=>x[0]===n))return false;try{return d.set(n)!==false;}catch(_){return false;}}
  function css(){if(doc.getElementById('rbe-practice-css'))return;const st=doc.createElement('style');st.id='rbe-practice-css';st.textContent=`
 dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 2px,transparent 2px 120px),linear-gradient(180deg,#16311f,#0b1f14);color:#f4f1e5;border:0;overflow:auto;font:15px system-ui,sans-serif;text-align:left}
 .rbe-practice [hidden]{display:none!important}.rbe-practice *{box-sizing:border-box}.rbe-practice h1,.rbe-practice h2,.rbe-practice button{font-family:RBUBoot,monospace}
@@ -42,6 +47,7 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
  let waiting=null;
  function startFromMenu(note,sc=null){
   if(waiting)return;
+  if(practiceDifficulty!=null&&root.RBC27Difficulty&&typeof root.RBC27Difficulty.set==='function'&&!setPracticeDifficulty(practiceDifficulty)){note.textContent='Could not apply the selected practice difficulty.';return;}
   waiting={note,sc,deadline:Date.now()+30000,owner:panel};
   note.textContent='Waiting for Exhibition to finish loading…';
   tryStart();
@@ -99,13 +105,14 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
   if(job?.phase!=='launching'||job.fixture!==fixture()||root.RBC27?.online?.())return false;
   if(!c?.gmlteam||!job.ids.every((id,i)=>Number(root.ds_map_find_value(c.gmlteam[i],'uid'))===id)){sandboxJob=null;return false;}
   sandboxJob=null;
+  if(practiceDifficulty!=null)setPracticeDifficulty(practiceDifficulty);
   c.rbExpansionSandbox=true;
   c.gmlpossession=0;c.gmldown=1;c.gmlyards=10;c.gmlscrimmage=-25;
   c.gmlbtn_kickoff=-1;c.gmlcomm_txt='';c.gmlstate=2;c.gmlcomm_stage=3;c.gmlphase=0;c.gmlcomm_proceed=false;c.gmlkicking=0;
   sessions++;try{storage()?.setItem(STORAGE_KEY,String(sessions));}catch(_){}
   return true;
  }
- function launchPractice(indoor=false){practicePending=Date.now()+15000;indoorPending=indoor;practiceFixture=fixture()||null;practiceActive=!!practiceFixture||indoor;sessions+=1;try{storage()?.setItem(STORAGE_KEY,String(sessions));}catch(_){}}
+ function launchPractice(indoor=false){if(practiceDifficulty!=null)setPracticeDifficulty(practiceDifficulty);practicePending=Date.now()+15000;indoorPending=indoor;practiceFixture=fixture()||null;practiceActive=!!practiceFixture||indoor;sessions+=1;try{storage()?.setItem(STORAGE_KEY,String(sessions));}catch(_){}}
  function exitPractice(){
   if(!active()||!fixture()||root.RBC27?.online?.())return {ok:false,error:'practice-not-active'};
   const c=root.RBC27?.controller?.();
@@ -146,7 +153,9 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
   const d=pauseDialog=doc.createElement('div');d.className='rbe-practice-dialog';
   const settings=root.RBUPracticeSettings.get();
   const abilitySettings=root.RBUAbilitySettings?.get?.()||{};
+  const diff=difficultySetting();
   d.innerHTML=`<strong>PRACTICE MENU</strong>
+<label>Difficulty<select id="rbe-pm-difficulty">${difficultyOptions(diff)}</select></label>
 <label>Down<select id="rbe-pm-down">${[1,2,3,4].map(n=>`<option value="${n}" ${settings.down===n?'selected':''}>${n}</option>`).join('')}</select></label>
 <label>Distance<input id="rbe-pm-distance" type="number" min="1" max="99" value="${settings.distance}"></label>
 <label>Ball position (0-100)<input id="rbe-pm-ball" type="number" min="0" max="100" value="${settings.ballPosition}"></label>
@@ -199,6 +208,11 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
    autoReset:d.querySelector('#rbe-pm-auto').checked
   });
   const report=r=>{d.querySelector('#rbe-pm-status').textContent=r?.ok?'Situation applied. Hash and defense choices are preferences only.':('Could not apply: '+(r?.error||'No previous practice play'));};
+  d.querySelector('#rbe-pm-difficulty').onchange=(e)=>{
+   const n=Number(e.target.value),ok=setPracticeDifficulty(n);
+   if(ok)practiceDifficulty=n;
+   d.querySelector('#rbe-pm-status').textContent=ok?('Difficulty set to '+difficultyLabel(n)+'. It applies from the next play.'):'Could not change difficulty.';
+  };
   d.querySelector('#rbe-pm-apply').onclick=()=>report(applySituation(read()));
   d.querySelector('#rbe-pm-repeat').onclick=()=>report(repeatPlay());
   d.querySelector('#rbe-pm-reset').onclick=()=>report(resetPractice());
@@ -234,8 +248,13 @@ dialog.rbe-practice{position:fixed;inset:0;margin:0;width:100%;height:100%;max-w
   const k=doc.createElement('div');k.textContent='PRACTICE MODE';k.style.cssText='color:#f1cb78;font-size:11px;letter-spacing:1px;font-family:RBUBoot,monospace';t.appendChild(k);
   const h=doc.createElement('h1');h.textContent='PRACTICE';t.appendChild(h);
   const back=doc.createElement('button');back.textContent='BACK';back.onclick=close;head.appendChild(back);
-  const p=doc.createElement('p');p.textContent='Choose both teams and any available Away/Home roster season in Exhibition, then start practice. Practice uses a disposable match without changing franchise records, stats or schedules.';shell.appendChild(p);
+  const p=doc.createElement('p');p.textContent='Choose both teams and any available Away/Home roster season in Exhibition, then start practice. Pick Freshman through Professional below. Practice uses a disposable match without changing franchise records, stats or schedules.';shell.appendChild(p);
   const note=doc.createElement('div');note.className='note';note.textContent='Practice sessions so far: '+sessions+'. Down, distance, field position, score and time can be changed from the practice menu during the game.';shell.appendChild(note);
+  practiceDifficulty=difficultySetting();
+  const diffRow=doc.createElement('label');diffRow.style.cssText='display:block;margin:4px 0;font-size:12px;color:#ffe2b7';diffRow.textContent='Difficulty ';
+  const diffSelect=doc.createElement('select');diffSelect.id='rbe-practice-difficulty';diffSelect.setAttribute('aria-label','Practice game difficulty');diffSelect.innerHTML=difficultyOptions(practiceDifficulty);
+  diffSelect.onchange=()=>{practiceDifficulty=Number(diffSelect.value);const ok=setPracticeDifficulty(practiceDifficulty);note.textContent=ok?('Practice difficulty set to '+difficultyLabel(practiceDifficulty)+'. Free Practice and historic moments use these rules.'):'Could not change practice difficulty.';};
+  diffRow.appendChild(diffSelect);shell.appendChild(diffRow);
   const row=doc.createElement('div');row.style.cssText='display:flex;gap:10px;flex-wrap:wrap;margin-top:8px';shell.appendChild(row);
   const free=doc.createElement('button');free.className='primary';free.textContent='FREE PRACTICE (EXHIBITION)';free.onclick=()=>startFromMenu(note);
   row.appendChild(free);

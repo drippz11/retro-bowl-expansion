@@ -93,10 +93,13 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
   }
   history();
  }
- function recoverMoment(sc,decided,won,score){
+ function momentDifficultyKey(){try{return Number(root.RBC27Difficulty?.setting?.())===5?'PROFESSIONAL':'CLASSIC';}catch(_){return 'CLASSIC';}}
+function setMomentDifficulty(value){const d=root.RBC27Difficulty,n=Number(value);if(!d||typeof d.set!=='function'||![1,2,3,4,5].includes(n))return false;try{return d.set(n)!==false;}catch(_){return false;}}
+function momentDifficultyOptions(selected){return [[1,'FRESHMAN'],[2,'VARSITY'],[3,'ALL-AMERICAN'],[4,'HEISMAN'],[5,'PROFESSIONAL']].map(([n,label])=>`<option value="${n}" ${Number(selected)===n?'selected':''}>${label}</option>`).join('');}
+function recoverMoment(sc,decided,won,score){
   const s=screen(decided?(won?'MOMENT COMPLETE':'YOU FAILED'):'MOMENT ENDED','HISTORIC MOMENTS',true);
   if(!s)return;
-  if(decided)moments()?.recordResult?.(sc.id,'CLASSIC',won,{score:{away:score[0],home:score[1]}});
+  if(decided)moments()?.recordResult?.(sc.id,momentDifficultyKey(),won,{score:{away:score[0],home:score[1]}});
   add(s,'h2',sc.title);add(s,'p',score.join(' – '));
   function returnTo(id){
    try{root.sessionStorage?.setItem(resumeKey,JSON.stringify({id,time:Date.now()}));}catch{}
@@ -143,7 +146,7 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
   const won=drive?a.td:score[side]>score[1-side];
   const s=screen(won?'MOMENT COMPLETE':'YOU FAILED','HISTORIC MOMENTS');
   if(!s)return;
-  moments()?.recordResult?.(sc.id,'CLASSIC',won,{score:{away:score[0],home:score[1]}});
+  moments()?.recordResult?.(sc.id,momentDifficultyKey(),won,{score:{away:score[0],home:score[1]}});
   add(s,'h2',sc.title);add(s,'p',drive?(won?'Touchdown!':'The drive ended without a touchdown.'):score.join(' – '));
   btn(s,'TRY AGAIN',()=>{if(prepareMoment(sc)&&!native(3))cancelPreview();},true);
   btn(s,'TRY A NEW MOMENT',()=>{close();history();});
@@ -292,9 +295,15 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
  function history(){
   const api=moments(),s=screen('HISTORIC MOMENTS','HISTORY');if(!s)return false;
   add(s,'p','Play Moment starts at the selected situation. Alternate finishes allow current lineups when archives are missing. Season selections use 24 players per team. Custom scenarios open Exhibition setup. Custom snap settings are not yet wired into gameplay.');
+  const diffRow=add(s,'div',null,'fh-row');
+  const diffWrap=add(diffRow,'label','Game difficulty');
+  const diffSelect=add(diffWrap,'select');diffSelect.id='rbe-moment-difficulty';diffSelect.setAttribute('aria-label','Historic Moment game difficulty');
+  diffSelect.innerHTML=momentDifficultyOptions(Number(root.RBC27Difficulty?.setting?.())||4);
+  add(s,'p','Choose Professional above Heisman Realism for the full adaptive CPU, disguised pressure, realistic pressure errors and rated weather/home-field rules. Winning a Professional moment records it under PROFESSIONAL.');
   const controls=add(s,'div',null,'fh-row'),filter=add(controls,'select');filter.setAttribute('aria-label','Filter historical moments');Object.assign(filter.style,{maxWidth:'225px'});
   for(const [v,t] of [['all','All matchups'],['nfl','NFL'],['college','College'],['custom','Custom scenarios']]){const o=add(filter,'option',t);o.value=v;}filter.value='all';
   const g=add(s,'div',null,'fh-grid'),status=add(s,'p','');status.setAttribute('role','status');
+  diffSelect.onchange=()=>{const n=Number(diffSelect.value);if(setMomentDifficulty(n)){status.textContent=n===5?'Professional rules active for the next moment.':('Game difficulty set to '+diffSelect.options[diffSelect.selectedIndex].text+'.');}else{status.textContent='Could not change moment difficulty.';}};
   const logos=root.RBULeagueCreator?.list?.()||[];
   function render(){
    g.replaceChildren();const entries=[...(api?.driveChallenges?.()||[]),...(api?.listCatalog?.()||[]).map(x=>({...x,custom:false})),...(api?.listCustom?.()||[]).map(x=>({...x,custom:true}))].filter(x=>filter.value==='all'||filter.value==='custom'&&x.custom||filter.value===x.sport);
@@ -312,6 +321,7 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
     const situation=sc.custom?'':sc.score.away+'–'+sc.score.home+' • Q'+sc.quarter+' '+clock+' • '+sc.down+' & '+sc.distance+' • '+spot;
     if(situation)add(c,'div',situation,'fh-stat');
     btn(c,sc.custom||!ui?'OPEN EXHIBITION SETUP':'PLAY MOMENT',()=>{
+     if(!setMomentDifficulty(Number(diffSelect.value))){status.textContent='Could not apply the selected difficulty.';return;}
      if(!prepareMoment(sc)){status.textContent='Moment setup unavailable. Reload the game.';return;}
      preview.situation=situation;
      if(!native(3)){cancelPreview();status.textContent='Exhibition is not available yet.';}

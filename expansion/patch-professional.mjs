@@ -1,0 +1,297 @@
+// Adds the Professional difficulty layer to the compiled RBC27 modules:
+// - gameplay/difficulty.js: fifth setting 5, save field rb_realism_base=5,
+//   Professional forces Realism, cycles through menus, stamps game names.
+// - realism.js: Pro uses the top Realism table (button 5 maps to 4).
+// - defense-rework.js: disguised-blitz alignment, recovery frames and scramble
+//   read modifiers, all driven by expansion/professional.js.
+// - career / player-career / pro-franchise difficulty pickers include Pro.
+import {readFileSync,writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+
+const base=process.argv[2];
+if(!base)throw Error('Game folder required');
+const MARK='/* rbe-professional */';
+function file(name){return join(base,'js',name+'.js');}
+function patch(name,edits){
+  const p=file(name);
+  let s=readFileSync(p,'utf8');
+  if(s.includes(MARK)){console.log('already patched',name.slice(0,8));return;}
+  for(const [a,b] of edits){
+    const count=s.split(a).length-1;
+    if(count!==1)throw Error('Professional anchor changed in '+name.slice(0,8)+' ('+count+'): '+a.slice(0,110));
+    s=s.replace(a,b);
+  }
+  writeFileSync(p,s+'\n'+MARK+'\n');
+}
+
+// ---- gameplay/difficulty.js ------------------------------------------------
+patch('p4cb33e51cdc912fe29c0f99323ded7ba93eb1d1754cabf1c5a79df75d0e432dd',[
+[`  function setting() {
+    var m = master();
+    if (!m) return 2;
+    if (m.rbRealism === true && !online() && [1, 2, 3, 4].includes(Number(m.rbRealismBase)))
+      return Number(m.rbRealismBase);
+    var n = Number(m.gmlop_difficulty);
+    if (![1, 2, 3, 4].includes(n)) {
+      m.gmlop_difficulty = 4; // Default to Heisman.
+      return 4;
+    }
+    return n;
+  }`,
+`  function isPro(m) {
+    m = m || master();
+    return !!(m && m.rbProfessional === true && m.rbRealism === true);
+  }
+  function bothHuman() {
+    try { return !!(root.RBC27.bothHuman && root.RBC27.bothHuman()); } catch (_) { return false; }
+  }
+  function setting() {
+    var m = master();
+    if (!m) return 2;
+    // Professional (5) sits above Heisman Realism and always runs offline
+    // with Realism's model on. Online H2H ignores it like every Realism rule.
+    if (!online() && isPro(m) && m.rbRealismBase === 4) return 5;
+    if (m.rbRealism === true && !online() && [1, 2, 3, 4].includes(Number(m.rbRealismBase)))
+      return Number(m.rbRealismBase);
+    var n = Number(m.gmlop_difficulty);
+    if (![1, 2, 3, 4].includes(n)) {
+      m.gmlop_difficulty = 4; // Default to Heisman.
+      return 4;
+    }
+    return n;
+  }`],
+[`  function store(m, button, realismOn) {
+    m.rbRealism = !!realismOn;
+    m.rbRealismBase = button;
+    m.gmlop_difficulty = realismOn ? Math.min(button, REALISM_NATIVE_MAX) : button;
+  }`,
+`  function store(m, button, realismOn) {
+    button = Number(button);
+    if (button === 5) {
+      // Keep the native engine off its flat-5-star Heisman checks; the
+      // Professional layer (expansion-professional.js) adds the football.
+      m.rbProfessional = true;
+      m.rbRealism = true;
+      m.rbRealismBase = 4;
+      m.gmlop_difficulty = REALISM_NATIVE_MAX;
+      return;
+    }
+    m.rbProfessional = false;
+    m.rbRealism = !!realismOn;
+    m.rbRealismBase = button;
+    m.gmlop_difficulty = realismOn ? Math.min(button, REALISM_NATIVE_MAX) : button;
+  }`],
+[`  function setDifficulty(n) {
+    var m = master();
+    if (!m || ![1,2,3,4].includes(Number(n))) return false;
+    store(m, Number(n), realismOn());
+    return true;
+  }
+  function cycle() {
+    setDifficulty(setting() % 4 + 1);
+  }
+  function toggleRealism() {
+    var m = master();
+    if (!m) return;
+    store(m, setting(), !realismOn());
+  }`,
+`  function setDifficulty(n) {
+    var m = master();
+    n = Number(n);
+    if (!m || ![1,2,3,4,5].includes(n)) return false;
+    var wasPro = isPro(m);
+    if (n === 5) {
+      store(m, 5, true);
+      return true;
+    }
+    // Leaving Professional returns to the selected regular level with Realism
+    // off, so the cycle back to Freshman is not hidden Realism + Freshman.
+    store(m, n, wasPro ? false : realismOn());
+    return true;
+  }
+  function cycle() {
+    var cur = setting();
+    setDifficulty(cur >= 5 ? 1 : cur + 1);
+  }
+  function toggleRealism() {
+    var m = master();
+    if (!m || isPro(m)) return; // Professional is always Realism.
+    store(m, setting(), !realismOn());
+  }`],
+[`  RBC27.hook('s_get_difficulty_str', OWNER, function (previous) {
+    difficultyName = function (inst, other, n) { return String(previous.call(root, inst, other, n)).toUpperCase(); };
+    return function (inst, other, requested) {
+      if (requested === 0 || requested == null || inst && requested === inst.undefined) requested = setting();
+      return previous.call(this, inst, other, requested);
+    };
+  });`,
+`  RBC27.hook('s_get_difficulty_str', OWNER, function (previous) {
+    difficultyName = function (inst, other, n) {
+      if (Number(n) === 5) return 'PROFESSIONAL';
+      return String(previous.call(root, inst, other, n)).toUpperCase();
+    };
+    return function (inst, other, requested) {
+      if (Number(requested) === 5) return 'Professional';
+      if (requested === 0 || requested == null || inst && requested === inst.undefined) requested = setting();
+      if (Number(requested) === 5) return 'Professional';
+      return previous.call(this, inst, other, requested);
+    };
+  });`],
+[`    var was = String(root.ds_map_find_value(fix, 'difficulty'));
+    var sim = String(root.gml_Script_s_str(m, m, 'ui_Sim'));
+    var now = null;
+    if (nativeNames(m, m)[was]) now = REALISM_NAME;
+    else if (/^ [EMHX]$/.test(was.slice(sim.length)) && was.indexOf(sim) === 0) now = sim + ' R';
+    if (now) root.ds_map_set(fix, 'difficulty', now);`,
+`    var was = String(root.ds_map_find_value(fix, 'difficulty'));
+    var sim = String(root.gml_Script_s_str(m, m, 'ui_Sim'));
+    var now = null;
+    if (nativeNames(m, m)[was]) now = setting() === 5 ? 'Professional' : REALISM_NAME;
+    else if (/^ [EMHX]$/.test(was.slice(sim.length)) && was.indexOf(sim) === 0)
+      now = setting() === 5 ? 'Professional' : sim + ' R';
+    if (now) root.ds_map_set(fix, 'difficulty', now);`],
+[`    var on = r === -1 ? legacyRealism() : r === 1;
+    var n = Number(value);
+    // The old REALISM picker slot saved op_difficulty 3 and no base.
+    if (![1, 2, 3, 4].includes(base)) base = on ? 3 : ([1, 2, 3, 4].includes(n) ? n : 2);
+    if (m) store(m, base, on);
+    return on ? Math.min(base, REALISM_NATIVE_MAX) : base;`,
+`    var on = r === -1 ? legacyRealism() : r === 1;
+    var n = Number(value);
+    // The old REALISM picker slot saved op_difficulty 3 and no base.
+    // Professional saves rb_realism_base=5 + rb_realism=1 and always loads
+    // with Realism on; existing 1-4 saves keep their exact meaning.
+    if (![1, 2, 3, 4, 5].includes(base)) base = on ? 3 : ([1, 2, 3, 4].includes(n) ? n : 2);
+    if (base === 5) on = true;
+    if (m) store(m, base, on);
+    return base === 5 ? REALISM_NATIVE_MAX : (on ? Math.min(base, REALISM_NATIVE_MAX) : base);`],
+[`    defender: function (cont) { return online() ? 4 : table(cont); },
+    // REALISM switch label for menus/settings.js.
+    realismLabel: function () { return realismOn() ? 'ON' : 'OFF'; },
+    brain: function (cont) {
+      var r = root.RBC27Realism, b = r && typeof r.brainLevel === 'function' ? r.brainLevel(cont) : null;
+      return b !== null && b !== undefined ? b : table(cont);
+    }`,
+`    professional: function () { return !online() && !bothHuman() && isPro() && setting() === 5; },
+    defender: function (cont) { return online() || bothHuman() ? 4 : (setting() === 5 ? 2 : table(cont)); },
+    // REALISM switch label for menus/settings.js.
+    realismLabel: function () { return setting() === 5 ? 'ALWAYS ON' : (realismOn() ? 'ON' : 'OFF'); },
+    brain: function (cont) {
+      if (setting() === 5 && !bothHuman()) return 4;
+      var r = root.RBC27Realism, b = r && typeof r.brainLevel === 'function' ? r.brainLevel(cont) : null;
+      return b !== null && b !== undefined ? b : table(cont);
+    }`]
+]);
+
+// ---- realism.js: Professional uses the Heisman Realism table ---------------
+patch('p2237e5119b2afe26dd344ec8fa24a744014cf51acb6d894fdea15e86935169d6',[
+[`    var d = root.RBC27Difficulty, n = d ? Number(d.setting()) : 3;
+    return EVEN_SHIFT[n] !== undefined ? n : 3;`,
+`    var d = root.RBC27Difficulty, n = d ? Number(d.setting()) : 3;
+    if (n === 5) n = 4; // Professional builds on Heisman Realism.
+    return EVEN_SHIFT[n] !== undefined ? n : 3;`]
+]);
+
+// ---- defense-rework.js: disguise + recognition hooks -----------------------
+patch('p88ded8c1d4cc4b125e307eb8ea839bc47e3c89728784adfd35d5be0e5229aa05',[
+[`    if (slot >= 5 && blitzing(cont, slot)) {
+      // Show the called extra pressure near the line instead of deep in coverage.
+      x = scrim + dir * (slot === 11 ? 42 : 26);
+    }`,
+`    if (slot >= 5 && blitzing(cont, slot) && !cont.rbDefenseDisguise) {
+      // Show the called extra pressure near the line instead of deep in coverage.
+      // A disguised blitzer lines up in his normal coverage look first.
+      x = scrim + dir * (slot === 11 ? 42 : 26);
+    }`],
+[`      function priority(s){return isDeepSafety({gmlinum:s},cont)?0:blitzing(cont,s)?1:owners[s]?2:3;}`,
+`      function priority(s){return isDeepSafety({gmlinum:s},cont)?0:(blitzing(cont,s)&&!cont.rbDefenseDisguise)?1:owners[s]?2:3;}`],
+[`      var base=ideal[slot], receiver=owners[slot], deep=isDeepSafety({gmlinum:slot},cont), blitz=blitzing(cont,slot);`,
+`      var base=ideal[slot], receiver=owners[slot], deep=isDeepSafety({gmlinum:slot},cont), blitz=blitzing(cont,slot)&&!cont.rbDefenseDisguise;`],
+[`      var stamina = clamp(number(p.gmlstamina, 5), 1, 10);
+      if (recovery.frames < Math.round(13 - stamina * 0.9)) return;`,
+`      var stamina = clamp(number(p.gmlstamina, 5), 1, 10);
+      var recoveryFrames = Math.round(13 - stamina * 0.9);
+      if (root.RBC27 && root.RBC27.modifiers) {
+        var adjustedFrames = Number(root.RBC27.modifiers('defense.recoveryFrames').apply(recoveryFrames,
+          {player:p, cont:cont, target:target}));
+        if (Number.isFinite(adjustedFrames)) recoveryFrames = Math.max(1, Math.round(adjustedFrames));
+      }
+      if (recovery.frames < recoveryFrames) return;`],
+[`      if (scramble) delay = scrambleDelay(p, cont, rushing, stamina);
+      else if (readDelayModifiers) delay = Math.max(0, Math.round(Number(readDelayModifiers.apply(delay,`,
+`      if (scramble) {
+        delay = scrambleDelay(p, cont, rushing, stamina);
+        if (root.RBC27 && root.RBC27.modifiers) {
+          var adjustedScramble = Number(root.RBC27.modifiers('run.scrambleDelay').apply(delay,
+            {player:p, cont:cont, ball:ball, carrier:carrier, rushing:rushing, stamina:stamina}));
+          if (Number.isFinite(adjustedScramble)) delay = Math.max(0, Math.round(adjustedScramble));
+        }
+      }
+      else if (readDelayModifiers) delay = Math.max(0, Math.round(Number(readDelayModifiers.apply(delay,`]
+]);
+
+// ---- career-mode difficulty picker -----------------------------------------
+patch('pc0b8a30f0729e6410bf4a8a1c924ae697cbf0da5c5a396452e891346ea08104e',[
+[`    return [1,2,3,4].includes(n)?n:d.setting();`,
+`    return [1,2,3,4,5].includes(n)?n:d.setting();`],
+[`      var next=careerDifficulty()%4+1;`,
+`      var next=careerDifficulty()%5+1;`],
+[`    var difficulty=['','EASY','MEDIUM','HARD','HEISMAN'][n];`,
+`    var difficulty=['','EASY','MEDIUM','HARD','HEISMAN','PROFESSIONAL'][n];`]
+]);
+
+// ---- career settings difficulty buttons ------------------------------------
+patch('pf5c48a701878b1e30b38a5aa1ff62f41d47efa00cc9dae09721722aa8049af71',[
+[`      if(k==='difficulty'&&real)write('realism',false);
+      if(k==='menus'){H.ui.menus?.set(v);return;}
+      if(demo){demo[k]=v;return;}
+      if(k==='difficulty'){
+        if(D.set(v)&&x.setup)x.s.difficulty=v;
+      }else if(k==='realism'){
+        if(D.realismOn()!==v)D.toggleRealism();
+        if(x.setup)x.s.realism=v;
+      }`,
+`      if(k==='menus'){H.ui.menus?.set(v);return;}
+      if(demo){demo[k]=v;return;}
+      if(k==='difficulty'){
+        if(Number(v)===5){
+          if(D.set(5)&&x.setup){x.s.difficulty=5;x.s.realism=true;}
+          if(!x.setup&&D.set)try{D.set(5);}catch(_){}
+        }else{
+          if(real&&n!==5)write('realism',false);
+          if(x.setup)x.s.realism=false;
+          if(D.set(v)&&x.setup)x.s.difficulty=v;
+        }
+      }else if(k==='realism'){
+        if(n===5)return; // Professional always keeps Realism on.
+        if(D.realismOn()!==v)D.toggleRealism();
+        if(x.setup)x.s.realism=v;
+      }`],
+[`    let out=box(10,34,460,63)+t('DIFFICULTY',18,37,126,19,9,gold)+`,
+`    let out=box(10,34,460,76)+t('DIFFICULTY',18,37,126,19,9,gold)+`],
+[`      t(real?'Pick a level to turn Realism off':'Choose the level for your next game',144,37,316,19,8,muted,'right');
+    ['EASY','MEDIUM','ALL-AMERICAN','HEISMAN'].forEach((label,i)=>{
+      out+=H.button(label,16+i*113,59,108,31,()=>write('difficulty',i+1),!real&&n===i+1?'j-selected':'j-tab');
+    });`,
+`      t(n===5?'Professional rules active; Realism is always on':(real?'Pick a level to turn Realism off':'Choose the level for your next game'),144,37,316,19,8,muted,'right');
+    [['EASY',1],['MEDIUM',2],['ALL-AMERICAN',3],['HEISMAN',4]].forEach(([label,value],i)=>{
+      out+=H.button(label,16+i*113,57,108,22,()=>write('difficulty',value),(n===value&&(!real||value===5))?'j-selected':'j-tab');
+    });
+    out+=H.button('PROFESSIONAL',16,82,428,22,()=>write('difficulty',5),(n===5&&real)?'j-selected':'j-tab');`],
+[`      ['QUARTERS','length',(2+Number(q))+' MIN',S?.nextMatchLength(q)??0],toggle('REALISM','realism',real),`,
+`      ['QUARTERS','length',(2+Number(q))+' MIN',S?.nextMatchLength(q)??0],['REALISM','realism',n===5?'ALWAYS ON':(real?'ON':'OFF'),!real],`],
+[`      const l=10+i%2*233,y=101+26*Math.floor(i/2);
+      out+=t(label,l+5,y,112,24,8)+H.button(value,l+118,y,109,24,()=>write(key,next),'j-tab');`,
+`      const l=10+i%2*233,y=114+24*Math.floor(i/2);
+      out+=t(label,l+5,y,112,22,8)+H.button(value,l+118,y,109,22,()=>write(key,next),'j-tab');`]
+]);
+
+// ---- pro franchise difficulty picker ---------------------------------------
+patch('p105a639f97a425034bdc03b91e38e7e7fa20947554100241dfbda0c6e4c462fc',[
+[`    return (m&&root.gml_Script_s_get_difficulty_str?.(m,m,n)||['','Freshman','Varsity','All-American','Heisman'][n]).toUpperCase();`,
+`    return (m&&root.gml_Script_s_get_difficulty_str?.(m,m,n)||['','Freshman','Varsity','All-American','Heisman','Professional'][n]).toUpperCase();`],
+[`        d.difficulty=d.difficulty%4+1;level.rbLabel=level.gmltext=difficulty(d.difficulty);`,
+`        d.difficulty=d.difficulty%5+1;level.rbLabel=level.gmltext=difficulty(d.difficulty);`]
+]);
+
+console.log('professional patches applied');

@@ -5,7 +5,8 @@
  const R=root.RBC27,api=root.RBUHistoricalExhibition;
  if(!R||typeof R.hook!=='function'||!api||root.RBUExhibitionYearUI)return;
  const CURRENT=2026,years=[CURRENT,CURRENT],teamIds=[null,null],methods=['best-season','best-season'],lastKeys=[null,null];
- let panel=null,bar=null,session=null,picker=null,notice=null,selects=[],wasSetup=false,last='',side=0,preview=CURRENT,previewMethod='best-season',showMissing=false,customEdit=false,error='';
+ let panel=null,bar=null,session=null,picker=null,notice=null,selects=[],diffBtn=null,wasSetup=false,last='',side=0,preview=CURRENT,previewMethod='best-season',showMissing=false,customEdit=false,error='';
+ const DIFFICULTY_NAMES=['','FRESHMAN','VARSITY','ALL-AMERICAN','HEISMAN','PROFESSIONAL'];
  const css=(e,v)=>Object.assign(e.style,v);
  const node=(tag,text,style)=>{const e=root.document.createElement(tag);if(text!=null)e.textContent=text;if(style)css(e,style);return e;};
  const fixtureId=i=>{try{const raw=root.ds_map_find_value(root.global.gmlexh_fix,i===0?'away_team':'home_team');if(raw==null||raw==='')return -1;const id=Number(raw);return Number.isSafeInteger(id)&&id>=0?id:-1;}catch(_){return -1;}};
@@ -92,9 +93,18 @@
   }
   host.appendChild(grid);return host;
  }
+ function currentDifficulty(){try{return Number(root.RBC27Difficulty?.setting?.())||4;}catch(_){return 4;}}
+ function difficultyLabel(){const n=currentDifficulty();return DIFFICULTY_NAMES[n]||DIFFICULTY_NAMES[4];}
+ function cycleDifficulty(){
+  const d=root.RBC27Difficulty;if(!d||typeof d.set!=='function')return false;
+  const cur=currentDifficulty(),next=cur>=5?1:cur+1;
+  if(!d.set(next))return false;
+  refresh();return true;
+ }
  function refresh(){
   if(!panel)return;sync();
   selects.forEach((e,i)=>{e.textContent=(i===0?'AWAY':'HOME')+' • '+seasonText(years[i]);e.setAttribute('aria-label',(i===0?'Away':'Home')+' team season '+seasonText(years[i]));});
+  if(diffBtn){const label=difficultyLabel();diffBtn.textContent='DIFFICULTY • '+label;diffBtn.setAttribute('aria-label','Game difficulty '+label+'. Tap to change.');diffBtn.title='Game difficulty: '+label+' (tap to cycle)';diffBtn.setAttribute('data-professional',label==='PROFESSIONAL'?'1':'0');}
   if(!picker||picker.style.display==='none')return;
   const choices=available(side);if(preview!==CURRENT&&!pack(side,preview))preview=CURRENT;
   picker.replaceChildren();
@@ -171,6 +181,8 @@
    e.onclick=()=>open(i);
    selects.push(e);bar.appendChild(e);
   }
+  diffBtn=node('button');diffBtn.type='button';diffBtn.id='rbe-exhibition-difficulty';
+  diffBtn.onclick=cycleDifficulty;bar.appendChild(diffBtn);
   panel.appendChild(bar);
   for(const k of ['pointerdown','pointerup','mousedown','mouseup','touchstart','touchend','click','keydown','keyup','keypress']){
    panel.addEventListener(k,event=>event.stopPropagation());
@@ -330,7 +342,7 @@
    else if(job?.phase==='lineups')finish(job);
    else if(job?.phase==='ready'&&!job.custom)launchMoment(job);
    else if(job?.years&&!matches(job))fail(job,Error('Teams or seasons changed'));
-   const key=[uid(0),uid(1),...years].join(':');if(key!==last){last=key;refresh();}
+   const key=[uid(0),uid(1),...years,currentDifficulty()].join(':');if(key!==last){last=key;refresh();}
   }
   wasSetup=active;
  }
@@ -341,7 +353,7 @@
  root.RBUExhibitionYearUI={queueMoment,cancelMoment,beginMoment,
  momentStatus:()=>request&&({phase:request.phase,message:request.message}),
  acceptCurrent(){return false;},
- years:()=>years.slice(),ready,available,loadSelected,refresh,method:i=>methods[i],allTimeMethods:()=>root.RBUAllTime?root.RBUAllTime.methods.slice():[]};
+ years:()=>years.slice(),ready,available,loadSelected,refresh,difficulty:currentDifficulty,cycleDifficulty,method:i=>methods[i],allTimeMethods:()=>root.RBUAllTime?root.RBUAllTime.methods.slice():[]};
  root.setInterval(tick,200);
 })(window);
 

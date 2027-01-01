@@ -11,7 +11,7 @@
  const RESULTS_KEY='rb_expansion_scenario_results_v1';
  const MAX_JSON_BYTES=250000;
  const MAX_TEXT=1000;
- const DIFFICULTIES=Object.freeze(['CLASSIC','AUTHENTIC','LEGEND','CUSTOM']);
+ const DIFFICULTIES=Object.freeze(['CLASSIC','AUTHENTIC','LEGEND','PROFESSIONAL','CUSTOM']);
  const MEDALS=Object.freeze(['bronze','silver','gold','platinum']);
  const OBJECTIVES=Object.freeze([
   'win-game','game-winning-drive','defend-lead','force-turnover','score-in-time',
@@ -273,7 +273,7 @@
  }
  function difficultyIndicator(difficulty){
   const d=validateDifficulty(difficulty||'CLASSIC');
-  const indicators={CLASSIC:'*',AUTHENTIC:'**',LEGEND:'***',CUSTOM:'gear'};
+  const indicators={CLASSIC:'*',AUTHENTIC:'**',LEGEND:'***',PROFESSIONAL:'PRO',CUSTOM:'gear'};
   return indicators[d]||'*';
  }
  function resultsFor(scenarioId){
