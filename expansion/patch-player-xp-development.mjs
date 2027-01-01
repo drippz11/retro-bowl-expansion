@@ -12,15 +12,9 @@ function patchFile(name,edits){
  const file=join(base,'js',name);
  let s=readFileSync(file,'utf8');
  for(const edit of edits){
-  if(edit.regex){
-   const matches=s.match(edit.regex);
-   if(!matches||matches.length!==1)throw Error('XP patch anchor count '+(matches?matches.length:0)+' in '+name+': '+edit.label);
-   s=s.replace(edit.regex,edit.replace);
-  }else{
-   const count=s.split(edit.find).length-1;
-   if(count!==1)throw Error('XP patch anchor count '+count+' in '+name+': '+edit.label);
-   s=s.replace(edit.find,edit.replace);
-  }
+  const count=s.split(edit.find).length-1;
+  if(count!==1)throw Error('XP patch anchor count '+count+' in '+name+': '+edit.label);
+  s=s.replace(edit.find,edit.replace);
  }
  writeFileSync(file,s);
 }
@@ -85,6 +79,9 @@ patchFile(NATIVE,[
   replace:`                var rbuxpTouch=2;
                 if(root.RBUXPDevelopment&&typeof root.RBUXPDevelopment.scale==='function'){var rbuxpTouchScaled=Number(root.RBUXPDevelopment.scale('practice',2,gmlqb,null));if(Number.isFinite(rbuxpTouchScaled))rbuxpTouch=rbuxpTouchScaled;}
                 ds_map_set(gmlqb, "xp_gain", yyfplus(__yy_gml_errCheck(ds_map_find_value(gmlqb, "xp_gain")), __yy_gml_errCheck(rbuxpTouch)));`},
+ {label:'Career CPU weekly development trait and age scaling',
+  find:'      p.progress+=0.008+(play?0.011:0.005)*(.7+Math.random()*.6);',
+  replace:`      p.progress+=((root.RBUXPDevelopment&&typeof root.RBUXPDevelopment.cpuWeeklyProgress==='function')?Number(root.RBUXPDevelopment.cpuWeeklyProgress(p,!!play))||0:0.008+(play?0.011:0.005)*(.7+Math.random()*.6));`},
  {label:'new player trait and cap preparation',
   find:`    return gmlpmap;
   }

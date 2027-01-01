@@ -1227,7 +1227,7 @@
    // Development trait drives the 1.0x/1.5x/2.0x/3.0x XP multiplier; active Gamebreaker status maps to X-Factor too.
    const chem=chemistryForLab(ctx,lab);
    return {playerId:p.id,playerName:p.name,teamUid:ctx.teamUid,devTrait:traits.devTrait,tier:traits.id,
-    multiplier:TIER_MULT[traits.id]||1,xpMultiplier:TIER_MULT[traits.id]||1,traitMultiplier:TIER_MULT[DEV_TO_TIER[traits.devTrait]||'normal']||1,baseMultiplier:1,chemistry:chem.score,xpPct:chem.xpPct,chemFactor:1+chem.xpPct/100,
+    multiplier:TIER_MULT[traits.id]||1,xpMultiplier:TIER_MULT[traits.id]||1,chemistry:chem.score,xpPct:chem.xpPct,chemFactor:1+chem.xpPct/100,
     morale:moraleInfo(ctx,p).value,moralePct:moraleInfo(ctx,p).pct,moraleFactor:1+moraleInfo(ctx,p).pct/100,chemistryPct:chem.xpPct};
   }catch(e){return null;}
  }

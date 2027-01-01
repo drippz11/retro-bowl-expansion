@@ -13,7 +13,7 @@
  const OWNER='expansion/xp-development';
  const VERSION=1;
  const TRAITS=Object.freeze({
-  normal:{key:'normal',id:'normal',label:'Normal',tier:0,multiplier:1,ageDefault:false,cap:88,maxSum:35,color:'#c0c7d1'},
+  normal:{key:'normal',id:'normal',label:'Normal',tier:0,multiplier:1,cap:88,maxSum:35,color:'#c0c7d1'},
   star:{key:'star',id:'star',label:'Star',tier:1,multiplier:1.5,cap:90,maxSum:36,color:'#ffcf4d'},
   superstar:{key:'superstar',id:'superstar',label:'Superstar',tier:2,multiplier:2,cap:95,maxSum:38,color:'#b07cff'},
   generational:{key:'generational',id:'generational',label:'X-Factor',tier:3,multiplier:3,cap:99,maxSum:40,color:'#ff6a4d'}
@@ -80,6 +80,13 @@
   const avg=(num(a[0])+num(a[1])+num(a[2])+num(a[3]))/4;
   return Math.max(1,Math.min(99,Math.round(avg*10)));
  }
+ function isPunter(p){
+  const role=String(getVal(p,'rb_depth_pos')||'').trim().toUpperCase();
+  if(role==='P')return true;
+  const raw=String(getVal(p,'pos')||'').trim().toUpperCase();
+  if(raw==='P')return true;
+  return num(getVal(p,'position'),0)===11;
+ }
  function posName(p){
   const raw=getVal(p,'pos');
   if(typeof raw==='string'&&raw.trim()){
@@ -89,6 +96,7 @@
    if(s==='CB'||s==='S'||s==='FS'||s==='SS')return 'DB';
    return s;
   }
+  if(isPunter(p))return 'P';
   const n=num(getVal(p,'position'),0);return POS_NAMES[n]||'';
  }
  function playerName(p){
@@ -116,12 +124,12 @@
  }
  function devTraitForId(id){const m=tracked.get(String(id));if(!m)return null;const t=getVal(m,'rb_dev_trait');return t?String(t):null;}
  function ensureRawMax(p){
-  const cur=readAttrs(p),max=readMaxAttrs(p);let changed=false;
+  const cur=readAttrs(p),max=readMaxAttrs(p);
   for(let i=0;i<4;i++){
    const key='rb_dev_raw_max_'+ATTR_NAMES[i];
    let raw=Number(getVal(p,key));
    if(!Number.isFinite(raw)||raw<=0){
-    raw=Math.max(cur[i],max[i]||cur[i]);setVal(p,key,raw);changed=true;
+    raw=Math.max(cur[i],max[i]||cur[i]);setVal(p,key,raw);
    }
   }
   return cur.map((c,i)=>{
@@ -144,15 +152,17 @@
  }
  function applyTraitCap(p,trait){
   if(!validPlayer(p))return false;
-  const def=traitDef(trait),key=def.key;
-  const tag=key+':v1';
-  if(getVal(p,'rb_dev_cap_tag')===tag)return false;
-  const cur=readAttrs(p);
-  const raw=ensureRawMax(p);
-  const max=trimMaxAttrs(cur,raw,def.maxSum);
-  writeMaxAttrs(p,max);
-  setVal(p,'rb_dev_cap_tag',tag);
-  return true;
+  const def=traitDef(trait),key=def.key,tag=key+':v1';
+  const sigOf=arr=>arr.map(v=>Math.round(v)).join(',');
+  const curMax=readMaxAttrs(p),beforeSig=sigOf(curMax);
+  if(getVal(p,'rb_dev_cap_tag')===tag&&String(getVal(p,'rb_dev_cap_sig')||'')===beforeSig)return false;
+  const cur=readAttrs(p),raw=ensureRawMax(p),max=trimMaxAttrs(cur,raw,def.maxSum);
+  let changed=false;
+  for(let i=0;i<4;i++){if(Math.round(max[i])!==Math.round(curMax[i])){changed=true;break;}}
+  if(changed)writeMaxAttrs(p,max);
+  const afterSig=sigOf(readMaxAttrs(p));
+  if(getVal(p,'rb_dev_cap_tag')!==tag||String(getVal(p,'rb_dev_cap_sig')||'')!==afterSig){setVal(p,'rb_dev_cap_tag',tag);setVal(p,'rb_dev_cap_sig',afterSig);changed=true;}
+  return changed;
  }
  function ensurePlayer(p){
   if(!validPlayer(p))return null;
@@ -190,14 +200,21 @@
   if(a<=33)return 0.52;
   return 0.32;
  }
- function computeXp(source,base,p){
+ function weekMeta(master){
+  if(!master||typeof master!=='object')return null;
+  const year=num(master.gmlyear,0),week=num(master.gmlweek,0);
+  return year>0?{year,week}:null;
+ }
+ function computeXp(source,base,p,meta){
   const def=traitDef(getVal(p,'rb_dev_trait'));
   const raw=Math.max(0,num(base,0));
   const age=num(getVal(p,'age'),24)||24;
   const af=ageFactor(age);
   const final=Math.max(0,Math.round(raw*def.multiplier*af));
   const roundedBase=Math.round(raw);
-  return {base:roundedBase,final,bonus:final-roundedBase,multiplier:def.multiplier,traitKey:def.key,traitId:displayTraitId(getVal(p,'rb_dev_trait')),label:def.label,age,ageFactor:Math.round(af*1000)/1000,source:String(source||'match'),cap:def.cap};
+  const year=meta&&Number.isFinite(Number(meta.year))&&Number(meta.year)>0?Number(meta.year):null;
+  const week=meta&&Number.isFinite(Number(meta.week))?Number(meta.week):null;
+  return {base:roundedBase,final,bonus:final-roundedBase,multiplier:def.multiplier,traitKey:def.key,traitId:displayTraitId(getVal(p,'rb_dev_trait')),label:def.label,age,ageFactor:Math.round(af*1000)/1000,source:String(source||'match'),cap:def.cap,year,week,stamp:year!=null&&week!=null?year+':'+week:''};
  }
 
  function recordBreakdown(p,b,played){
@@ -206,6 +223,7 @@
    setVal(p,prefix+'_base',b.base);setVal(p,prefix+'_final',b.final);setVal(p,prefix+'_bonus',b.bonus);
    setVal(p,prefix+'_mult',b.multiplier);setVal(p,prefix+'_age_factor',b.ageFactor);
    setVal(p,prefix+'_trait',b.traitId);setVal(p,prefix+'_label',b.label);setVal(p,prefix+'_source',b.source);
+   setVal(p,prefix+'_year',b.year!=null?b.year:0);setVal(p,prefix+'_week',b.week!=null?b.week:0);
    if(played!=null)setVal(p,prefix+'_played',played?1:0);
   };
   set('rb_dev_last');
@@ -214,10 +232,12 @@
  function readLastXp(p,prefix){
   const base=num(getVal(p,prefix+'_base'),NaN);
   if(!Number.isFinite(base))return null;
+  const year=num(getVal(p,prefix+'_year'),0),week=num(getVal(p,prefix+'_week'),0);
   return {base,final:num(getVal(p,prefix+'_final'),0),bonus:num(getVal(p,prefix+'_bonus'),0),
    multiplier:num(getVal(p,prefix+'_mult'),1),ageFactor:num(getVal(p,prefix+'_age_factor'),1),
    traitId:String(getVal(p,prefix+'_trait')||'normal'),label:String(getVal(p,prefix+'_label')||'Normal'),
-   source:String(getVal(p,prefix+'_source')||'match'),played:getVal(p,prefix+'_played')!==0};
+   source:String(getVal(p,prefix+'_source')||'match'),played:getVal(p,prefix+'_played')!==0,
+   year:year>0?year:null,week:year>0?week:null,stamp:year>0?year+':'+week:''};
  }
 
  // Performance model: box-score production relative to position norms.
@@ -248,9 +268,14 @@
    score=43+clamp((yds-40)*0.34,-16,34)+Math.min(26,td*7)+Math.min(6,rec*1.5)-fum*8;
    if(rec===0&&yds===0)score=Math.min(score,40);
   }else if(pos==='OL'||pos==='P'){
-   const seed=fnv(String(playerId(p))+'|'+(opts.year||0)+'|'+(opts.week||0))%29;
-   score=59+(seed-9)+clamp(diff*1.2,-10,10);
-   if(pos==='P')score=54+Math.min(14,S('attempts')*1.5)+(seed-9)*0.4;
+   // Linemen and punters have no useful box-score fields in the native game.
+   // Their weekly grade uses current overall and a deterministic weekly swing,
+   // so they can earn strong games and can also slump like every other group.
+   const overall=overallOf(readAttrs(p));
+   const seed=fnv(String(playerId(p))+'|'+(opts.year||0)+'|'+(opts.week||0))%31;
+   score=52+(overall-50)*0.9+(seed-15);
+   if(pos==='P')score+=Math.min(4,Math.max(0,S('attempts'))*0.35);
+   score+=clamp(diff*1.2,-10,10);
   }else if(pos==='K'){
    const xpm=S('complete_XP'),xpa=S('attempts_XP'),fgm=S('complete'),fga=S('attempts');
    const kicks=xpm+xpa+fgm+fga;
@@ -326,7 +351,7 @@
   }else if(key==='superstar'){
    if(endSeason&&age<=27&&s.games>=10&&avg>=86&&s.strong>=9&&s.elite>=5&&s.poor===0&&s.traitYears>=2&&s.eliteYears>=2){
     const roll=fnv(String(playerId(p))+':xf:'+s.traitYears+':'+year)%100;
-    if(roll<15||avg>=95)return changeTrait(p,'generational','generational season',year,week);
+    if(roll<25||avg>=95)return changeTrait(p,'generational','generational season',year,week);
    }
   }
   return false;
@@ -373,7 +398,7 @@
   const raw=Number(base);if(!Number.isFinite(raw))return base;
   if(!validPlayer(p))return raw;
   ensurePlayer(p);
-  const b=computeXp(source||'weekly',raw,p);
+  const b=computeXp(source||'weekly',raw,p,weekMeta(master));
   recordBreakdown(p,b,true);
   return b.final;
  }
@@ -385,14 +410,14 @@
    const master=ctx.master||null;
    const source=String(ctx.source||'match');
    const played=ctx.played!==false;
-   // The multiplier belongs to the trait the player had before this game's
-   // production review. Evaluate production after recording the award.
-   const b=computeXp(source,raw,p);
    let stamp='';let year=0,week=0;
    if(master){
     year=num(master.gmlyear,1)||1;week=num(master.gmlweek,0);
     stamp=year+':'+week;
    }
+   // The multiplier belongs to the trait the player had before this game's
+   // production review. Evaluate production after recording the award.
+   const b=computeXp(source,raw,p,{year,week});
    if(played&&source==='match'&&stamp&&String(getVal(p,'rb_dev_perf_stamp'))!==stamp){
     setVal(p,'rb_dev_perf_stamp',stamp);
     const score=performanceScore(p,null,{year,week});
@@ -411,7 +436,7 @@
    if(root.RBC27&&typeof root.RBC27.modifiers==='function')
     return root.RBC27.modifiers('development.matchXp').apply(n,{master:master||null,player:p,played:played!==false,source:'match'});
   }catch(_){}
-  const b=computeXp('match',n,p);recordBreakdown(p,b,played!==false);return b.final;
+  const b=computeXp('match',n,p,weekMeta(master));recordBreakdown(p,b,played!==false);return b.final;
  }
 
  // Annual CPU/offseason attribute point chance, scaled by trait and age.
@@ -550,9 +575,13 @@
   injectCSS();let p=d.getElementById(id);if(p)return p;
   p=d.createElement('div');p.id=id;p.setAttribute('aria-live','polite');d.body.appendChild(p);return p;
  }
- function badge(traitId){return traitDef(traitId).label;}
  function buildPostgamePanel(){
-  const master=masterOf();const rows=postgameRows(master);
+  const master=masterOf();const current=weekMeta(master);
+  let rows=postgameRows(master);
+  if(current)rows=rows.map(r=>{
+   if(r.lastXp&&r.lastXp.year&&(r.lastXp.year!==current.year||r.lastXp.week!==current.week))return Object.assign({},r,{lastXp:null});
+   return r;
+  });
   if(!rows.length)return null;
   const sorted=rows.slice().sort((a,b)=>(b.lastXp?1:0)-(a.lastXp?1:0)||(b.lastXp?.final||0)-(a.lastXp?.final||0)||b.overall-a.overall);
   const key=JSON.stringify(sorted.map(r=>[r.playerId,r.traitId,r.multiplier,r.ageFactor,r.lastXp?.base,r.lastXp?.final,r.lastXp?.bonus,r.games,r.overall]));
@@ -639,7 +668,6 @@
  }
  function refreshUI(){try{const a=renderPostgamePanel();const b=renderDevPanel();return a||b;}catch(_){return false;}}
  function stopUI(){const d=doc();if(!d)return;for(const id of ['rbuxp-postgame-panel','rbuxp-dev-panel']){const p=d.getElementById(id);if(p)p.remove();}}
- function previewPostgame(){const show=()=>renderPostgamePanel();return show();}
 
  function registerModifier(){
   const api=root.RBC27;
@@ -674,7 +702,7 @@
   traitKey,traitDef,displayTraitId,multiplierFor,capFor,ageFactor,overallOf,computeXp,
   ensurePlayer,prepareNewPlayer,devTraitForId,playerId,positionName:posName,
   scale,applyMatchXp,xpModifier,cpuWeeklyProgress,offseasonPoints,performanceScore,thresholds:Object.freeze({strong:82,elite:92,poor:48}),maxSumFor:id=>traitDef(id).maxSum,
-  recordPerformance,finalizeSeason,summaryForMap,summaryForId,postgameRows,refreshUI,previewPostgame,stopUI,
+  recordPerformance,finalizeSeason,summaryForMap,summaryForId,postgameRows,refreshUI,stopUI,
   install,status:()=>installed?'connected':'waiting-for-engine'};
  try{install();}catch(_){}
  startTimer();

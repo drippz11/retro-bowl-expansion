@@ -111,6 +111,12 @@ test('existing ratings are preserved while trait ceilings trim only potential an
  assert.equal(s.X.summaryForMap(xf).overall,40,'low-rated X-Factor stays low until it earns XP');
  assert.equal(s.X.summaryForMap(xf).cap,99);
  assert.equal(s.X.summaryForMap(normal).cap,88);
+ // Native max changes after the first cap check cannot bypass the ceiling.
+ for(const k of ['max_skill','max_strength','max_speed','max_stamina'])normal.data.set(k,10);
+ const beforeRecheck=JSON.stringify(['skill','strength','speed','stamina'].map(k=>normal.data.get(k)));
+ s.X.ensurePlayer(normal);
+ assert.ok(['max_skill','max_strength','max_speed','max_stamina'].map(k=>normal.data.get(k)).reduce((a,b)=>a+b,0)<=35,'cap is re-applied after native potential changes');
+ assert.equal(JSON.stringify(['skill','strength','speed','stamina'].map(k=>normal.data.get(k))),beforeRecheck,'cap recheck never drops current ratings');
 });
 
 test('match XP records a visible bonus breakdown once per week with the trait multiplier and age factor',()=>{
@@ -195,6 +201,96 @@ test('prolonged poor performance regresses traits and X-Factor takes longer to l
  const bad=s.map('WR',{fname:'Bad',lname:'Season'});bad.data.set('rb_dev_trait','superstar');
  for(let w=1;w<=10;w++)s.X.recordPerformance(bad,35,2027,w,'test');s.X.finalizeSeason(bad,2027);
  assert.equal(s.X.traitKey(bad.data.get('rb_dev_trait')),'star','a full poor season can regress a Superstar');
+});
+
+test('offensive linemen and punters can post strong or poor games and change traits',()=>{
+ const s=setup();
+ for(const kind of ['OL','P']){
+  const fields={age:22,fname:'High',lname:kind,skill:10,strength:10,speed:10,stamina:10,max_skill:10,max_strength:10,max_speed:10,max_stamina:10};
+  const high=s.map(kind==='P'?10:5,{...fields,randnum:kind==='P'?811:812});
+  if(kind==='P')high.data.set('rb_depth_pos','P');
+  high.data.set('rb_dev_trait','normal');s.X.ensurePlayer(high);
+  assert.equal(s.X.positionName(high),kind,'position detection keeps '+kind+' distinct');
+  let strong=0;
+  for(let w=1;w<=12;w++){
+   const sc=s.X.performanceScore(high,null,{year:2026,week:w,teamDiff:10});
+   if(sc>=82)strong++;
+   s.X.recordPerformance(high,sc,2026,w,'test');
+  }
+  assert.ok(strong>=6,kind+' can post strong games (strong='+strong+')');
+  assert.equal(s.X.traitKey(high.data.get('rb_dev_trait')),'star',kind+' Normal rises to Star');
+  const low=s.map(kind==='P'?10:5,{age:22,fname:'Low',lname:kind,skill:2,strength:2,speed:2,stamina:2,max_skill:4,max_strength:4,max_speed:4,max_stamina:4,randnum:kind==='P'?821:822});
+  if(kind==='P')low.data.set('rb_depth_pos','P');
+  low.data.set('rb_dev_trait','star');s.X.ensurePlayer(low);
+  let poor=0;
+  for(let w=1;w<=8;w++){
+   const sc=s.X.performanceScore(low,null,{year:2027,week:w,teamDiff:-10});
+   if(sc<=48)poor++;
+   s.X.recordPerformance(low,sc,2027,w,'test');
+  }
+  assert.ok(poor>=6,kind+' can post poor games (poor='+poor+')');
+  assert.equal(s.X.traitKey(low.data.get('rb_dev_trait')),'normal',kind+' Star regresses after a poor streak');
+ }
+ // A punter is no longer scored by the kicker branch as zero, while a kicker keeps kicker scoring.
+ const punter=s.map(10,{age:22,fname:'Punt',lname:'Special',skill:6,strength:6,speed:6,stamina:6,rb_depth_pos:'P',stat_attempts:5});
+ const pScore=s.X.performanceScore(punter,null,{year:2027,week:3});
+ assert.equal(s.X.positionName(punter),'P');
+ assert.ok(pScore>40,'punter gets a real weekly grade instead of zero, got '+pScore);
+ const kicker=s.map(10,{age:22,fname:'Kick',lname:'Special',skill:6,strength:6,speed:6,stamina:6,stat_attempts:2,stat_complete:2,stat_attempts_XP:3,stat_complete_XP:3});
+ assert.equal(s.X.positionName(kicker),'K');
+ assert.ok(s.X.performanceScore(kicker,null,{year:2027,week:3})>=60,'kicker still uses field goal and extra point stats');
+});
+
+test('postgame panel hides stale last-week XP and totals only the current game',()=>{
+ const s=setup({room:'rm_xp'});
+ const master={gmlyear:2027,gmlweek:5,gmlco_mode:false,gmlroster:[]};
+ s.setMaster(master);
+ const qb=s.map('QB',{age:22,fname:'Montana',lname:'Ace'});qb.data.set('rb_dev_trait','generational');master.gmlroster.push(qb);
+ const wr=s.map('WR',{age:22,fname:'Rookie',lname:'Star'});wr.data.set('rb_dev_trait','star');master.gmlroster.push(wr);
+ assert.equal(s.X.applyMatchXp(100,qb,master,true),300);
+ assert.equal(s.X.applyMatchXp(100,wr,master,true),150);
+ assert.equal(s.X.refreshUI(),true);
+ assert.match(s.root.document.getElementById('rbuxp-postgame-panel').textContent,/ROSTER TOTAL: 200 BASE → \+450/);
+ // Week 6: only the quarterback plays. The receiver keeps last week's stored breakdown.
+ master.gmlweek=6;
+ assert.equal(s.X.applyMatchXp(100,qb,master,true),300);
+ assert.equal(s.X.refreshUI(),true);
+ const text=s.root.document.getElementById('rbuxp-postgame-panel').textContent;
+ assert.match(text,/ROSTER TOTAL: 100 BASE → \+300/);
+ assert.match(text,/TRAIT BONUS \+200/);
+ assert.ok(!/\+150/.test(text),'old receiver bonus is not shown as this week');
+ assert.ok(!/bonus \+50/.test(text),'old receiver bonus is not counted');
+ assert.equal(s.X.summaryForMap(wr).lastXp.final,150,'profile history still keeps the last XP breakdown');
+});
+
+test('X-Factor payoff is faster than Superstar while neither becomes elite automatically',()=>{
+ const s=setup();
+ function make(trait,randnum){
+  const p=s.map('WR',{age:22,fname:trait,lname:'Payoff',randnum,skill:6,strength:6,speed:6,stamina:6,max_skill:10,max_strength:10,max_speed:10,max_stamina:10});
+  p.data.set('rb_dev_trait',trait);s.X.ensurePlayer(p);return p;
+ }
+ const normal=make('normal',901),ss=make('superstar',902),xf=make('generational',903);
+ assert.equal(s.X.summaryForMap(xf).overall,60,'X-Factor starts at the same rating');
+ const keys=['skill','strength','speed','stamina'];
+ function grant(p,weeks,idx){
+  for(let w=1;w<=weeks;w++){
+   const master={gmlyear:2027,gmlweek:100+idx};idx++;
+   let xp=(Number(p.data.get('xp'))||0)+s.X.scale('weekly',100,p,master),lvl=Number(p.data.get('xp_level'))||1;
+   while(xp>=lvl*100){xp-=lvl*100;lvl++;const k=keys[idx%4],cur=Number(p.data.get(k))||0,max=Number(p.data.get('max_'+k))||10;if(cur<max)p.data.set(k,cur+1);}
+   p.data.set('xp',xp);p.data.set('xp_level',lvl);
+  }
+ }
+ grant(xf,4,0);grant(ss,4,0);grant(normal,4,0);
+ const xfShort=s.X.summaryForMap(xf),ssShort=s.X.summaryForMap(ss),normalShort=s.X.summaryForMap(normal);
+ assert.ok(xfShort.overall>ssShort.overall,'X-Factor develops faster early: '+xfShort.overall+' vs '+ssShort.overall);
+ assert.ok(ssShort.overall>normalShort.overall,'Superstar develops faster than Normal early');
+ assert.ok(xfShort.overall<90,'a few weeks do not make an X-Factor elite');
+ grant(xf,60,100);grant(ss,60,100);grant(normal,60,100);
+ const xfEnd=s.X.summaryForMap(xf),ssEnd=s.X.summaryForMap(ss),normalEnd=s.X.summaryForMap(normal);
+ assert.equal(xfEnd.overall,99,'sustained X-Factor development reaches the top');
+ assert.equal(ssEnd.overall,95,'Superstar caps at 95');
+ assert.ok(normalEnd.overall<=88,'Normal caps at 88 or lower');
+ assert.ok(xfEnd.overall>ssEnd.overall&&ssEnd.overall>normalEnd.overall,'trait investment pays off in rating order');
 });
 
 test('CPU players receive trait and age multipliers, performance tracking and caps',()=>{
@@ -322,6 +418,6 @@ test('ten simulated seasons keep X-Factor rare, Superstar meaningful and 99 OVR 
  assert.ok(finalCounts.superstar/finalActive<=0.25,'Superstar does not take over the league');
  assert.ok(finalN99<=finalActive*0.01,'excessive 99 OVR players are prevented: '+finalN99+' of '+finalActive);
  assert.ok(promotions>0,'strong production earns better traits');assert.ok(demotions>0,'poor production causes regression');
- assert.ok(xfPromotions>0,'exceptional multi-season play can still earn X-Factor');
+ assert.ok(xfPromotions>0,'exceptional multi-season play can still earn X-Factor: promotions='+promotions+' xf='+xfPromotions+' demotions='+demotions+' counts='+JSON.stringify(finalCounts)+' avg='+finalOvr.toFixed(1));
  assert.ok(Math.abs(finalOvr-initialCounts.avg)<=14,'long-term league average does not explode ('+initialCounts.avg.toFixed(1)+' -> '+finalOvr.toFixed(1)+')');
 });
