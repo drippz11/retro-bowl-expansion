@@ -7,7 +7,7 @@ This file makes the project master prompt permanent for every coding agent and d
 - Official repository: `https://github.com/drippz11/retro-bowl-expansion`
 - Production site: `https://drippz11.github.io/retro-bowl-expansion/`
 - Active branch and production branch: `main`
-- Current release: `0.18.1` (set in `.github/workflows/pages.yml` and stamped into the built game).
+- Current release: `0.19.0` (set in `.github/workflows/pages.yml` and stamped into the built game).
 - Expansion sources live in `expansion/`. The upstream game is fetched and patched by `.github/workflows/pages.yml`; do not replace the native engine.
 - Live site checks and deployment proof are separate from unit tests. A green build is not proof that gameplay works.
 

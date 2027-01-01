@@ -8,6 +8,17 @@
   function slug(s) { return String(s).toLowerCase().replace(/\./g, '').replace(/[^a-z0-9]+/g, '-'); }
   const clubPack = {};
   const ready = {}, badgeUrls = new Map();
+  // Badge canvases used to stay at up to 512px for every club (~17 MB at
+  // startup). 128px UI and 78px field tiles never need that much.
+  function canvasCap(){
+    try{
+      if(window.RBC27PerfMode && window.RBC27PerfMode.on && window.RBC27PerfMode.on())return 160;
+      const dm=Number(window.navigator && window.navigator.deviceMemory);
+      const hc=Number(window.navigator && window.navigator.hardwareConcurrency);
+      if((dm>0&&dm<=2)||(hc>0&&hc<=2))return 160;
+    }catch(_){}
+    return 384;
+  }
   const loaded = Promise.all(TEAMS.map(function(name){
     const key=slug(name), files=clubPack[key];
     if(!files)return Promise.resolve();
@@ -20,7 +31,7 @@
         img.onerror=attempt;
         img.onload=()=>{
           try{
-            const c=document.createElement('canvas'), scale=Math.min(src===files.svg?16:1,512/Math.max(img.naturalWidth,img.naturalHeight));
+            const c=document.createElement('canvas'), scale=Math.min(src===files.svg?16:1,canvasCap()/Math.max(img.naturalWidth,img.naturalHeight));
             const w=c.width=Math.max(1,Math.round(img.naturalWidth*scale)),h=c.height=Math.max(1,Math.round(img.naturalHeight*scale));
             const x=c.getContext('2d');
             x.drawImage(img,0,0,w,h);
@@ -72,10 +83,17 @@
 
   window.RBC27Logos = {
     loaded,
+    canvasCap,
+    clearBadges(){badgeUrls.clear();},
     url(team) {
       const key=slug(team.name+' '+team.mascot);
       if(!ready[key]&&clubPack[key])return clubPack[key].png||clubPack[key].svg;
-      if (!badgeUrls.has(key)) badgeUrls.set(key,this.canvas(team,128,128).toDataURL());
+      if (!badgeUrls.has(key)) {
+        const canvas=this.canvas(team,128,128);
+        if(!canvas)return '';
+        badgeUrls.set(key,canvas.toDataURL());
+        while(badgeUrls.size>64)badgeUrls.delete(badgeUrls.keys().next().value);
+      }
       return badgeUrls.get(key);
     },
     field(home, away, neutral, turf) {

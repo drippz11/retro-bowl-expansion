@@ -6,7 +6,7 @@
 (function(root){
  'use strict';
  if(!root||root.RBC27LineupLab)return;
- const VERSION=1, KEY='rb_lineup_lab_v1', SAVE_ID='lineupLab', OWNER='expansion/lineup-lab', STORE_KEY='rbu-lineup-lab-v1';
+ const VERSION=1, KEY='rb_lineup_lab_v1', SAVE_ID='lineupLab', OWNER='expansion/lineup-lab', STORE_KEY='rbu-lineup-lab-v1', MAX_COLLEGE_LABS=8;
  const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(Number(v))?Number(v):lo));
  const round=(v,d)=>{const m=Math.pow(10,d==null?0:d);return Math.round((Number(v)||0)*m)/m;};
  const num=(v,d)=>{const n=Number(v);return Number.isFinite(n)?n:d;};
@@ -530,9 +530,15 @@
  let collegeStore=null, collegeStoreLoaded=false, saveFieldConnected=false;
  function validStore(raw){
   const out={v:VERSION,teams:{}};
-  if(raw&&typeof raw==='object'&&raw.teams&&typeof raw.teams==='object'){
-   for(const [k,v] of Object.entries(raw.teams)){if(v&&typeof v==='object'&&v.formations)out.teams[k]=v;}
+  if(!raw||typeof raw!=='object'||!raw.teams||typeof raw.teams!=='object')return out;
+  const entries=[];
+  for(const [k,v] of Object.entries(raw.teams)){
+   if(v&&typeof v==='object'&&v.formations)entries.push([k,v,Number(v.touched)||0]);
   }
+  // Long coaching careers can leave many old team labs in the save. Keep the
+  // most recently used labs so old saves do not carry dead lineup data.
+  entries.sort((a,b)=>b[2]-a[2]||String(a[0]).localeCompare(String(b[0])));
+  for(const [k,v] of entries.slice(0,MAX_COLLEGE_LABS))out.teams[k]=v;
   return out;
  }
  function registerSaveField(){
@@ -541,7 +547,16 @@
   try{
    sf.add(SAVE_ID,{fresh(){collegeStore=validStore(null);collegeStoreLoaded=true;},
     save(io){try{io.string(KEY,JSON.stringify(collegeStore||validStore(null)));}catch(_){}},
-    load(io){let raw='';try{raw=io.string(KEY,'');}catch(_){raw='';}let parsed=null;try{parsed=JSON.parse(raw||'null');}catch(_){}collegeStore=validStore(parsed);collegeStoreLoaded=true;}});
+    load(io){
+     let raw='';try{raw=io.string(KEY,'');}catch(_){raw='';}
+     let parsed=null;try{parsed=JSON.parse(raw||'null');}catch(_){parsed=null;}
+     const before=parsed&&parsed.teams?JSON.stringify(parsed.teams):'';
+     collegeStore=validStore(parsed);collegeStoreLoaded=true;
+     try{root.localStorage?.removeItem?.(STORE_KEY);}catch(_){}
+     if(before&&before!==JSON.stringify(collegeStore.teams)&&typeof root.setTimeout==='function'){
+      root.setTimeout(()=>{try{const sf=root.RBC27?.saveFields;if(sf&&typeof sf.writeNow==='function')sf.writeNow(out=>out.string(KEY,JSON.stringify(collegeStore||validStore(null))));}catch(_){}},0);
+     }
+    }});
    try{sf.__rbuLineupLab=true;}catch(_){}
    saveFieldConnected=true;
   }catch(e){saveFieldConnected=false;log('save field unavailable',e);}
@@ -575,7 +590,7 @@
    if(!holder||typeof holder!=='object'||!holder.clubs||typeof holder.clubs!=='object')holder=ctx.state.rbLineupLab={v:VERSION,clubs:{}};
    holder.v=VERSION;holder.clubs[String(ctx.club)]=lab;
   }else{
-   const store=readCollegeStore();store.teams[collegeTeamKey(ctx)]=lab;
+   const store=readCollegeStore();try{lab.touched=Date.now();}catch(_){}store.teams[collegeTeamKey(ctx)]=lab;
   }
  }
  function persistLab(ctx){
@@ -1867,6 +1882,7 @@
   xpContextForMap,
   proLineup,proUnitBonus,proSimBonus,proDevelopMult,proDevCredit:proDevelopMult,
   collegeStrength,collegeUnitRating,pickGamePlayer,pickReturner,applyMatch,applyCollegeNative:applyCollegeNativePublic,
+  compactStore:validStore,
   leagueLabel,teamInfo
  };
  root.RBC27LineupLab=api;

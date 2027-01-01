@@ -2,7 +2,7 @@
    drawn on a canvas. Off by default. Opens existing management screens only. */
 (function(root){
  'use strict';
- const KEY='rb_expansion_world_v1', GRID_W=38, GRID_H=24, TILE=24;
+ const KEY='rb_expansion_world_v1', LEGACY_KEY='rbe-world-view-v1', GRID_W=38, GRID_H=24, TILE=24;
  const bool=v=>typeof v==='boolean';
  const defaultSettings={campusView:false,cityView:false,defaultView:'auto',animatedCrowds:true,animatedVehicles:true,weatherEffects:true,dayNightCycle:true,constructionAnimations:true,championshipCelebrations:true,interiorScenes:true,ambientSound:false,cameraSpeed:1,zoomLevel:1,graphicsQuality:'high',reducedMotion:false,lowPerformance:false};
  const settingSpec={campusView:'bool',cityView:'bool',defaultView:['auto','campus','city'],animatedCrowds:'bool',animatedVehicles:'bool',weatherEffects:'bool',dayNightCycle:'bool',constructionAnimations:'bool',championshipCelebrations:'bool',interiorScenes:'bool',ambientSound:'bool',cameraSpeed:['0.5','1','1.5','2'],zoomLevel:['0.75','1','1.25'],graphicsQuality:['low','medium','high'],reducedMotion:'bool',lowPerformance:'bool'};
@@ -139,9 +139,21 @@
   return {preset,buildings:defs.map(b=>({id:b[0],x:b[3],y:b[4],w:b[5],h:b[6],rot:0})),rot:{}};
  }
  function presetOptions(mode){const t=mode==='campus'?campusPresets:cityPresets;return Object.fromEntries(Object.entries(t).map(([k,v])=>[k,{...v}]));}
- if(root.RBC27?.saveFields?.add)root.RBC27.saveFields.add(KEY,{fresh(){saved=null;},save(io){io.string(KEY,JSON.stringify(get()));},load(io){try{saved=valid(JSON.parse(io.string(KEY,'')));}catch(_){saved=null;}}});
- else if(root.localStorage){try{const raw=root.localStorage.getItem(KEY);if(raw)saved=valid(JSON.parse(raw));}catch(_){}}
- function persist(){try{if(root.localStorage)root.localStorage.setItem('rbe-world-view-v1',JSON.stringify(get()));}catch(_){}}
+ if(root.RBC27?.saveFields?.add)root.RBC27.saveFields.add(KEY,{fresh(){saved=null;},save(io){io.string(KEY,JSON.stringify(get()));},load(io){
+  let raw='';try{raw=io.string(KEY,'');}catch(_){raw='';}
+  let parsed=null;try{parsed=valid(JSON.parse(raw||'null'));}catch(_){parsed=null;}
+  if(parsed){
+   saved=parsed;try{root.localStorage?.removeItem?.(LEGACY_KEY);}catch(_){}
+  }else{
+   try{const legacy=root.localStorage?.getItem?.(LEGACY_KEY);if(legacy){saved=valid(JSON.parse(legacy));if(saved&&typeof root.setTimeout==='function')root.setTimeout(()=>{try{const sf=root.RBC27?.saveFields;if(sf&&typeof sf.writeNow==='function')sf.writeNow(out=>out.string(KEY,JSON.stringify(saved)));}catch(_){}},0);}}catch(_){saved=null;}
+  }
+ }});
+ else if(root.localStorage){try{const raw=root.localStorage.getItem(LEGACY_KEY);if(raw)saved=valid(JSON.parse(raw));}catch(_){}}
+ function persist(){
+  const cur=get();
+  try{const sf=root.RBC27?.saveFields;if(sf&&typeof sf.writeNow==='function'&&sf.writeNow(io=>io.string(KEY,JSON.stringify(cur)))){try{root.localStorage?.removeItem?.(LEGACY_KEY);}catch(_){}return;}}catch(_){}
+  try{if(root.localStorage)root.localStorage.setItem(LEGACY_KEY,JSON.stringify(cur));}catch(_){}
+ }
  function settings(patch){
   if(!patch||typeof patch!=='object')return {ok:false,reason:'Invalid world settings'};
   const cur=get(),next={...cur.settings};

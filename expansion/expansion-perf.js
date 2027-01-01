@@ -19,5 +19,46 @@
    return s.c.slice();
   };
  });
- root.RBUPerf={ok:true};
+ const memory={
+  cleanups:[],
+  lowMemory(){
+   try{
+    if(root.RBC27PerfMode?.on?.())return true;
+    const dm=Number(root.navigator?.deviceMemory);
+    if(Number.isFinite(dm)&&dm>0&&dm<=2)return true;
+    const hc=Number(root.navigator?.hardwareConcurrency);
+    if(Number.isFinite(hc)&&hc>0&&hc<=2)return true;
+   }catch(_){}
+   return false;
+  },
+  register(fn){
+   if(typeof fn!=='function')return ()=>{};
+   memory.cleanups.push(fn);
+   return ()=>{const i=memory.cleanups.indexOf(fn);if(i>=0)memory.cleanups.splice(i,1);};
+  },
+  clearProbeKeys(){
+   try{
+    const ls=root.localStorage;
+    if(!ls||typeof ls.length!=='number'||typeof ls.key!=='function')return 0;
+    const keys=[];
+    for(let i=0;i<ls.length;i++){const k=ls.key(i);if(k&&/^__rbe_.*_probe$/.test(k))keys.push(k);}
+    let removed=0;
+    for(const k of keys){try{ls.removeItem(k);removed++;}catch(_){}}
+    return removed;
+   }catch(_){return 0;}
+  },
+  cleanup(){
+   let removedProbes=0;
+   try{removedProbes=memory.clearProbeKeys();}catch(_){}
+   try{root.RBC27StadiumBuilder?.clearCache?.();}catch(_){}
+   try{root.RBC27Logos?.clearBadges?.();}catch(_){}
+   for(const fn of memory.cleanups.slice()){try{fn();}catch(_){}}
+   return {removedProbes};
+  }
+ };
+ try{
+  root.addEventListener?.('pagehide',()=>memory.cleanup());
+  root.document?.addEventListener?.('visibilitychange',()=>{try{if(root.document.hidden)memory.cleanup();}catch(_){}});
+ }catch(_){}
+ root.RBUPerf={ok:true,memory};
 })(window);

@@ -46,13 +46,59 @@ export function patchLeagueArt(base) {
       }`]
   ]);
   patch('pa2d6b0df1d17e728942616b09ca168eda9c90770c9ad0380af3a611786163e27.js', [
-    ["const proFieldKey=v=>'pro|'", "const proFieldKey=v=>(v.leagueArt ? v.leagueArt.home.code+'|'+v.leagueArt.away.code+'|' : 'pro|')"],
+    ["const proFieldKey=v=>'pro|'", "const proFieldKey=v=>{const base=v.leagueArt?v.leagueArt.home.code+'|'+v.leagueArt.away.code+'|':'pro|';const custom=window.RBC27StadiumBuilder?.proKey?.(v);return custom?base+'stadium:'+custom:base;}"],
     ['async function franchiseTile(venue) {', `async function franchiseTile(venue) {
       if (venue.leagueArt) {
         const {home,away} = venue.leagueArt;
         await window.RBC27Logos.loaded;
         const turf = await loadBowlImage(PRO_ROOT+'Fields/_Field.png',FIELD_TILE_WIDTH,FIELD_TILE_HEIGHT);
         return window.RBC27Logos.field(home,away,venue.neutral,turf);
+      }`],
+    ['if (!wasGeneric)\n          gl.texSubImage2D', 'if (!wasGeneric || source.forceBase)\n          gl.texSubImage2D'],
+    ['if (source.tile) { genericTexture = texture; genericGl = gl; }', 'if (source.tile && !source.forceBase) { genericTexture = texture; genericGl = gl; }'],
+    [`const [base,tile,weather] = await Promise.all([
+          sharedGenericAtlas(),franchiseTile(venue),loadWeatherTiles()
+        ]);
+        if (!current()) return;
+        uploadAtlas({base,tile,proRows:franchise.hashRows},weather);`, `const [base,baseTile,weather] = await Promise.all([
+          sharedGenericAtlas(),franchiseTile(venue),loadWeatherTiles()
+        ]);
+        if (!current()) return;
+        let tile = baseTile;
+        try {
+          const custom = await window.RBC27StadiumBuilder?.proTile?.(venue, baseTile);
+          if (custom) tile = custom;
+        } catch (error) {
+          console.warn('[Field] Custom stadium tile unavailable', error);
+        }
+        if (!current()) return;
+        uploadAtlas({base,tile,proRows:franchise.hashRows},weather);`],
+    [`const signature = [awayUid, homeUid, cid || '', isVenueGame, backgroundKey, style,
+      ...(exhibitionPostseason ? ['exhibition-postseason'] : []), previewBowl ? 'preview' : 'normal'].join('|');`, `const stadiumKey = window.RBC27StadiumBuilder?.collegeKey?.(homeUid) || '';
+    const signature = [awayUid, homeUid, cid || '', isVenueGame, backgroundKey, style,
+      ...(exhibitionPostseason ? ['exhibition-postseason'] : []), previewBowl ? 'preview' : 'normal',
+      ...(stadiumKey ? ['stadium:'+stadiumKey] : [])].join('|');`],
+    [`if (!isVenueGame) {
+        uploadMatchAtlas(displayAtlas(background));
+        activeKey = signature;
+        console.log(\`[Field] Home field \${homeUid} → \${usedFile}\`);
+        return;
+      }`, `if (!isVenueGame) {
+        let customTile = null;
+        try {
+          customTile = await window.RBC27StadiumBuilder?.collegeTile?.(homeUid, background);
+        } catch (error) {
+          console.warn('[Field] Custom stadium tile unavailable', error);
+        }
+        if (request !== latestRequest) return;
+        if (customTile) {
+          uploadAtlas({base: background, tile: customTile, forceBase: true}, weatherLayers);
+        } else {
+          uploadMatchAtlas(displayAtlas(background));
+        }
+        activeKey = signature;
+        console.log(\`[Field] Home field \${homeUid} → \${usedFile}\`);
+        return;
       }`]
   ]);
 }

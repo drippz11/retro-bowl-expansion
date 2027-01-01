@@ -25,6 +25,9 @@ Updated: 2026-12-31
 
 ## Fixed in this batch
 
+- V0.19.0: Stadium Builder is now save-backed and connected to Coach Mode wallets and the real field switcher; native stadium picker restored; old stadium polling removed. See `CHANGELOG.md`.
+- V0.19.0: old-save compaction, duplicate localStorage cleanup, bounded badge canvases and bounded/clearable stadium tile cache. Node tests cover the bounds; physical-device memory/FPS remains unmeasured.
+- V0.19.0: portrait main-menu clipping and Coach Mode header/title overlap fix. CSS-injection browser check passed; live 0.19.0 check pending.
 - Obsolete native result announcements (`TOUCHDOWN!!!`, `INCOMPLETE`, `OUT OF BOUNDS`, `INTERCEPTION`, `IT'S GOOD`) returned in Simple scorebug mode because `RBCScorebug.inspect().game` was null, and returned when Low Lag or scoring graphics off disabled the replacement. Fixed in `broadcast-presentation.js` / `broadcast-settings.js`; see `BUG_BACKLOG.md` and `expansion/mobile-announcements.test.mjs`.
 - Unused disconnected `expansion/touchdown-presentation.js` old full-screen overlay removed.
 - Event feed dropped events when `speechSynthesis` was absent. Fixed in `stat-commentary.js` and covered by a new test in `broadcast-event-data.test.mjs`.

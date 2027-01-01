@@ -55,8 +55,9 @@
    const week=Number(state?.week)+offset;
    for(const game of state?.weeks?.[week-1]||[]){
     if(!game||game.away<0||game.home<0)continue;
+    const venue=game.home===state.user?(root.RBC27StadiumBuilder?.nameFor?.('nfl')||undefined):undefined;
     add(week,league.team(game.away),league.team(game.home),game.a,game.h,
-     game.away===state.user||game.home===state.user);
+     game.away===state.user||game.home===state.user,venue);
    }
    return games;
   }
@@ -80,8 +81,10 @@
    if(ids.some(id=>id==null||id<0))continue;
    const [away,home]=ids.map(id=>teams.get(Number(id))??index[Number(id)]);
    if(away==null||home==null||away===home)continue;
+   const userHome=Number(read(home,'uid'))===Number(master.gmlmyteam_id);
    const user=[away,home].some(team=>Number(read(team,'uid'))===Number(master.gmlmyteam_id));
-   add(week,read(away,'name'),read(home,'name'),read(game,'away_score'),read(game,'home_score'),user,read(home,'stadium'));
+   const venue=(userHome&&root.RBC27StadiumBuilder?.nameFor?.('college'))||read(home,'stadium');
+   add(week,read(away,'name'),read(home,'name'),read(game,'away_score'),read(game,'home_score'),user,venue);
   }
   return games;
  }
@@ -226,6 +229,7 @@
    side==='college'?{id:'gameday',label:'COLLEGE GAMEDAY',short:'GAMEDAY',available:()=>!!root.RBUCollegeGameDay?.show,open:()=>root.RBUCollegeGameDay.show({side:'college'})}:null,
    {id:'studio',label:'STUDIO UPDATES',short:'STUDIO',available:()=>!!root.RBUGameStudio,open:()=>studio(side,false)},
    {id:'uniforms',label:'UNIFORMS',short:'KITS',available:()=>!!root.RBUUniformDesigner?.show,open:()=>root.RBUUniformDesigner.show()},
+   {id:'stadium',label:'STADIUM',short:'STADIUM',available:()=>root.RBC27StadiumBuilder?.canOpen?.(),open:()=>root.RBC27StadiumBuilder?.open?.()},
    {id:'xfactors',label:'X-FACTORS',short:'X-FACTORS',available:()=>!!root.RBUAbilityEditor?.show,open:()=>root.RBUAbilityEditor.show()},
    {id:'world',label:side==='college'?'CAMPUS':'CITY',short:side==='college'?'CAMPUS':'CITY',available:()=>root.RBEWorldView?.canOpen?.(),open:()=>root.RBEWorldView?.open()}
   ].filter(Boolean);
@@ -236,9 +240,10 @@
  let strip=null,signature='',status=null,timer=null;
  function install(){
   const css=doc.createElement('style');css.id='rbe-coach-dashboard-css';css.textContent=`
-#rbe-coach-top{position:fixed;z-index:30;background:#351e64;display:grid;grid-template-columns:1fr 1fr 3.6fr 1fr 1fr;gap:1%;align-items:center;text-align:center;color:white;font:var(--title) RBUBoot,monospace}
+#rbe-coach-top{position:fixed;z-index:30;background:#351e64;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,3.6fr) minmax(0,1fr) minmax(0,1fr);gap:1%;align-items:center;text-align:center;color:white;font:var(--title) RBUBoot,monospace;box-sizing:border-box}
 #rbe-coach-top[hidden]{display:none!important}
-#rbe-coach-top button{background:#39295a;border:var(--border) solid white;box-shadow:calc(-1 * var(--border)) var(--border) #666;color:white;font:var(--small) RBUBoot,monospace;padding:0;height:72%;cursor:pointer}
+#rbe-coach-top span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.1;pointer-events:none}
+#rbe-coach-top button{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-sizing:border-box;width:100%;background:#39295a;border:var(--border) solid white;box-shadow:calc(-1 * var(--border)) var(--border) #666;color:white;font:var(--small) RBUBoot,monospace;padding:0;height:72%;cursor:pointer}
 #rbe-coach-top button:hover{background:#62478c}
 #rbe-coach-dashboard{position:fixed;z-index:30;display:flex;align-items:center;gap:calc(4 * var(--px));padding:var(--px) calc(2 * var(--px)) calc(2 * var(--px));transform:translateX(-50%);box-sizing:border-box;overflow-y:hidden;font-family:RBUBoot,monospace}
 #rbe-coach-dashboard[hidden]{display:none!important}

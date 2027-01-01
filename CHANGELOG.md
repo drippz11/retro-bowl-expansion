@@ -1,3 +1,34 @@
+## V0.19.0 — Stadium Builder, save/memory cleanup and hub layout fix
+
+NEW FEATURES
+- Added the Coach Mode Stadium Builder for both college and NFL active dynasties. Choose a stadium name, quality tier, turf, end-zone text and color, crowd level and open-air or dome roof.
+- Stadiums are stored per team in the native save (`RBC27.saveFields`, `rb_stadium_builder_v1`). College uses the real coaching-credit wallet (`master.gmlcoach_credit`); NFL uses the real franchise office credits (`RBC27ProLeague.state().office.credits`).
+- Prices: quality tier 0/6/14/24/36 CC, artificial turf +4 CC, packed crowd +3 CC, sold-out crowd +6 CC, dome +10 CC. Upgrades charge only the increase over what the stadium already cost; downgrades do not refund CC.
+- The real field renderer now paints the saved stadium into home games: college home fields and NFL franchise home fields get the chosen turf, end-zone paint and text, crowd, quality trim and stadium-name banner. Stadium names also appear in Coach Mode Studio schedules.
+- Dome choices feed the native `RBC27StadiumRoofs` roof lookup and indoor weather path. Open-air overrides a native dome for the user's home game.
+- Added a STADIUM tool to both Coach Mode dashboards and a STADIUM BUILDER card in Explore Features → TEAM.
+
+BUG FIXES
+- Restored the native exhibition stadium picker. The old `expansion/stadium.js` replaced `window.RBC27Stadium`, injected a STADIUM button and ran a 500 ms polling loop, but its field painter was never connected to the game's field loader. The old entry point is now a compatibility alias (`RBC27MyStadium`) that does not overwrite native `RBC27Stadium`.
+- Fixed the hub layout on portrait phones. The 480 px main menu was wider than the viewport at 390×844 and 320×568, clipping nav, cards and footer buttons. It now fits the visible 16:9 area; the Coach Mode header also uses zero-min grid tracks with ellipsis so buttons cannot overlap the title.
+
+MEMORY AND SAVE IMPROVEMENTS
+- Old saves are compacted on load: Lineup Lab keeps the 8 most recently used college team labs instead of every team visited; Stadium Builder keeps the newest 64 valid team records and drops junk fields; stale device-only copies of World View and NFL franchise setup are removed after the save-field copy loads.
+- World View and NFL franchise setup now write through `RBC27.saveFields.writeNow` instead of creating duplicate localStorage copies.
+- Club badge canvases are capped at 384 px (160 px on weak devices/Perf Mode) instead of up to 512 px, and the generated badge URL cache is bounded and clearable. Stadium tile caches keep at most 4 tiles (1 on weak devices) and are released on page hide or when the page becomes hidden.
+- Removed leftover temporary probe keys on page hide and added a shared `RBUPerf.memory` cleanup hook.
+
+VERIFICATION
+- Focused Node suites passed: `stadium-builder.test.mjs`, `memory.test.mjs`, `feature-hub.test.mjs`, `coach-dashboard.test.mjs`, `lineup-lab.test.mjs`, `world-view.test.mjs`, `nfl-franchise.test.mjs`, `startup-polling.test.mjs`, `uploads-integration.test.mjs`, `coaching-staff.test.mjs`, `recruiting-central.test.mjs` — 79 passed, 1 skipped because `RBU_GAME_DIR` is not available locally.
+- Browser-emulation CSS check on the live 0.18.1 page at 390×844, 320×568, 768×1024, 844×390 and 1366×768 showed no menu overlap or clipping after the portrait rule. This was a style injection check, not a played match.
+- Live deployment verification for 0.19.0 is pending at commit time and is recorded in `TESTING.md` after the build finishes.
+
+KNOWN ISSUES
+- A full played home game with the custom field tile, save reload, dome weather and the Stadium Builder dialog has not yet been verified in a live browser. Physical iPhone/Android/tablet/Chromebook checks remain unverified. No physical-device memory or FPS measurement was made.
+
+NEXT UPDATE
+- Play a college and NFL home game on the deployed build, inspect the custom field and dome weather, reload the save, then add automated browser smoke coverage.
+
 ## V0.18.1 — Remove obsolete result announcements and add permanent parity guidance
 
 NEW FEATURES

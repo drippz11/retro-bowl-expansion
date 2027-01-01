@@ -1,8 +1,14 @@
 # Bug backlog
 
-Updated for the `0.18.1` mobile-announcement fix. Keep this list honest: mark an item fixed only when a test or live check proves it.
+Updated for the `0.19.0` stadium-builder and memory/layout fix. Keep this list honest: mark an item fixed only when a test or live check proves it.
 
 ## Fixed in this batch
+
+- **Hub buttons overlapping the title / clipped on portrait phones.** The 480 px main menu overflowed 390×844 and 320×568 viewports. `feature-hub.js` now fits `#rbe-main` to the visible 16:9 area in portrait, and `coach-dashboard.js` uses zero-min header columns with ellipsis so buttons cannot overlap the title. Browser-emulation CSS check on the live 0.18.1 page passed at 390×844, 320×568, 768×1024, 844×390 and 1366×768; live 0.19.0 check pending.
+- **Old saves carrying stale duplicate and unused expansion data.** Lineup Lab now trims to 8 newest college team labs and removes its stale localStorage duplicate after save-field load; Stadium Builder trims to 64 valid team records; World View and NFL franchise setup write through `saveFields.writeNow` and remove stale localStorage duplicates. Focused Node tests verify compaction and write-through.
+- **Weak-device memory and startup polling.** `expansion/stadium.js` no longer runs a 500 ms `setInterval`; club badge canvases are capped at 384 px (160 weak devices/Perf Mode); badge URL cache and stadium tile cache are bounded/clearable; `RBUPerf.memory` releases caches and probe keys on hide. No physical-device FPS or memory measurement was made.
+- **Native stadium picker overwritten.** `expansion/stadium.js` no longer assigns `window.RBC27Stadium`; native exhibition venue selection is restored.
+- **Stadium Builder was a disconnected localStorage stub.** Replaced with the save-backed `RBC27StadiumBuilder`, connected to Coach Mode wallets, the real field switcher and dome roof lookup. Unit/source tests pass; live played-game verification pending.
 
 - **Old oversized native result announcements returning on mobile / Simple scorebug mode.** Root causes:
   1. The native `s_create_match_message` banner was hidden only when `RBUBroadcastPresentation.nativeAnnouncement()` returned true. That function read `RBCScorebug.inspect().game`, which is `null` in Simple scorebug mode, so it returned false and the old `TOUCHDOWN!!!` / `INCOMPLETE` / `OUT OF BOUNDS` banner appeared.
@@ -17,7 +23,7 @@ Updated for the `0.18.1` mobile-announcement fix. Keep this list honest: mark an
 
 - **Physical-device parity is unverified.** The latest builds have emulator/browser checks only for selected flows. A real iPhone Safari/Chrome, Android, tablet and Chromebook checklist is still required. See `MOBILE_PARITY.md`.
 - **Automated browser/device regression workflow is not complete.** Node tests cover logic and source patches. Add Playwright/WebKit/Chromium/Firefox smoke tests for live page load, mobile viewport, touch, save/load, core gameplay events and the result-message regression.
-- **Live 0.18.1 check is partially done.** Confirmed build `2406B180`, changed broadcast module hash, and a browser check on the live page at 390×844 and 844×390 using a synthetic Simple-scorebug controller (replacement visible after polling, graphics-off hidden, Low Lag compact with no overflow). A full played touchdown drive in a real match and physical-device tests are still required.
+- **Live 0.19.0 check is pending.** Local Node suites and the injected-CSS portrait check passed. Verify the deployed build stamp, release.json, custom stadium field in a played college/NFL home game, dome weather, save reload, dialog layout at mobile sizes, and native stadium picker. Physical-device checks remain unverified.
 
 ## P2 — Moderate
 
@@ -30,6 +36,6 @@ Updated for the `0.18.1` mobile-announcement fix. Keep this list honest: mark an
 ## P3 — Minor / verification gaps
 
 - Tests needing `RBU_GAME_DIR` skip in plain local runs; the build workflow runs them.
-- Performance on low-end phones and Chromebooks has not been measured.
+- Performance on low-end phones and Chromebooks has not been measured. Memory reductions are verified by code bounds and Node tests, not by a physical-device trace.
 - Some expansion dialogs have not been visually compared against native pixel screens on every viewport.
 - Missing standalone broadcast packages and remaining roadmap systems are tracked in `MASTER_FEATURE_REGISTRY.md`, `DEVELOPMENT_ROADMAP.md` and `docs/KNOWN-ISSUES.md`.

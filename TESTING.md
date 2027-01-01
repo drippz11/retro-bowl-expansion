@@ -29,6 +29,18 @@ Lineup Lab:
 node --test expansion/lineup-lab.test.mjs
 ```
 
+Stadium Builder and memory cleanup:
+
+```bash
+node --test expansion/stadium-builder.test.mjs expansion/memory.test.mjs
+```
+
+Layout / hub regression:
+
+```bash
+node --test expansion/feature-hub.test.mjs expansion/coach-dashboard.test.mjs
+```
+
 Tests that need the built game directory skip unless `RBU_GAME_DIR` points to a built `site/retro-bowl-ultimate/game`. The official `Build Retro Bowl Expansion` workflow runs the full patch/build chain and syntax checks; `Expansion regression tests` runs the Node and Python suites.
 
 ## Release verification
@@ -44,6 +56,12 @@ Tests that need the built game directory skip unless `RBU_GAME_DIR` points to a 
 Use desktop, 844×390 landscape phone and 390×844 portrait at minimum. Check touch input, safe areas, no overlaps and no horizontal overflow. Browser emulation is not a physical-device test.
 
 ## Latest batch evidence
+
+- **V0.19.0 Node tests:** focused suites `stadium-builder`, `memory`, `feature-hub`, `coach-dashboard`, `lineup-lab`, `world-view`, `nfl-franchise`, `startup-polling`, `uploads-integration`, `coaching-staff`, `recruiting-central` — 80 tests, 79 passed, 1 skipped (`RBU_GAME_DIR` is not set locally).
+- **V0.19.0 syntax:** `node --check` passed on all changed modules and patch scripts. A temp-tree run of `patch-league-art.mjs` applied the new field anchors and the patched native script passed `node --check`.
+- **V0.19.0 browser emulation:** injected the new portrait menu CSS into the live 0.18.1 page; at 390×844, 320×568, 768×1024, 844×390 and 1366×768 there were no menu overlaps or clipping. This is not yet a live 0.19.0 build check and not a physical-device test.
+- **V0.19.0 pending:** live deployment, played college/NFL home game with custom field and dome weather, save reload, Stadium Builder dialog at mobile sizes, and physical-device checks.
+- **V0.18.1 evidence (historical):** live browser Simple/Low Lag check passed at 390×844 and 844×390 with a synthetic controller; no full played touchdown drive or physical-device test.
 
 - **Node tests:** `node --test expansion/mobile-announcements.test.mjs expansion/expansion.test.mjs expansion/community-fixes.test.mjs` — 92 tests, 91 pass, 1 failure found and fixed in the new test helper, then the new 3-test suite passed 3/3.
 - **Syntax:** `node --check expansion/broadcast-presentation.js` and `node --check expansion/broadcast-settings.js` passed.

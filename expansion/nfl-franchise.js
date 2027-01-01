@@ -2,7 +2,7 @@
    through RBC27ProLeague / RBC27FranchiseCore. No engine or save replacement. */
 (function(root){
  'use strict';
- const KEY='rb_expansion_franchise_v1';
+ const KEY='rb_expansion_franchise_v1', LEGACY_KEY='rbu-franchise-prefs-v1';
  const $=v=>v&&typeof v==='object';
  const roleDefs=[
   {id:'head-coach',name:'Head Coach',desc:'Runs the team, depth chart, game day and staff. Can delegate front-office work.',authority:{roster:true,contracts:true,cap:true,depthChart:true,gameday:true,coachingStaff:true,scouting:false,draft:true,trades:false,freeAgency:true,finances:false,stadium:false,rules:false},defaultDelegate:['scouting','trades','finances','stadium','media']},
@@ -80,9 +80,21 @@
   const map={contracts:'contracts',freeAgency:'freeAgency',scouting:'scouting',draft:'drafting',trades:'trades',depthChart:'depthCharts',training:'training',coachingStaff:'coachingStaff',finances:'finances',stadium:'stadium'};
   return !(map[action]&&state.delegated.includes(map[action]));
  }
- if(root.RBC27?.saveFields?.add)root.RBC27.saveFields.add(KEY,{fresh(){saved=null;},save(io){io.string(KEY,JSON.stringify(get()));},load(io){try{saved=valid(JSON.parse(io.string(KEY,'')));}catch(_){saved=null;}}});
- else if(root.localStorage){try{const raw=root.localStorage.getItem(KEY);if(raw)saved=valid(JSON.parse(raw));}catch(_){}}
- function persist(){try{if(root.localStorage)root.localStorage.setItem('rbu-franchise-prefs-v1',JSON.stringify(get()));}catch(_){}}
+ if(root.RBC27?.saveFields?.add)root.RBC27.saveFields.add(KEY,{fresh(){saved=null;},save(io){io.string(KEY,JSON.stringify(get()));},load(io){
+  let raw='';try{raw=io.string(KEY,'');}catch(_){raw='';}
+  let parsed=null;try{parsed=valid(JSON.parse(raw||'null'));}catch(_){parsed=null;}
+  if(parsed){
+   saved=parsed;try{root.localStorage?.removeItem?.(LEGACY_KEY);}catch(_){}
+  }else{
+   try{const legacy=root.localStorage?.getItem?.(LEGACY_KEY);if(legacy){saved=valid(JSON.parse(legacy));if(saved&&typeof root.setTimeout==='function')root.setTimeout(()=>{try{const sf=root.RBC27?.saveFields;if(sf&&typeof sf.writeNow==='function')sf.writeNow(out=>out.string(KEY,JSON.stringify(saved)));}catch(_){}},0);}}catch(_){saved=null;}
+  }
+ }});
+ else if(root.localStorage){try{const raw=root.localStorage.getItem(LEGACY_KEY);if(raw)saved=valid(JSON.parse(raw));}catch(_){}}
+ function persist(){
+  const cur=get();
+  try{const sf=root.RBC27?.saveFields;if(sf&&typeof sf.writeNow==='function'&&sf.writeNow(io=>io.string(KEY,JSON.stringify(cur)))){try{root.localStorage?.removeItem?.(LEGACY_KEY);}catch(_){}return;}}catch(_){}
+  try{if(root.localStorage)root.localStorage.setItem(LEGACY_KEY,JSON.stringify(cur));}catch(_){}
+ }
  const core=()=>root.RBC27FranchiseCore;
  const league=()=>{try{return root.RBC27ProLeague?.state?.()||null;}catch(_){return null;}};
  function active(){

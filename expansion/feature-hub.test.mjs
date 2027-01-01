@@ -108,6 +108,20 @@ test('coaching staff tool opens from Explore Features only in an active Coach Mo
  hub.close();
 });
 
+test('stadium builder opens from Explore Features only in an active Coach Mode dynasty',()=>{
+ const {root,hub,body}=setup();
+ let opened=0;root.RBC27StadiumBuilder={open(){opened++;return true;}};
+ hub.guide();
+ const card=body.find(e=>e.textContent==='OPEN STADIUM BUILDER');assert.ok(card);
+ card.click();assert.equal(opened,1);assert.equal(body.children.length,0);
+ root.RBC27StadiumBuilder={open(){opened++;return false;}};
+ hub.guide();body.find(e=>e.textContent==='OPEN STADIUM BUILDER').click();
+ assert.equal(opened,2);
+ assert.ok(body.find(e=>e.textContent==='Stadium Builder is available in an active Coach Mode dynasty.'));
+ assert.ok(body.find(e=>e.className==='rbe-feature-hub').open);
+ hub.close();
+});
+
 test('penalty settings are reachable from Explore Features',()=>{
  const {root,hub,body}=setup();
  let opened=0;root.RBUPenaltySystem={show(){opened++;}};

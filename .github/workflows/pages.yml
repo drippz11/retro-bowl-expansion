@@ -15,7 +15,7 @@ concurrency:
   group: pages
   cancel-in-progress: false
 env:
-  EXPANSION_RELEASE: '0.18.1'
+  EXPANSION_RELEASE: '0.19.0'
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -162,6 +162,8 @@ jobs:
           RBU_GAME_DIR=site/retro-bowl-ultimate/game node --test expansion/dynasty-simulation.test.mjs
           node --check expansion/feature-hub.js
           node --test expansion/feature-hub.test.mjs
+          node --test expansion/stadium-builder.test.mjs
+          node --test expansion/memory.test.mjs
           cp expansion/feature-hub.js site/retro-bowl-ultimate/game/js/expansion-feature-hub.js
           cp expansion/world-view.js site/retro-bowl-ultimate/game/js/expansion-world-view.js
           node --check expansion/expansion-chain-measurements.js
