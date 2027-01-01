@@ -77,11 +77,20 @@ test('quarterback stat strip renders a readable dark plate for ESPN and other br
  const defLabel=body.children.at(-1);
  assert.equal(defLabel.style.display,'flex');
  assert.match(defLabel.style.borderRight,/ff4655/);
- // On a very narrow field the native top line takes over rather than truncating.
- root.innerWidth=600;
+ // Mobile landscape with a wide scorebug: the strip stays in the top band
+ // instead of hiding, and fits the available width.
+ root.innerWidth=844;root.innerHeight=390;
+ scorebug._rect={left:50,top:306,width:744,height:84,right:794,bottom:390};
+ banner._rect={left:10,top:8,width:173,height:32,right:183,bottom:40};
+ assert.equal(root.RBUPlayerStats.capture({gmlscorebug:'espn'},{gmloffense:true},'QB','12/18 180 YDS',false),true);
+ assert.equal(label.style.display,'flex');assert.equal(label.style.visibility,'visible');
+ assert.ok(Number.parseFloat(label.style.top)>=48);
+ assert.ok(Number.parseFloat(label.style.width)<=Math.ceil(844*.54));
+ // A very narrow field can clip the strip, but never hides it behind native text.
+ root.innerWidth=600;root.innerHeight=720;
  scorebug._rect={left:200,top:636,width:300,height:50,right:500,bottom:686};
- assert.equal(root.RBUPlayerStats.capture({gmlscorebug:'espn'},{gmloffense:true},'QB','12/18 180 YDS',false),false);
- assert.equal(label.style.display,'none');
+ assert.equal(root.RBUPlayerStats.capture({gmlscorebug:'espn'},{gmloffense:true},'QB','12/18 180 YDS',false),true);
+ assert.equal(label.style.display,'flex');
 });
 
 test('Change Play position avoids eligible receivers and stays in the mobile safe area',()=>{
@@ -122,6 +131,13 @@ test('Change Play position avoids eligible receivers and stays in the mobile saf
  assert.ok(pos.x>=0&&pos.y>=0&&pos.x+pos.w<=480&&pos.y+pos.h<=270);
  const scorebugTopGui=(636-0)/720*270;
  assert.ok(pos.y+pos.h<=scorebugTopGui-2,'button must stay above the scorebug');
+ // Live X-Factor panels occupy the band above the scorebug on both sides;
+ // bottom-right must move above their top edge even when both top corners are covered.
+ const panel={getBoundingClientRect:()=>({left:92,top:504,width:458,height:124,right:550,bottom:628})};
+ doc.querySelectorAll=sel=>/rbuxf-panel/.test(sel)?[panel]:[];
+ pos=api.audiblePosition(inst);
+ assert.equal(pos.zone,'bottom-right');
+ assert.ok(pos.y+pos.h<=(504-0)/720*270-2,'button must stay above the X-Factor panels');
  // apply helper writes native instance x/y for draw and hit testing.
  assert.equal(api.placeAudible(inst),true);assert.equal(inst.x,pos.x);assert.equal(inst.y,pos.y);assert.equal(inst.rbuxAudibleZone,pos.zone);
 });

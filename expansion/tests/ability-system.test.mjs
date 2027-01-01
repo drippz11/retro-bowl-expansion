@@ -440,7 +440,9 @@ test('FOX strip shows X-Factor progress, respects indicators and yields to narro
  const label=d.body.children.at(-1);
  assert.match(label.textContent,/X-FACTOR/);
  settings.set({indicators:false});assert.equal(run(),true);assert.doesNotMatch(label.textContent,/X-FACTOR/);
- root.innerWidth=600;assert.equal(run(),false);assert.equal(label.style.display,'none');
+ // Mobile/narrow screens keep the readable top strip instead of hiding it.
+ root.innerWidth=600;assert.equal(run(),true);assert.equal(label.style.display,'flex');
+ assert.ok(Number.parseFloat(label.style.width)<=Math.ceil(600*.54));
 });
 
 test('injected field draw supports map zero, practice opt-in and fallback line renderer',()=>{

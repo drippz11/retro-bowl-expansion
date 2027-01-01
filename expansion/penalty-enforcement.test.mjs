@@ -599,17 +599,14 @@ test('end-of-run and pass-interference spot enforcement use actual play spots wh
  env.ids.get('rbe-penalty-accept').onclick();
  assert.ok(Math.abs(env.c.gmlscrimmage-spot)<1e-9);assert.equal(env.c.gmldown,1);assert.equal(env.c.gmlyards,10);assert.equal(env.reforms(),1);
  assert.ok(Math.abs(env.api.history(env.c).at(-1).spot-spot)<1e-9);
- // Post-play face mask at the end of a run uses the actual dead-ball spot.
+ // A routine tackle with static contact is not evidence of a face mask:
+ // no phantom personal foul rolls on legal contact.
  const fm=eventBoot();only(fm.api,fm.settings,['face-mask']);
  fm.dl[0].x=800;fm.dl[0].y=300; // defender in contact with the QB ball carrier
  assert.equal(fm.api.liveTick(fm.c,()=>0,0),null);
  Object.assign(fm.ball,{gmlstate:4,gmlholder:fm.qb.id,gmlxdead:1400,gmlydead:300});
- const faceEv=fm.api.liveTick(fm.c,()=>0,300);
- assert.ok(faceEv);assert.equal(faceEv.id,'face-mask');assert.equal(faceEv.postPlay,true);
- assert.equal(faceEv.spot,20);assert.equal(faceEv.yards,45);assert.equal(faceEv.firstDown,true);
- fm.ids.get('rbe-penalty-accept').onclick();
- assert.equal(fm.c.gmlscrimmage,20);assert.equal(fm.c.gmldown,1);assert.equal(fm.c.gmlyards,10);assert.equal(fm.reforms(),1);
- assert.equal(fm.api.history(fm.c).at(-1).spot,20);
+ assert.equal(fm.api.liveTick(fm.c,()=>0,300),null);
+ assert.equal(fm.api.history(fm.c).length,0);assert.equal(fm.records.length,0);
 });
 
 test('pre-snap and recorded fouls throw a field flag first, then clear the banner when the card appears',()=>{
@@ -1027,23 +1024,31 @@ test('live penalty audit: holding, illegal contact, roughing the passer and post
  // Roughing is not called when no defender is near the passer.
  env=eventBoot();only(env.api,env.settings,['roughing-the-passer']);setFlight(env.ball);
  assert.equal(env.api.liveTick(env.c,()=>0,100),null);
- // Post-play unnecessary roughness / late hit requires a tackle with a defender in contact.
+ // Post-play late hit requires a tackle with a defender still driving into
+ // the carrier after the ball becomes dead.
+ env=eventBoot();only(env.api,env.settings,['unnecessary-roughness']);
+ env.dl[0].x=800;env.dl[0].y=300;
+ env.api.liveTick(env.c,()=>0,0);
+ env.dl[0].x=796; // defender moves 4px toward the carrier on the dead-ball tick
+ Object.assign(env.ball,{gmlstate:4,gmlholder:env.qb.id,gmlxdead:1400,gmlydead:300});
+ ev=env.api.liveTick(env.c,()=>0,300);assert.ok(ev);assert.equal(ev.id,'unnecessary-roughness');assert.equal(ev.postPlay,true);assert.equal(ev.subtype,'late-hit');
+ assert.equal(env.api.history(env.c).length,0); // pending decision, not enforced yet
+ // Static contact on a tackle is not a late hit.
  env=eventBoot();only(env.api,env.settings,['unnecessary-roughness']);
  env.dl[0].x=800;env.dl[0].y=300;
  env.api.liveTick(env.c,()=>0,0);
  Object.assign(env.ball,{gmlstate:4,gmlholder:env.qb.id,gmlxdead:1400,gmlydead:300});
- ev=env.api.liveTick(env.c,()=>0,300);assert.ok(ev);assert.equal(ev.id,'unnecessary-roughness');assert.equal(ev.postPlay,true);assert.equal(ev.subtype,'late-hit');
- assert.equal(env.api.history(env.c).length,0); // pending decision, not enforced yet
+ assert.equal(env.api.liveTick(env.c,()=>0,300),null);
  // No tackle contact -> no post-play roughness.
  env=eventBoot();only(env.api,env.settings,['unnecessary-roughness']);
  env.api.liveTick(env.c,()=>0,0);
  Object.assign(env.ball,{gmlstate:4,gmlholder:env.qb.id,gmlxdead:1400,gmlydead:300});
  assert.equal(env.api.liveTick(env.c,()=>0,300),null);
- // Unsportsmanlike conduct after a score is its own post-play event.
+ // A score alone with no exposed celebration evidence never rolls USC.
  env=eventBoot();only(env.api,env.settings,['unsportsmanlike-conduct']);
  env.api.liveTick(env.c,()=>0,0);
  env.c.gmlteam_score=[14,3];env.ball.gmlstate=4;
- ev=env.api.liveTick(env.c,()=>0,300);assert.ok(ev);assert.equal(ev.id,'unsportsmanlike-conduct');assert.equal(ev.postPlay,true);assert.equal(ev.offensive,true);
+ assert.equal(env.api.liveTick(env.c,()=>0,300),null);
 });
 
 test('an unresolved penalty never carries into an unrelated next play',()=>{

@@ -1203,9 +1203,14 @@
     const dx=Number(d.x),dy=Number(d.y);if(!Number.isFinite(dx)||!Number.isFinite(dy))continue;
     if(Math.hypot(dx-rx,dy-ry)>22)continue;
     const key=String(r.id??r.gmlposition)+'/'+String(d.id??d.gmlposition);
-    const seen=st.contacts.get(key);
-    if(!seen){st.contacts.set(key,{since:at});continue;}
+    const seen=st.contacts.get(key),away=Math.hypot(dx-rx,dy-ry);
+    if(!seen){st.contacts.set(key,{since:at,rx,ry});continue;}
     if(at-seen.since<160)continue;
+    // Proximity alone is legal coverage. Defensive holding/illegal contact
+    // requires the receiver to be materially restricted: still within 15px
+    // while making under 8px of downfield progress since contact began.
+    const progress=(rx-seen.rx)*dir;
+    if(away>15||progress>=8){st.contacts.set(key,{since:at,rx,ry});continue;}
     if(wrFwd>100){
      if(st.icRolled)continue;
      st.icRolled=true;
@@ -1233,27 +1238,28 @@
   const carrier=st.lastCarrier;
   const samePossession=Number(c.gmlpossession)===Number(st.previous.possession);
   const isTackle=!!(carrier&&carrier.offense&&!incomplete&&samePossession);
-  let nearest=Infinity;
-  if(isTackle||scoreChanged){
+  let nearest=Infinity,closest=null;
+  if(isTackle&&Number.isFinite(Number(carrier?.x))&&Number.isFinite(Number(carrier?.y))){
    for(const d of defensePlayers()){
-    if(!Number.isFinite(Number(carrier?.x))||!Number.isFinite(Number(carrier?.y)))continue;
-    const dist=Math.hypot(Number(d.x)-Number(carrier.x),Number(d.y)-Number(carrier.y));if(dist<nearest)nearest=dist;
+    const dist=Math.hypot(Number(d.x)-Number(carrier.x),Number(d.y)-Number(carrier.y));if(dist<nearest){nearest=dist;closest=d;}
    }
   }
-  const contact=isTackle&&Number.isFinite(nearest)&&nearest<=34;
-  if(contact&&!st.personalRolled){
+  const contact=isTackle&&closest&&Number.isFinite(nearest)&&nearest<=34;
+  // A tackle is legal contact. Only observable movement into the carrier on
+  // the dead-ball tick (a late hit) is automatic post-play evidence. Face
+  // mask, horse collar, targeting and celebration calls need animation
+  // evidence that the native game does not expose here, so they stay
+  // available through manual enforcement instead of rolling on every tackle.
+  let movedToward=0;
+  if(contact&&nearest>0.01){
+   const prev=st.defPrev?.get?.(closest.id??closest.gmlposition);
+   if(prev){const dx=Number(closest.x)-prev.x,dy=Number(closest.y)-prev.y;movedToward=(dx*(Number(carrier.x)-Number(closest.x))+dy*(Number(carrier.y)-Number(closest.y)))/nearest;}
+  }
+  if(contact&&movedToward>=2.5&&!st.personalRolled){
    st.personalRolled=true;
-   for(const [id,mult] of [['face-mask',4],['horse-collar',3],['targeting',2],['unnecessary-roughness',3]]){
-    const endSpot=deadSpot(c,st,b);
-    const ev=rollEvent(id,cfg,c,random,mult,st.previous,{endSpot,side:'defense'});
-    if(ev){ev.postPlay=true;ev.subtype=id==='unnecessary-roughness'?'late-hit':id;ev.tackleContact=true;return ev;}
-   }
-  }
-  if(!st.uscRolled&&(scoreChanged||contact)){
-   st.uscRolled=true;
-   const side=scoreChanged?'offense':'defense';
-   const ev=rollEvent('unsportsmanlike-conduct',cfg,c,random,2,st.previous,{side});
-   if(ev){ev.postPlay=true;ev.subtype='unsportsmanlike';return ev;}
+   const endSpot=deadSpot(c,st,b);
+   const ev=rollEvent('unnecessary-roughness',cfg,c,random,3,st.previous,{endSpot,side:'defense'});
+   if(ev){ev.postPlay=true;ev.subtype='late-hit';ev.tackleContact=true;return ev;}
   }
   return null;
  }
@@ -1295,7 +1301,7 @@
       dpiRolled:false,opiRolled:false,rtpRolled:false,illegalRolled:false,secondPassRolled:false,ineligibleRolled:false,
       holdRolled:false,hold:null,dhRolled:false,icRolled:false,contacts:new Map(),
       personalRolled:false,uscRolled:false,deadDone:false,deadAt:0,lastCarrier:null,carrier:null,
-      lastWr:null,lastDefs:null,lastHolder:0,lastBallState:null,reviewed:false,snapshot:snap(c),statsSnapshot:null,
+      lastWr:null,lastDefs:null,defPrev:null,lastHolder:0,lastBallState:null,reviewed:false,snapshot:snap(c),statsSnapshot:null,
       dir:Number(c.gmldrivedir)===-1?-1:1};
      liveState.set(c,st);
     }
@@ -1378,6 +1384,9 @@
       }
      }
     }
+    const marks=new Map();
+    for(const d of defensePlayers()){const id=d.id??d.gmlposition;if(id!=null&&Number.isFinite(Number(d.x))&&Number.isFinite(Number(d.y)))marks.set(id,{x:Number(d.x),y:Number(d.y)});}
+    st.defPrev=marks;
     st.lastBallState=bs;
     return !hadEvent&&st.event?st.event:null;
    }

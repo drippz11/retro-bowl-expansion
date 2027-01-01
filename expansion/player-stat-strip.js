@@ -56,10 +56,10 @@
    const fLeft=Number.isFinite(f.left)?f.left:0;
    const vw=Number(root.innerWidth)||Math.max(320,fRight);
    const right=Math.min(fRight,vw),left=Math.max(fLeft,0);
-   // Keep the legacy narrow-screen rule: if the scorebug leaves too little
-   // room beside the field, let the native top HUD handle the line.
-   const space=i===0?right-r.right-8:r.left-left-8;
-   if(!(r.width>100)||!(r.height>10)||space<130){hide(i);return false;}
+   // The strip lives in the top band, below the playbook banner, so it no
+   // longer depends on free space beside the bottom scorebug. Keep it on
+   // mobile landscape and portrait instead of falling back to native text.
+   if(!(r.width>100)||!(r.height>10)){hide(i);return false;}
    let playerProfile=null;
    const settings=root.RBUAbilitySettings?.get?.();
    const practice=root.RBEPracticeMode?.active?.()||root.RBC27CareerStart?.practice?.();
@@ -126,18 +126,37 @@
      }
     }
    }catch(_){}
-   // Reserved HUD areas: playbook banner and QB stat strip on the left.
+   // Reserved HUD areas: playbook banner and QB stat strip on the left,
+   // plus the live X-Factor panels and Coach Mode ticker band.
    const reserved=[{x:pad.left-6,y:pad.top-4,w:Math.min(guiW*.6,190),h:Math.min(34,Math.max(24,30*sy))}];
-   // Keep bottom candidates above the broadcast scorebug/ticker band.
+   const extra=[],panelTops=[];let stripBottomGui=0;
+   try{
+    const boxOf=el=>{
+     const r=el?.getBoundingClientRect?.();if(!r||!(r.width>1)||!(r.height>1))return null;
+     const cs=root.getComputedStyle?root.getComputedStyle(el):null;
+     if(cs&&(cs.display==='none'||cs.visibility==='hidden'||Number(cs.opacity)===0))return null;
+     return {x:(r.left-cv.left)*sx,y:(r.top-cv.top)*sy,w:r.width*sx,h:r.height*sy};
+    };
+    const strips=d.querySelectorAll?.('[aria-label="Offense player stats"],[aria-label="Defense player stats"]')||[];
+    for(const el of strips){const b=boxOf(el);if(b){extra.push(b);if(b.y>pad.top+10)stripBottomGui=Math.max(stripBottomGui,b.y+b.h);}}
+    const panels=d.querySelectorAll?.('#rbuxf-root .rbuxf-panel')||[];
+    for(const el of panels){const b=boxOf(el);if(b){extra.push(b);panelTops.push(b.y);}}
+   }catch(_){}
+   // Keep bottom candidates above the broadcast scorebug, classic scorebug,
+   // ticker, and live X-Factor panels.
    let hudTopGui=guiH;
    try{
-    const bug=d.getElementById('rbc-scorebug')?.getBoundingClientRect?.();
-    if(bug&&bug.height>1&&bug.top>cv.top+cv.height*.5)hudTopGui=Math.min(guiH,(bug.top-cv.top)*sy);
+    for(const id of ['rbc-scorebug','rbu-classic-scorebug','rbe-weekly-ticker']){
+     const r=d.getElementById(id)?.getBoundingClientRect?.();
+     if(r&&r.height>1&&r.top>cv.top+cv.height*.5)hudTopGui=Math.min(hudTopGui,(r.top-cv.top)*sy);
+    }
    }catch(_){}
+   for(const t of panelTops)if(t>pad.top)hudTopGui=Math.min(hudTopGui,t);
    const bottomY=Math.max(pad.top+2,hudTopGui-4-h);
+   const lowerTop=Math.max(pad.top+36,stripBottomGui+4);
    const candidates=[
     {x:guiW-w-pad.right,y:pad.top,zone:'top-right'},
-    {x:pad.left,y:Math.min(guiH-h-pad.bottom,pad.top+Math.max(36,44*sy)),zone:'top-left-lower'},
+    {x:pad.left,y:Math.min(guiH-h-pad.bottom,lowerTop),zone:'top-left-lower'},
     {x:guiW-w-pad.right,y:bottomY,zone:'bottom-right'},
     {x:pad.left,y:bottomY,zone:'bottom-left'}
    ];
@@ -145,7 +164,7 @@
    for(const c of candidates){
     const rect={x:clamp(c.x,pad.left,Math.max(pad.left,guiW-w-pad.right)),y:clamp(c.y,pad.top,Math.max(pad.top,guiH-h-pad.bottom)),w,h};
     let overlap=0;
-    for(const box of receivers.concat(reserved)){
+    for(const box of receivers.concat(reserved,extra)){
      const ox=Math.min(rect.x+rect.w,box.x+box.w)-Math.max(rect.x,box.x);
      const oy=Math.min(rect.y+rect.h,box.y+box.h)-Math.max(rect.y,box.y);
      if(ox>0&&oy>0)overlap+=ox*oy;
