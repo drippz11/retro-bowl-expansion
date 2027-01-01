@@ -21,7 +21,7 @@ BUG FIXES
 
 VERIFICATION
 - Focused Node tests: `node --test expansion/mobile-announcements.test.mjs expansion/expansion.test.mjs expansion/community-fixes.test.mjs` passed (92 tests, after fixing the new test helper). New suite passed 3/3. Syntax checks on `broadcast-presentation.js` and `broadcast-settings.js` passed.
-- Production build/deploy and live 0.18.1 browser verification are recorded after deployment. Physical iPhone/Android/tablet/Chromebook testing was not done in this batch.
+- Production deploy passed for `0.18.1` (build `2406B180`); live `release.json` and the changed broadcast script hash were verified. Live browser check at 390×844 and 844×390 with a synthetic Simple-scorebug controller passed: replacement visible after polling, graphics-off hidden, Low Lag compact with no horizontal overflow. A full played touchdown drive and physical iPhone/Android/tablet/Chromebook testing were not done in this batch.
 
 KNOWN ISSUES
 - Physical-device parity remains unverified. Automated browser/device CI is still a next step. See `BUG_BACKLOG.md`.

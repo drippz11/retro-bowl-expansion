@@ -10,13 +10,14 @@ Updated for the `0.18.1` mobile-announcement fix. Keep this list honest: mark an
   3. The polling tick hid the replacement layer when `inspect().game` was null, so even a successful fallback could disappear within 150 ms.
   - Fix: `expansion/broadcast-presentation.js` now builds a read-only game snapshot from the native controller when the scorebug snapshot is missing, uses that fallback in the tick, keeps the native result hidden when graphics are off, and shows a compact non-animated strap in Low Lag. `expansion/broadcast-settings.js` now keeps presentation enabled under Low Lag and passes a separate Low Lag flag. `expansion/touchdown-presentation.js`, an unused disconnected old `TOUCHDOWN!` overlay, was removed.
   - Regression tests: `expansion/mobile-announcements.test.mjs` (3 tests) plus updated assertions in `expansion/expansion.test.mjs` and `expansion/community-fixes.test.mjs`.
+  - Deployment: `0.18.1` live at build `2406B180`; focused Node suites passed (125 tests) and the live browser Simple/Low Lag/off check passed with no console errors.
 - **Obsolete disconnected overlay file.** `expansion/touchdown-presentation.js` was never loaded by the build and contained the old full-screen `TOUCHDOWN!` / `OPPONENT TOUCHDOWN` overlay; removed.
 
 ## P1 — Active priorities
 
 - **Physical-device parity is unverified.** The latest builds have emulator/browser checks only for selected flows. A real iPhone Safari/Chrome, Android, tablet and Chromebook checklist is still required. See `MOBILE_PARITY.md`.
 - **Automated browser/device regression workflow is not complete.** Node tests cover logic and source patches. Add Playwright/WebKit/Chromium/Firefox smoke tests for live page load, mobile viewport, touch, save/load, core gameplay events and the result-message regression.
-- **Live verification of 0.18.1 is pending.** After deploy, confirm the build stamp, changed broadcast module hash and that old native announcements do not return with Simple scorebug / Low Lag / graphics off.
+- **Live 0.18.1 check is partially done.** Confirmed build `2406B180`, changed broadcast module hash, and a browser check on the live page at 390×844 and 844×390 using a synthetic Simple-scorebug controller (replacement visible after polling, graphics-off hidden, Low Lag compact with no overflow). A full played touchdown drive in a real match and physical-device tests are still required.
 
 ## P2 — Moderate
 

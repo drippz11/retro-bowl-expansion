@@ -16,7 +16,7 @@ V0.15.0 integration inventory remains at `docs/INTEGRATION-INVENTORY-2026-12-31.
 
 - Node tests for Simple scorebug fallback, graphics-off suppression and Low Lag compact output: 3/3 pass.
 - Updated broadcast and community-fixes suites pass with the new behavior.
-- Production deploy/live verification of 0.18.1 and physical-device checks are still pending.
+- Production deploy and live browser verification of 0.18.1 passed for build 2406B180 (390×844 and 844×390, synthetic Simple-scorebug controller; no console errors). A full played touchdown drive and physical-device checks are still pending.
 
 ## Next priorities
 

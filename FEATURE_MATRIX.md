@@ -9,7 +9,7 @@ Status labels: `Fully implemented and verified`, `Implemented but unverified`, `
 | Feature | Status | Current evidence / gap |
 | --- | --- | --- |
 | Native engine, saves and pixel identity preserved | Fully implemented and verified | Existing engine patched by production workflow; saves untouched. |
-| Mobile/desktop announcement replacement | Implemented but unverified | Root cause fixed with controller fallback and Low Lag/off handling; 3 focused Node tests pass; live 0.18.1 check pending. |
+| Mobile/desktop announcement replacement | Partially implemented | Root cause fixed with controller fallback and Low Lag/off handling; 3 focused Node tests pass; live 0.18.1 browser check passed at 390×844 and 844×390 with a synthetic controller; full played match still unverified. |
 | Obsolete `TOUCHDOWN!` overlay removal | Fully implemented and verified | Unused `expansion/touchdown-presentation.js` removed; no build reference. |
 | Broadcast result graphics and network scorebugs | Partially implemented | Modern and classic packages render in Node tests; full package/browser checklist incomplete. |
 | Pregame introductions, featured players and lineups | Partially implemented | Pregame and verified stat selection tested; some historical and package flows still need live checks. |
@@ -45,7 +45,7 @@ Use `✅ PASS`, `❌ FAIL`, `🟡 PARTIAL`, `⚠️ UNVERIFIED`. Browser emulati
 | --- | --- | --- | --- | --- | --- |
 | Page load, branding and build stamp | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (browser check on latest pre-0.18.1 build) |
 | Touch controls and HUD layout | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (emulated checks only) |
-| Broadcast result messages / no old banners | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (unit tests pass; live 0.18.1 pending) |
+| Broadcast result messages / no old banners | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (unit tests pass; live 0.18.1 synthetic Simple-mode browser check passed) |
 | Core gameplay events and penalties | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (Node tests; full live checklist incomplete) |
 | Save/load and cached-session update | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (workflow hashing + earlier live checks) |
 | Lineup Lab | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ✅ PASS (live desktop browser; earlier emulated mobile layout) |

@@ -47,5 +47,6 @@ Use desktop, 844×390 landscape phone and 390×844 portrait at minimum. Check to
 
 - **Node tests:** `node --test expansion/mobile-announcements.test.mjs expansion/expansion.test.mjs expansion/community-fixes.test.mjs` — 92 tests, 91 pass, 1 failure found and fixed in the new test helper, then the new 3-test suite passed 3/3.
 - **Syntax:** `node --check expansion/broadcast-presentation.js` and `node --check expansion/broadcast-settings.js` passed.
-- **Browser/live:** pending deployment verification of `0.18.1` at the time this file was written. Update this section after the Pages deploy check.
+- **Deployment:** `Build Retro Bowl Expansion` and `Expansion regression tests` passed for commit `2406b18`; live `release.json` shows release `0.18.1` and build `2406B180`.
+- **Browser/live:** verified the deployed `0.18.1` page in a browser at 390×844 and 844×390 using a synthetic Simple-scorebug controller. `nativeAnnouncement` returned true, the replacement stayed visible after a 450 ms polling delay, graphics-off hid the layer, and Low Lag showed a 312 px / 420 px compact strap with no horizontal overflow. This was not a full played touchdown drive.
 - **Physical devices:** not tested in this batch. Treat phone/tablet/Chromebook behavior as unverified.
