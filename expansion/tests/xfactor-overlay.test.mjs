@@ -446,6 +446,7 @@ function overlaySetup(){
  }
  const lineup=baseCards(),liveOff=[],liveDef=[];
  for(const c of lineup)(c.side==='offense'?liveOff:liveDef).push(c.player);
+ let nativeIdCalls=0;
  const root={
   YYASSET_REF:id=>id,GetWithArray:id=>id===0x6f?[ball]:id===0x6c?liveOff:id===0x6d?liveDef:[],
   document,performance:{now:()=>++clock.t},
@@ -458,13 +459,13 @@ function overlaySetup(){
   g_pBuiltIn:built,
   camera_get_view_x:vc=>vc?.x??0,camera_get_view_y:vc=>vc?.y??0,camera_get_view_width:vc=>vc?.w??960,camera_get_view_height:vc=>vc?.h??540,
   RBEPracticeMode:{active:()=>practice},RBUPregame:{active:()=>false},
-  RBUPlayerAbilities:{xFactorLineup:()=>lineup,nativePlayerId:p=>p?.playerId??null}
+  RBUPlayerAbilities:{xFactorLineup:()=>lineup,nativePlayerId:p=>{nativeIdCalls++;return p?.playerId??null;}}
  };
  root.window=root;
  vm.runInNewContext(overlaySource,{window:root});
  function fire(type,ev){for(const fn of winEvents[type]||[])fn({type,preventDefault(){},...ev});}
  return {root,document,El,api:root.RBUXFactorOverlay,settings,lineup,built,mainView,controller,ball,liveOff,liveDef,
-  setOnline:v=>{online=v;},setPractice:v=>{practice=v;},fire,
+  setOnline:v=>{online=v;},setPractice:v=>{practice=v;},fire,nativeIdCalls:()=>nativeIdCalls,
   replaceLive:(side,oldPlayer,nextPlayer)=>{const arr=side==='offense'?liveOff:liveDef,i=arr.indexOf(oldPlayer);if(i>=0)arr[i]=nextPlayer;else arr.push(nextPlayer);return nextPlayer;},
   el:()=>document.getElementById('rbuxf-root'),
   cards:()=>document.getElementById('rbuxf-root').querySelectorAll('.rbuxf-card')};
@@ -948,4 +949,56 @@ test('Snap immediately hides cards, rings, lines and the Vision prompt even whil
  assert.equal(root.classList.contains('rbuxf-vision-on'),false);
  assert.ok(lines().every(l=>l.style.display==='none'));
  hint.dispatch('pointerup',{pointerId:5});
+});
+
+test('X-Factor overlay hides on touchdown, two-point choice and paused prompt states and returns for a formation',()=>{
+ const s=overlaySetup();
+ s.api.refresh();
+ const root=s.el();
+ assert.equal(s.api.isLive(),true);
+ s.controller.gmldown=6;
+ assert.equal(s.api.refresh().visible,false,'two-point/touchdown prompt must not show the overlay');
+ assert.equal(root.style.display,'none');
+ assert.ok(root.querySelectorAll('.rbuxf-marker').every(m=>m.style.display==='none'));
+ s.controller.gmldown=1;
+ s.controller.gmlcomm_proceed=false;
+ assert.equal(s.api.refresh().visible,false,'paused choice prompt must not show the overlay');
+ assert.equal(root.querySelector('#rbuxf-hint').style.display,'none');
+ s.controller.gmlcomm_proceed=true;
+ assert.equal(s.api.refresh().visible,true);
+ assert.ok(root.querySelectorAll('.rbuxf-marker').every(m=>m.style.display==='grid'));
+});
+
+test('X-Factor live identity fallback is cached per formation and resolves cards across both live units',()=>{
+ const s=overlaySetup();
+ const storedQb=s.lineup.find(c=>c.slot==='QB').player;
+ s.replaceLive('offense',storedQb,{x:500,y:250,gmldead:false,playerId:'p-qb'});
+ s.api.refresh();
+ const marker=slot=>s.el().querySelectorAll('.rbuxf-marker').find(m=>m.getAttribute('data-slot')===slot);
+ assert.equal(marker('QB').style.transform,'translate(500.0px,259.0px) translate(-50%,-50%)');
+ const calls=s.nativeIdCalls();
+ s.api.refresh();s.api.refresh();
+ assert.equal(s.nativeIdCalls(),calls,'nativePlayerId must not run again for an unchanged live formation');
+ // A card can still resolve when its live player moves to the other side list.
+ const storedEdge=s.lineup.find(c=>c.slot==='EDGE').player;
+ const i=s.liveDef.indexOf(storedEdge);if(i>=0)s.liveDef.splice(i,1);
+ const moved={x:700,y:300,gmldead:false,gmlpmap:storedEdge.gmlpmap};
+ s.liveOff.push(moved);s.api.refresh();
+ assert.equal(marker('EDGE').style.display,'grid');
+ assert.equal(marker('EDGE').style.transform,'translate(700.0px,309.0px) translate(-50%,-50%)');
+});
+
+test('X-Factor overlay yields to the live penalty card and returns when the card clears',()=>{
+ const s=overlaySetup();
+ s.api.refresh();
+ const root=s.el();
+ assert.equal(s.api.isLive(),true);
+ const pen=new s.El('div');pen.id='rbe-live-penalty';pen._rect={left:100,top:96,width:400,height:90};
+ s.document.body.appendChild(pen);
+ const hidden=s.api.refresh();
+ assert.equal(hidden.visible,false);assert.equal(root.style.display,'none');assert.equal(s.api.isVision(),false);
+ assert.ok(root.querySelectorAll('.rbuxf-marker').every(m=>m.style.display==='none'));
+ pen.remove();
+ assert.equal(s.api.refresh().visible,true);
+ assert.equal(root.style.display,'block');
 });

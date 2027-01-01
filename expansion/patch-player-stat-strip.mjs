@@ -26,10 +26,10 @@ s=s.slice(0,pos+anchor.length)+hook+s.slice(pos+anchor.length);
 // Field markers: one X under X-Factors (red while active) or one star under
 // Superstars, drawn in world space at the player's feet with a dark outline
 // so the symbol stays legible on every field surface. The injected code runs
-// before the native sprite, so the body stays on top of the symbol. Native
-// overhead roster stars are moved to the same foot anchor and suppressed when
-// the ability marker already covers that player, so no player gets two markers
-// and no stars remain above players while indicators are enabled.
+// before the native sprite, so the body stays on top of the symbol. While
+// indicators are enabled the ability foot markers own every player marker, so
+// native roster stars (overhead or feet) are suppressed: no duplicate stars
+// above players and no extra star under a player who is not a Superstar.
 const playerDraw='function gml_Object_obj_player_Draw_0(_inst, _other) {';
 if(s.split(playerDraw).length!==2)throw Error('Native player draw anchor changed');
 s=s.replace(playerDraw,playerDraw+`
@@ -107,15 +107,16 @@ s=s.replace(profileAnchor,profileAnchor+`
   } catch (_) {}
 `);
 
-// Keep a single marker per player. Reuse the native tint and scale, but always
-// draw an enabled roster star at the feet so it never floats above a player
-// during pre-snap or live play. Suppress it when the ability foot marker won.
+// Keep a single marker per player. With indicators enabled, ability markers
+// already cover every X-Factor/Superstar, so skip the native roster star
+// completely (no star above a player and no duplicate star at the feet). When
+// indicators are off, keep the original native overhead star unchanged.
 const starCall='draw_sprite_ext(_inst, YYASSET_REF(0x01000055), 0, _inst.x,';
 if(s.split(starCall).length!==3)throw Error('Native roster star anchor changed');
 s=s.split(starCall).join('if (!(typeof rbFootDrawn!=="undefined" && rbFootDrawn) && !window.RBUXFactorOverlay?.represents?.(_inst)) rbDrawRosterStar(_inst, YYASSET_REF(0x01000055), 0, _inst.x, typeof rbFieldIndicators!=="undefined" && rbFieldIndicators,');
 s+=`
 function rbDrawRosterStar(player,sprite,frame,x,enabled,y,...style){
-  if(enabled)y=player.y-(Number(player.gmlz)||0)+9;
+  if(enabled)return;
   draw_sprite_ext(player,sprite,frame,x,y,...style);
 }\n`;
 

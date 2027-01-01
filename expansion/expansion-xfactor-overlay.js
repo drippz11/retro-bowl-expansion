@@ -112,7 +112,7 @@
  function abilities(){return root.RBUPlayerAbilities||null;}
  function online(){try{return typeof root.RBC27?.online==='function'&&!!root.RBC27.online();}catch(_){return false;}}
  function practiceBlocked(){try{const s=settings();return !!(root.RBEPracticeMode?.active?.()||root.RBC27CareerStart?.practice?.())&&!s.practiceAbilities;}catch(_){return false;}}
- function modalsOpen(){try{const d=root.document;if(!d?.querySelector)return false;if(d.querySelector('dialog[open]'))return true;const o=d.getElementById?.('rbpa-overlay');if(o&&String(o.className||'').split(/\s+/).includes('rbpa-open'))return true;const hub=d.getElementById?.('rbe-feature-hub');if(hub&&hub.open)return true;return false;}catch(_){return false;}}
+ function modalsOpen(){try{const d=root.document;if(!d?.querySelector)return false;if(d.querySelector('dialog[open]'))return true;const o=d.getElementById?.('rbpa-overlay');if(o&&String(o.className||'').split(/\s+/).includes('rbpa-open'))return true;const hub=d.getElementById?.('rbe-feature-hub');if(hub&&hub.open)return true;const pen=d.getElementById?.('rbe-live-penalty');if(pen){const r=pen.getBoundingClientRect?.();if(!r||(r.width>0&&r.height>0))return true;}return false;}catch(_){return false;}}
  function assetRef(asset){try{return typeof root.YYASSET_REF==='function'?root.YYASSET_REF(asset):asset;}catch(_){return asset;}}
  // GameMaker arrays can arrive as real arrays or numeric-keyed objects. Ignore
  // destroyed handles (-4) so a dead list slot can never become a marker anchor.
@@ -146,6 +146,10 @@
  function gameActive(){
   try{
    if(!preSnap())return false;
+   const c=root.RBC27?.controller?.();
+   // Touchdown/two-point choice prompts and other paused menus reuse the
+   // action state with a loose ball; they are not a normal formation.
+   if(c&&(c.gmlcomm_proceed===false||Number(c.gmldown)===6))return false;
    const s=settings();
    if(s.enabled===false||s.indicators===false||s.gamebreakers===false)return false;
    if(online()||practiceBlocked()||modalsOpen())return false;
@@ -215,6 +219,8 @@
  const panels={},cardNodes={},markerNodes={},lineNodes={},anchors={};
  let cards=[],cardKey='',lastLineupAt=0,lastActive=false,vision=false,raf=null,loopTimer=null,lastBottomInset=-1,resolvedPlayers={};
  const FEET_OFFSET=9;
+ const liveObjectIds=new WeakMap();let nextLiveObjectId=1;
+ const identityCache={offense:{sig:'',map:new Map()},defense:{sig:'',map:new Map()}};
  function finite(v){const n=Number(v);return Number.isFinite(n)?n:NaN;}
  function isDeadPlayer(p){return !!p&&(p.gmldead===true||Number(p.gmldead)===1);}
  function samePlayerRef(p,card){
@@ -226,18 +232,41 @@
  // Card rows keep the roster snapshot taken when the match started. Resolve the
  // current on-field player instance from the live side lists on every frame so
  // rings follow the players after formation shifts, motion and camera pans.
- function resolveLivePlayer(card,lists){
-  if(!card||!lists)return null;
-  const list=lists[card.side]||[];
-  for(const p of list){
-   if(!p||typeof p!=='object'||isDeadPlayer(p))continue;
-   if(samePlayerRef(p,card))return p;
+ // Search both units (a card may outlive a side switch) and use an identity
+ // index rebuilt only when the live player instances change, never per frame.
+ function liveObjectKey(p){if(!liveObjectIds.has(p))liveObjectIds.set(p,nextLiveObjectId++);return liveObjectIds.get(p)+':'+String(p.gmlpmap);}
+ function identityFallbacks(lists){
+  const api=abilities(),out={offense:null,defense:null};
+  for(const side of ['offense','defense']){
+   const list=lists?.[side]||[],entry=identityCache[side];
+   let sig='';try{sig=list.map(liveObjectKey).join('|');}catch(_){sig='';}
+   if(sig!==entry.sig){
+    const map=new Map();entry.sig=sig;entry.map=map;
+    if(typeof api?.nativePlayerId==='function'){
+     for(const p of list){
+      if(!p||typeof p!=='object'||isDeadPlayer(p))continue;
+      try{const id=api.nativePlayerId(p);if(id&&!map.has(id))map.set(id,p);}catch(_){}
+     }
+    }
+   }
+   out[side]=entry.map;
   }
-  const api=abilities(),id=card.playerId;
-  if(id&&typeof api?.nativePlayerId==='function'){
-   for(const p of list){
+  return out;
+ }
+ function resolveLivePlayer(card,lists,fallbacks){
+  if(!card||!lists)return null;
+  const primary=card.side==='defense'?'defense':'offense',other=primary==='offense'?'defense':'offense';
+  for(const side of [primary,other]){
+   for(const p of lists[side]||[]){
     if(!p||typeof p!=='object'||isDeadPlayer(p))continue;
-    try{if(api.nativePlayerId(p)===id)return p;}catch(_){}
+    if(samePlayerRef(p,card))return p;
+   }
+  }
+  const id=card.playerId;
+  if(id&&fallbacks){
+   for(const side of [primary,other]){
+    const p=fallbacks[side]?.get(id);
+    if(p&&!isDeadPlayer(p))return p;
    }
   }
   return null;
@@ -412,11 +441,11 @@
  function updateMarkers(){
   if(!rootEl)return;
   const rect=canvasRect();if(!rect)return;
-  const cam=cameraMap(rect),lists=liveLists(),fit=markerFitMargin();
+  const cam=cameraMap(rect),lists=liveLists(),fit=markerFitMargin(),fallbacks=identityFallbacks(lists);
   resolvedPlayers={};
   for(const card of cards){
    const key=card.side+':'+card.slot,marker=markerNodes[key],line=lineNodes[key];if(!marker)continue;
-   const p=resolveLivePlayer(card,lists);
+   const p=resolveLivePlayer(card,lists,fallbacks);
    if(p)resolvedPlayers[key]=p;
    let sx=NaN,sy=NaN,show=false;
    if(cam&&p){
@@ -444,6 +473,13 @@
   }
  }
  function hideAllMarkers(){resolvedPlayers={};for(const k of Object.keys(markerNodes)){try{markerNodes[k].style.display='none';}catch(_){}}for(const k of Object.keys(lineNodes)){try{lineNodes[k].style.display='none';}catch(_){}}}
+ function hideOverlay(){
+  lastActive=false;vision=false;
+  try{if(rootEl){rootEl.style.display='none';rootEl.classList.remove('rbuxf-on');rootEl.classList.remove('rbuxf-vision-on');}}catch(_){}
+  if(hintEl)hintEl.style.display='none';
+  hideAllMarkers();
+  return {visible:false,cards:[],vision:false};
+ }
  function summary(c){
   return c?{side:c.side,slot:c.slot,role:c.role,playerId:c.playerId,ability:c.ability,title:c.title,icon:c.icon,name:c.name,shortName:c.shortName,number:c.number,progress:c.progress,target:c.target,active:!!c.active,requirement:c.requirement,lossText:c.lossText,effect:c.effect,activeEffect:c.activeEffect}:null;
  }
@@ -453,8 +489,8 @@
    const wasActive=lastActive;
    const active=gameActive();
    if(!active&&!wasActive&&!force)return {visible:false,cards:[],vision};
-   if(!active){lastActive=false;vision=false;try{if(rootEl){rootEl.style.display='none';rootEl.classList.remove('rbuxf-on');rootEl.classList.remove('rbuxf-vision-on');}}catch(_){}if(hintEl)hintEl.style.display='none';hideAllMarkers();return {visible:false,cards:[],vision};}
-   const rect=canvasRect();if(!rect){lastActive=false;vision=false;try{if(rootEl){rootEl.style.display='none';rootEl.classList.remove('rbuxf-on');rootEl.classList.remove('rbuxf-vision-on');}}catch(_){}if(hintEl)hintEl.style.display='none';hideAllMarkers();return {visible:false,cards:[],vision};}
+   if(!active)return hideOverlay();
+   const rect=canvasRect();if(!rect)return hideOverlay();
    lastActive=true;
    const api=abilities(),doc=root.document;
    try{
@@ -478,7 +514,7 @@
     const key=JSON.stringify(cards.map(c=>[c.side,c.slot,c.playerId,c.ability,c.title,c.name,c.shortName,c.number,c.progress,c.target,!!c.active,c.requirement,c.lossText,c.effect,c.activeEffect,playerSkin(c.player)]))+'|'+rect.width+'x'+rect.height;
     if(key!==cardKey){cardKey=key;rebuildCards(doc);updateAnchors(rect);}
    }
-   if(!cards.length){lastActive=false;vision=false;try{rootEl.classList.remove('rbuxf-on');rootEl.classList.remove('rbuxf-vision-on');rootEl.style.display='none';}catch(_){}if(hintEl)hintEl.style.display='none';hideAllMarkers();return {visible:false,cards:[],vision};}
+   if(!cards.length)return hideOverlay();
    // Refresh card state classes directly in case only progress/active changed without a lineup refresh.
    for(const card of cards){
     const key=card.side+':'+card.slot,node=cardNodes[key];if(node){
@@ -516,7 +552,7 @@
   raf=null;loopTimer=null;
   for(const [target,type,fn] of boundEvents)try{target.removeEventListener?.(type,fn);}catch(_){}
   boundEvents=[];
-  vision=false;lastActive=false;lastBottomInset=-1;lastLineupAt=0;cards=[];cardKey='';anchors.offense=[];anchors.defense=[];resolvedPlayers={};
+  vision=false;lastActive=false;lastBottomInset=-1;lastLineupAt=0;cards=[];cardKey='';anchors.offense=[];anchors.defense=[];resolvedPlayers={};for(const side of ['offense','defense']){identityCache[side].sig='';identityCache[side].map=new Map();}
   try{if(rootEl)rootEl.remove?.();}catch(_){}
   rootEl=null;linesEl=null;markersEl=null;hintEl=null;for(const k of Object.keys(panels))delete panels[k];for(const k of Object.keys(cardNodes))delete cardNodes[k];for(const k of Object.keys(markerNodes))delete markerNodes[k];for(const k of Object.keys(lineNodes))delete lineNodes[k];
  }
