@@ -89,143 +89,11 @@
   if(game.final)return game.away+' '+game.a+'  •  '+game.home+' '+game.h+'   FINAL';
   return game.away+'  AT  '+game.home+'   •   UPCOMING';
  }
- function saturday(games){
-  const dialog=doc.createElement('dialog');
-  dialog.id='rbe-saturday';
-  dialog.setAttribute('aria-label','College GameDay');
-  function el(parent,tag,text,cls){
-   const e=doc.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;
-   parent.appendChild(e);return e;
-  }
-  function action(parent,text,fn){const b=el(parent,'button',text);b.onclick=fn;return b;}
-  el(dialog,'style',`
-  #rbe-saturday{padding:0;border:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:#101329;color:white;font:clamp(9px,min(1.3vw,2.4vh),24px)/1.3 RBUBoot,monospace;text-align:center;overflow:auto}
-  #rbe-saturday[open]{display:flex;flex-direction:column;justify-content:center}
-  #rbe-saturday button{cursor:pointer;background:#392958;color:white;border:.18em solid white;font:inherit;padding:.55em;text-transform:uppercase;box-shadow:-.15em .15em #646578}
-  #rbe-saturday button:hover,#rbe-saturday button:focus-visible{background:#665390}
-  #rbe-saturday .set{position:relative;width:min(100vw,188vh);height:min(39vw,65vh);margin:0 auto;flex:none}
-  #rbe-saturday canvas{width:100%;height:100%;image-rendering:pixelated}
-  #rbe-saturday .signs{position:absolute;inset:auto 0 3%;display:flex;justify-content:space-around}
-  #rbe-saturday .signs button{width:17%;padding:.25em;animation:rbePop .32s steps(5) backwards;overflow:hidden}
-  #rbe-saturday .signs small{display:block;color:#ffdd75;background:#101329;padding:.14em;margin-bottom:.25em}
-  #rbe-saturday .bar{display:flex;align-items:center;justify-content:center;gap:1.5%;padding:1vh;background:#1c2141}
-  #rbe-saturday .match{background:#070d20;color:white;font-size:1.25em;border-left:.5em solid #ffce49;text-transform:uppercase}
-  #rbe-saturday .reason{color:#ffdc79;min-height:2.7em;display:grid;place-items:center;padding:0 1em}
-  #rbe-saturday .list{position:absolute;inset:0;overflow:auto;background:#101329;padding:3%}
-  #rbe-saturday .list button{display:block;width:100%;margin:.5em 0}
-  @keyframes rbePop{from{transform:translateY(50%);opacity:0}}
-  @media(prefers-reduced-motion:reduce){#rbe-saturday .signs button{animation:none}}
-  `);
-  const stage=el(dialog,'div','','set'),canvas=el(stage,'canvas'),signs=el(stage,'div','','signs');
-  canvas.width=480;canvas.height=186;
-  const c=canvas.getContext('2d'),match=el(dialog,'div','','bar match'),reason=el(dialog,'div','','reason');
-  reason.setAttribute('aria-live','polite');
-  const controls=el(dialog,'div','','bar'),list=el(dialog,'div','','list');list.hidden=true;
-  const last=weeklyGames('college',-1).filter(g=>g.final);
-  const slate=[...games].sort((a,b)=>Number(b.user)-Number(a.user));
-  const names=['COLE','MAYA','NICO','DEE','REX'],picks=new Map();
-  let index=0,speaker=2,frame=0,timer,teams,colors;
-  const ink='#101229',white='#fff9e9',gold='#ffd14e';
-  function box(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h);}
-  function title(text,x,y,size,color){c.font=size+'px RBUBoot,monospace';c.fillStyle=color;c.textAlign='center';c.fillText(text,x,y);}
-  function paint(){
-   const t=frame++;
-   box(0,0,480,186,'#68b9dc');
-   for(let i=0;i<7;i++){
-    const x=(i*85+Math.floor(t/6))%550-55;
-    box(x,9+i%3*6,48,4,'#c9eafa');box(x+9,5+i%3*6,21,5,'#c9eafa');
-   }
-   for(let i=0;i<24;i++){
-    const h=7+i*13%23;
-    box(i*21,44-h,20,h,'#4382a1');
-    for(let j=0;j<4;j++)box(i*21+2+j*5,47-h,2,3,'#8bc6d4');
-   }
-   for(const x of [15,440]){
-    box(x+11,12,3,40,ink);box(x,6,26,12,ink);
-    for(let i=0;i<10;i++)box(x+2+i%5*5,8+Math.floor(i/5)*5,3,3,white);
-   }
-   box(0,40,480,49,ink);
-   for(let i=0;i<8;i++)for(let j=0;j<96;j++){
-    const r=(j*41+i*29+i*j)%97,x=j*5,y=43+i*5-Number((t+r)%11<3);
-    box(x,y,4,4,[colors[Number(j>47)],'#e8e1c9','#444963','#242949',gold][r%5]);
-    box(x+1,y-1,2,2,r%3?'#edb783':'#9f6047');
-   }
-   box(0,84,480,53,'#368448');
-   for(let i=0;i<12;i++)box(i*42,85,2,49,'#bbdba1');
-   for(const x of [6,400]){
-    box(x,23,74,16,ink);title('GO '+short(teams[Number(x>90)]),x+37,34,7,white);
-   }
-   for(let i=0;i<5;i++){
-    const x=48+i*96,y=44+Math.abs(2-i)*3+Number((t+i*3)%16<5);
-    const skin=['#94553c','#efad7c','#c58456','#72402f','#f4c89e'][i],hair=['#e4e5e7','#6e3129','#24192c','#211725','#bf572e'][i],suit=['#732d49','#13675f','#d2bc9c','#28365b','#633b94'][i];
-    box(x-32,y+35,64,45,ink);box(x-27,y+31,54,46,ink);box(x-30,y+38,60,40,suit);box(x-25,y+33,50,42,suit);
-    for(let k=0;k<11;k++)box(x-11+k,y+33+k*2,22-k*2,2,white);
-    box(x-2,y+35,4,14,i%2?gold:'#a32f49');box(x-6,y+24,12,10,skin);
-    box(x-15,y,30,29,ink);box(x-13,y+1,26,26,skin);box(x-15,y-2,30,9,hair);box(x-10,y-5,17,4,hair);
-    if(i===1||i===3){box(x-17,y+1,5,30,hair);box(x+12,y+1,5,30,hair);}
-    for(const d of [-8,4]){
-     box(x+d,y+10,5,1,hair);
-     if((t+i*5)%39!==1){box(x+d,y+12,5,5,white);box(x+d+2,y+13,2,4,ink);}
-    }
-    if(i===0)box(x-13,y+21,26,7,hair);
-    box(x-4,y+21,9,speaker===i&&t%4<2?4:1,'#60293a');
-    box(x-17,y+12,4,9,ink);box(x-15,y+20,9,1,ink);
-    for(const d of [-1,1]){
-     const lift=speaker===i&&d===1?Math.floor((1+Math.sin(t*.4))*5):0;
-     box(x+d*17-6,y+55-lift,12,16+lift,ink);box(x+d*17-5,y+56-lift,10,13+lift,suit);
-     box(x+d*13-5,y+61-lift,10,7,skin);
-    }
-   }
-   for(let k=0;k<48;k++){
-    const y=107+Math.floor(k*k/140);
-    box(235-k*5,y,10,80,ink);box(235+k*5,y,10,80,ink);
-    for(const d of [-1,1]){box(235+d*k*5,y+3,10,3,'#8790a9');box(235+d*k*5,y+13,10,2,gold);}
-   }
-   box(173,106,134,35,gold);box(175,108,130,31,'#262449');
-   title('COLLEGE',240,119,8,gold);title('GAMEDAY',240,134,13,white);
-   box(192,6,96,17,ink);box(195,9,25,11,'#e73c50');title('LIVE',208,17,5,white);title('WEEK '+slate[index].week,252,18,7,white);
-  }
-  function short(team){return team.toUpperCase().split(/\s+/).map(w=>w[0]).join('').length>1?team.toUpperCase().split(/\s+/).map(w=>w[0]).join('').slice(0,4):team.toUpperCase().slice(0,4);}
-  function show(i){
-   list.hidden=true;index=(i+slate.length)%slate.length;
-   const game=slate[index];teams=[game.away,game.home];colors=['#483091','#056254'];
-   match.textContent=game.final?result(game):teams.join('  AT  ')+(game.venue?' • '+game.venue:'');
-   signs.replaceChildren();controls.replaceChildren();
-   const stats=teams.map(team=>{
-    const g=last.find(g=>g.home===team||g.away===team);
-    return !g?null:g.home===team?[g.h,g.a]:[g.a,g.h];
-   });
-   const measures=[v=>v[0],v=>-v[1],v=>v[0]-v[1],v=>v[0]>v[1]?1:0,v=>v[0]-v[1]+Number(v===stats[1])*3];
-   const why=['points scored','fewest points allowed','scoring margin','winning form','margin plus a three-point home edge'];
-   names.forEach((name,n)=>{
-    const [a,h]=stats.map(v=>v&&measures[n](v));
-    const even=a==null||h==null||a===h;
-    const choice=even?n%2:Number(h>a);
-    const b=action(signs,'',()=>{
-     speaker=n;reason.textContent=name+' • '+teams[choice]+' • '+(even?'Personal pick. No clear edge in last week’s results.':'Last week’s '+why[n]+' • '+stats.map(v=>v.join('–')).join(' / '));
-    });
-    b.style.background=colors[choice];b.style.animationDelay=n*.09+'s';
-    el(b,'small',name);el(b,'span',short(teams[choice]));b.setAttribute('aria-label',name+' picks '+teams[choice]);
-   });
-   reason.textContent='GAME '+(index+1)+' / '+slate.length+' • '+(picks.has(index)?'YOUR PICK • '+picks.get(index):'TAP A SIGN FOR THE ANALYSIS');
-   action(controls,'BACK',()=>dialog.close());
-   action(controls,'ALL GAMES',()=>{
-    if(!list.childElementCount){
-     action(list,'BACK TO DESK',()=>list.hidden=true);
-     slate.forEach((g,j)=>action(list,result(g),()=>show(j)));
-    }
-    list.hidden=false;
-   });
-   action(controls,'PREV',()=>show(index-1));
-   if(!game.final)teams.forEach(team=>action(controls,'PICK '+short(team),()=>{picks.set(index,team);reason.textContent='YOUR PICK • '+team;}));
-   action(controls,'NEXT',()=>show(index+1));paint();
-  }
-  dialog.addEventListener('close',()=>{root.clearInterval(timer);dialog.remove();});
-  doc.body.appendChild(dialog);dialog.showModal();show(0);
-  if(!root.RBEFeatureHub?.lowEffects&&!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
-   timer=root.setInterval(()=>{if(!doc.hidden&&list.hidden)paint();},100);
-  return true;
+ function saturday(){
+  try{if(root.RBUCollegeGameDay?.show){root.RBUCollegeGameDay.show({side:'college'});return true;}}catch(_){}
+  return false;
  }
+
  function studio(side,pregame,offset=0){
   const games=weeklyGames(side,offset);
   if(pregame&&games.length)return saturday(games);
@@ -348,7 +216,7 @@
    {id:'lineup',label:'LINEUP',short:'LINEUP',available:()=>root.RBC27LineupLab?.canOpen?.(),open:()=>root.RBC27LineupLab?.open?.({})},
    side==='college'?{id:'recruiting',label:'RECRUITING',short:'RECRUIT',available:()=>root.RBURecruitingCentral?.canOpen?.(),open:()=>root.RBURecruitingCentral?.open()}:{id:'franchise',label:'FRANCHISE',short:'FRANCHISE',available:()=>root.RBUNFLFranchise?.canOpen?.(),open:()=>root.RBUNFLFranchise?.open()},
    side==='college'?{id:'staff',label:'STAFF',short:'STAFF',available:()=>root.RBUCoachingStaff?.canOpen?.(),open:()=>root.RBUCoachingStaff?.open()}:null,
-   side==='college'?{id:'gameday',label:'COLLEGE GAMEDAY',short:'GAMEDAY',available:()=>!!root.RBUCollegeGameDay?.show,open:()=>root.ds_list_size?studio(side,true):root.RBUCollegeGameDay.show()}:null,
+   side==='college'?{id:'gameday',label:'COLLEGE GAMEDAY',short:'GAMEDAY',available:()=>!!root.RBUCollegeGameDay?.show,open:()=>root.RBUCollegeGameDay.show({side:'college'})}:null,
    {id:'studio',label:'STUDIO UPDATES',short:'STUDIO',available:()=>!!root.RBUGameStudio,open:()=>studio(side,false)},
    {id:'uniforms',label:'UNIFORMS',short:'KITS',available:()=>!!root.RBUUniformDesigner?.show,open:()=>root.RBUUniformDesigner.show()},
    {id:'xfactors',label:'X-FACTORS',short:'X-FACTORS',available:()=>!!root.RBUAbilityEditor?.show,open:()=>root.RBUAbilityEditor.show()},

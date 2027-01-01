@@ -355,6 +355,7 @@ jobs:
           node --check expansion/expansion-football-network.js
           cp expansion/expansion-football-network.js site/retro-bowl-ultimate/game/js/expansion-football-network.js
           node --check expansion/expansion-college-gameday.js
+          node --test expansion/college-gameday-broadcast.test.mjs
           cp expansion/expansion-college-gameday.js site/retro-bowl-ultimate/game/js/expansion-college-gameday.js
           node --check expansion/expansion-sunday-countdown.js
           cp expansion/expansion-sunday-countdown.js site/retro-bowl-ultimate/game/js/expansion-sunday-countdown.js
