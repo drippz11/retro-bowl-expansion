@@ -1301,7 +1301,7 @@
     info={name,short,primary:colour(club?.primary,'#1d4ed8'),secondary:colour(club?.secondary,'#ffd166'),accent:colour(club?.secondary,'#ffd166'),logo,logoPending:false};
     if(!logo&&FM?.logoUrlReady){info.logoPending=true;try{FM.logoUrlReady(uid).then(u=>{if(u){info.logo=u;info.logoPending=false;if(S&&S.ctx===ctx){const img=doc()?.querySelector?.('.rbu-lineup-logo img[data-logo="team"]');if(img)img.src=u;}}}).catch(()=>{});}catch(_){}}
    }else{
-    let team=null;try{team=ctx.L?.team?.(ctx.club);}catch(_){}
+    let team=null;try{team=ctx.L?.club?.(ctx.club)||ctx.L?.team?.(ctx.club);}catch(_){}
     const name=team?(txt(team.name)+' '+txt(team.mascot)).trim():('Club '+(ctx.club+1));
     const code=String(team?.code||('C'+ctx.club)).replace(/^\$/,'');
     let logo=null;
@@ -1337,7 +1337,16 @@
    const FS=root.RBUFaceScans,d=doc();if(!FS?.pixelsFor||!d?.createElement)return null;
    const pid=ctx.kind==='college'?p.id:('pro:'+String(ctx.club)+':'+slug(p.name));
    const px=FS.pixelsFor(pid,{skin:p.skin,age:num(p.age,20),name:p.name,position:ctx.kind==='college'?collegeGroup(p.posNum):p.pos});
-   if(!px)return null;const w=27,h=33,c=d.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');const im=g.createImageData(w,h);im.data.set(px);g.putImageData(im,0,0);url=c.toDataURL('image/png');
+   if(!px)return null;const w=27,h=33,c=d.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');const im=g.createImageData(w,h);im.data.set(px);
+   // Resolve native jersey masks on our copy, keeping the cached face reusable.
+   const info=teamInfo(ctx),d8=im.data;
+   const palette=[info.primary,info.secondary,info.accent].map(hex=>parseInt(hex.slice(1),16));
+   for(let i=0;i<d8.length;i+=4){
+    const rgb=(d8[i]<<16)|(d8[i+1]<<8)|d8[i+2];
+    const tint=rgb===0x00ff00?palette[0]:rgb===0xff00ff?palette[1]:rgb===0xff0000?palette[2]:null;
+    if(tint!==null){d8[i]=tint>>16;d8[i+1]=(tint>>8)&255;d8[i+2]=tint&255;}
+   }
+   g.putImageData(im,0,0);url=c.toDataURL('image/png');
   }catch(_){url=null;}
   ctx._portraits.set(key,url);return url;
  }
@@ -1474,7 +1483,7 @@
   const legal=opts.slot?slotFit(ctx,opts.slot,p)>=0:true;
   const face=url?'<img src="'+esc(url)+'" alt="" draggable="false">':'<span class="rbu-lineup-face-fallback">'+esc(String(p.name||'?').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase()||'?')+'</span>';
   return '<div class="rbu-lineup-card pos-'+posColor(displayPosFor(ctx,p))+' trait-'+tr.id+(inj?' is-injured':'')+(legal?'':' is-outofpos')+'" role="button" tabindex="0" data-act="profile" data-player="'+esc(p.id)+'" data-drag-player="'+esc(p.id)+'" draggable="'+(editable?'true':'false')+'"'+(opts.formId?' data-drag-form="'+esc(opts.formId)+'"':'')+(opts.slot?' data-drag-slot="'+esc(opts.slot.id)+'"':'')+' aria-label="'+esc(p.name+', '+playerPosLabel(ctx,p)+', '+p.ovr+' overall, '+tr.name)+'">'+
-   '<div class="rbu-lineup-card-head"><span class="rbu-lineup-face">'+face+'</span><span class="rbu-lineup-jersey">#'+num+'</span><span class="rbu-lineup-pos">'+esc(playerPosLabel(ctx,p))+'</span></div>'+
+   '<div class="rbu-lineup-card-head"><span class="lineup-rating" aria-label="Overall '+p.ovr+'">'+p.ovr+'</span><span class="rbu-lineup-face">'+face+'</span><span class="rbu-lineup-jersey">#'+num+'</span><span class="rbu-lineup-pos">'+esc(playerPosLabel(ctx,p))+'</span></div>'+
    '<div class="rbu-lineup-card-name" title="'+esc(p.name)+'">'+esc(p.name)+'</div>'+
    '<div class="rbu-lineup-card-ovr"><b>'+p.ovr+'</b> OVR <span class="rbu-lineup-nat">'+esc(ctx.kind==='college'?playerPosLabel(ctx,p):p.pos)+'</span></div>'+
    '<div class="rbu-lineup-card-tags">'+traitBadgeHtml(tr)+'<span class="rbu-xp">XP ×'+tr.mult.toFixed(1)+'</span></div>'+
@@ -1496,7 +1505,7 @@
   const starter=starterForSlot(ctx,form,slot);const backups=arr.filter(id=>!starter||String(id)!==String(starter.id)).map(id=>playerById(ctx,id)).filter(Boolean);
   const specKey=SLOT_SPECIALIST[formId]?.[slot.id];const forced=specKey&&starter&&lab.specialists?.[specKey]===starter.id;
   const moving=S&&S.moving;
-  return '<div class="rbu-lineup-slot'+(moving?' is-moving':'')+(specKey?' has-specialty':'')+'" style="left:'+slot.x+'%;top:'+slot.y+'%" data-form="'+esc(formId)+'" data-slot="'+esc(slot.id)+'" data-drop-form="'+esc(formId)+'" data-drop-slot="'+esc(slot.id)+'">'+
+  return '<div class="rbu-lineup-slot'+(moving?' is-moving':'')+(specKey?' has-specialty':'')+'" data-form="'+esc(formId)+'" data-slot="'+esc(slot.id)+'" data-drop-form="'+esc(formId)+'" data-drop-slot="'+esc(slot.id)+'">'+
    '<div class="rbu-lineup-slot-label">'+esc(slot.label)+(forced?' <i>'+esc(SPEC_BY_KEY[specKey]?.short||'')+'</i>':'')+'</div>'+
    (starter?cardHtml(ctx,lab,starter,{formId,slot}):'<div class="rbu-lineup-empty" data-act="empty-slot" data-form="'+esc(formId)+'" data-slot="'+esc(slot.id)+'"><b>EMPTY</b><span>DROP / TAP</span></div>')+
    '<div class="rbu-lineup-backups">'+backups.map((p,i)=>backupRowHtml(ctx,lab,p,{formId,slotId:slot.id,depthIndex:i+1})).join('')+'</div>'+
@@ -1504,10 +1513,12 @@
  }
  function fieldHtml(ctx,lab){
   const fid=currentFormation(ctx,lab),def=FORMATIONS[fid];if(!def)return '';
-  const marks=[];for(let i=1;i<=9;i++)marks.push('<div class="rbu-lineup-yard" style="top:'+(i*10)+'%"><span>'+(i<=5?(50-i*5):(i-5)*5)+'</span></div>');
-  return '<div class="rbu-lineup-field-wrap"><div class="rbu-lineup-field field-'+esc(def.side)+'" data-field="'+esc(fid)+'" aria-label="'+esc(def.label+' formation')+'">'+marks.join('')+
-   '<div class="rbu-lineup-endzone">'+esc(def.label)+' · '+esc(def.desc)+'</div>'+
-   def.slots.map(slot=>slotHtml(ctx,lab,fid,slot)).join('')+'</div></div>';
+  // Keep the simulation's formation and assignment order intact.
+  const order=['LT','LG','C','RG','RT','TE','TE1','SLOT1','WR1','RB','RB1','QB','RB2','WR3','SLOT2','TE2','WR4','WR5','WR2'];
+  const slots=def.slots.slice();
+  if(def.side==='offense')slots.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));
+  return '<div class="rbu-lineup-field-wrap"><div class="rbu-lineup-field lineup-board field-'+esc(def.side)+'" data-field="'+esc(fid)+'" aria-label="'+esc(def.label+' formation')+'">'+
+   slots.map(slot=>slotHtml(ctx,lab,fid,slot)).join('')+'</div></div>';
  }
  function posSort(ctx,p){
   if(ctx.kind==='pro'){const i=PRO_POSITIONS.indexOf(p.pos);return i<0?99:i;}
@@ -2168,6 +2179,66 @@
   .rbu-lineup-modal{padding:6px;align-items:flex-start}.rbu-lineup-modal-card{padding:7px}.rbu-lineup-profile-head{padding:6px 34px 6px 6px;gap:7px}.rbu-lineup-profile-face{width:72px;height:88px;flex-basis:72px}.rbu-lineup-profile-name h2{font-size:12px}.rbu-lineup-profile-ovr b{font-size:19px}.rbu-lineup-profile-grid{grid-template-columns:1fr}.rbu-lineup-spot-grid{grid-template-columns:repeat(auto-fill,minmax(82px,1fr))}.rbu-lineup-table{min-width:660px}.rbu-lineup-depth-slot{flex-basis:74px;font-size:7px}
  }
  @media (max-width:430px){.rbu-lineup-field{height:660px}.rbu-lineup-slot{width:72px}.rbu-lineup-slot-label{font-size:6.5px}.rbu-lineup-face{width:24px;height:28px;flex-basis:24px}.rbu-lineup-card-name{font-size:8px}.rbu-lineup-jersey{top:13px}.rbu-lineup-card-ovr b{font-size:9px}.rbu-lineup-card-pos{display:none}.rbu-lineup-backup-row{font-size:5.5px;min-height:12px}}
+ .rbu-lineup-shell{container-type:inline-size}
+ .rbu-lineup-shell .rbu-lineup-top{background:linear-gradient(120deg,#03225a,#1456a9 70%,#062a68);border:0;box-shadow:none}
+ .rbu-lineup-shell .rbu-lineup-ovr>div:first-child{background:#137040;border-color:#77cf89}
+ .rbu-lineup-shell .rbu-lineup-tabs{background:linear-gradient(110deg,#03225a,#1456a9);padding:4px 2% 7px;border:0;flex-wrap:wrap}
+ .rbu-lineup-tabs .rbu-lineup-tab{font:bold 12px/1.2 Arial,sans-serif;letter-spacing:.4px;background:transparent;border:0;color:#fff;border-radius:3px;padding:8px 12px}
+ .rbu-lineup-tabs .rbu-lineup-tab.is-active{background:#ffdb56;color:#102244;box-shadow:none}
+ .rbu-lineup-body:has(.lineup-board){background:linear-gradient(143deg,#0d4594 0%,transparent 22%),linear-gradient(325deg,#073783 0%,#1558ac 13%,transparent 13.2%),linear-gradient(#70a8e5,#e8f1fd 40%,#c2d8f5);background-attachment:local}
+ .rbu-lineup-body:has(.lineup-board) .rbu-lineup-formdesc{background:#0e3474;color:white;border:0}
+ .rbu-lineup-field-wrap .lineup-board{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:center;gap:14px 1.6%;width:100%;max-width:1280px;height:auto;margin:auto;padding:15px 2% 18px;background:none;border:0;box-shadow:none;overflow:visible;font-family:Arial,sans-serif}
+ .lineup-board:before,.lineup-board:after{display:none}
+ .lineup-board .rbu-lineup-slot{position:relative;transform:none;width:15%;min-width:0;filter:drop-shadow(0 3px 4px #08234944)}
+ .lineup-board .rbu-lineup-slot-label{order:3;margin:5px 0 0;background:#eff6ff;color:#102944;font:bold clamp(10px,1.1cqw,14px)/1.3 Arial,sans-serif;border:0;text-shadow:none;padding:1px 6px;border-radius:3px}
+ .lineup-board .rbu-lineup-slot-label i{color:#23569b}
+ .lineup-board .rbu-lineup-card{padding:0;min-height:0;animation:none;background:#081325;border:2px solid var(--trait);border-radius:4px 4px 0 0;box-shadow:none}
+ .lineup-board .rbu-lineup-card-head{height:clamp(75px,min(10cqw,15vh),164px);background:linear-gradient(128deg,#fff6,transparent 36%,#0003),repeating-linear-gradient(130deg,#fff1 0 2px,transparent 2px 12px),linear-gradient(165deg,var(--trait),#142135);overflow:hidden}
+ .lineup-board .rbu-lineup-face{position:absolute;inset:0;width:100%;height:100%;border:0;background:none;border-radius:0}
+ .lineup-board .rbu-lineup-face img{object-fit:contain;object-position:center bottom}
+ .lineup-board .rbu-lineup-face-fallback{font:bold 32px Arial;color:white}
+ .lineup-board .lineup-rating{position:absolute;z-index:1;top:0;right:0;background:#137547;border:1px solid #9cee9d;color:white;border-radius:0 0 0 5px;font:900 clamp(13px,1.45cqw,22px)/1.4 Arial;padding:0 4px}
+ .lineup-board .rbu-lineup-jersey{top:3px;left:3px;right:auto;font:bold 10px Arial}
+ .lineup-board .rbu-lineup-card-name{font:800 clamp(10px,1.02cqw,15px)/1.8 Arial;text-transform:uppercase;margin:0;padding:0 5px;text-align:left;background:#071326}
+ .lineup-board .rbu-lineup-card :is(.rbu-lineup-card-ovr,.rbu-lineup-card-tags,.rbu-lineup-ability,.rbu-lineup-chips,.rbu-lineup-pos){display:none}
+ .lineup-board .is-injured .rbu-lineup-card-name:before{content:"INJ ";color:#ff786b}
+ .lineup-board .rbu-lineup-backups{gap:0;margin:0}
+ .lineup-board .rbu-lineup-backup-row{width:100%;background:#15233a;color:white;border:0;border-bottom:1px solid #415474;padding:2px 4px;font:600 clamp(10px,.85cqw,13px)/1.3 Arial;min-height:21px}
+ .lineup-board .rbu-lineup-backup-row:nth-child(even){background:#24334b}
+ .lineup-board .rbu-lineup-backup-row :is(.bk-pos,.bk-depth,.bk-trait){display:none}
+ .lineup-board .bk-name{min-width:0}
+ .lineup-board .bk-ovr{margin-left:auto}
+ .lineup-board .bk-btns button{padding:3px;font-size:8px}
+ @container (max-width:900px){
+  .rbu-lineup-shell .rbu-lineup-top{padding:4px 7px;gap:5px}
+  .rbu-lineup-shell .rbu-lineup-brand{min-width:130px;flex:1 1 140px}
+  .rbu-lineup-tabs .rbu-lineup-tab{font-size:10px;padding:7px}
+  .lineup-board .rbu-lineup-backup-row{flex-wrap:wrap}
+  .lineup-board .bk-btns{width:100%}
+  .lineup-board .bk-btns button{flex:1}
+ }
+ @container (max-width:660px){
+  .lineup-board .rbu-lineup-slot{width:31%}
+  .rbu-lineup-shell .rbu-lineup-actions{margin-left:auto}
+  .rbu-lineup-tabs .rbu-lineup-tab{padding:5px;font-size:9px}
+ }
+
+ @media(max-height:500px) and (orientation:landscape){
+  .rbu-lineup-shell .rbu-lineup-top{padding:3px 8px;gap:4px}
+  .rbu-lineup-shell .rbu-lineup-brand{min-width:0;flex:1}
+  .rbu-lineup-shell .rbu-lineup-logo{width:32px;height:32px;flex-basis:32px}
+  .rbu-lineup-shell .rbu-lineup-brand h1{font-size:11px}
+  .rbu-lineup-shell .rbu-lineup-tagline,.rbu-lineup-shell .rbu-lineup-league{display:none}
+  .rbu-lineup-shell .rbu-lineup-ovr>div{min-width:32px;padding:1px}
+  .rbu-lineup-shell .rbu-lineup-ovr b{font-size:11px;margin:0}
+  .rbu-lineup-shell .rbu-lineup-tabs{padding:1px 6px 4px}
+  .rbu-lineup-tabs .rbu-lineup-tab{padding:6px;font-size:9px}
+  .rbu-lineup-field-wrap .lineup-board{padding:6px 1%;row-gap:8px}
+  .lineup-board .rbu-lineup-card-head{height:clamp(54px,15vh,75px)}
+  .lineup-board .rbu-lineup-backup-row{flex-wrap:nowrap}
+  .lineup-board .bk-btns{width:auto}
+  .lineup-board .bk-btns button{padding:2px}
+ }
  `;
  function ensureCss(){
   try{const d=doc();if(!d||!d.head||d.getElementById('rbu-lineup-lab-style'))return;const st=d.createElement('style');st.id='rbu-lineup-lab-style';st.textContent=CSS_TEXT;d.head.appendChild(st);}catch(_){}

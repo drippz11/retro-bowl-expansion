@@ -479,14 +479,21 @@ function recoverMoment(sc,decided,won,score){
    #rbe-main .fh-all{display:block;background:#185952}
    #rbe-main footer strong{display:none}
    #rbe-main footer button{height:86%;min-width:25%;touch-action:manipulation}
-   #rbe-main nav{overflow-x:auto;justify-content:flex-start;touch-action:pan-x;scrollbar-width:none}
-   #rbe-main nav button{flex:0 0 auto;min-width:14%;height:82%;padding:0 2%}
+ 
    dialog.rbe-feature-hub{touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;height:100%;height:100dvh}
    .rbe-feature-hub .fh-shell{padding:12px max(14px,env(safe-area-inset-right)) 32px max(14px,env(safe-area-inset-left))}
    .rbe-feature-hub button{min-height:44px;touch-action:manipulation}
    .rbe-feature-hub input,.rbe-feature-hub select{font-size:16px}
    .rbe-feature-hub .fh-nav{grid-template-columns:repeat(3,minmax(0,1fr))}
    .rbe-feature-hub .fh-nav button{min-width:0;overflow-wrap:anywhere;font-size:12px;padding:5px}
+  }
+  #rbe-main{container-type:inline-size;grid-template-columns:minmax(0,1fr)}
+  #rbe-main nav{display:grid;grid-template-columns:1fr 1fr 1.25fr 1.65fr 1fr 1.6fr 1.25fr;gap:1%;padding:0 1.2%;min-width:0}
+  #rbe-main nav button{width:100%;height:80%;min-width:0;box-sizing:border-box;padding:0;line-height:1.25;font-size:min(var(--small),1.32cqw);touch-action:manipulation}
+  @container (max-width:580px){
+   #rbe-main nav{grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));padding:1%;gap:5% 1%}
+   #rbe-main nav button{grid-column:span 3;height:100%;font-size:min(2.05cqw,3.5vh);border-width:1px}
+   #rbe-main nav button:nth-child(n+5){grid-column:span 4}
   }
   #rbe-main .fh-card p:last-child{position:absolute;bottom:13%;background:#140c26;padding:1%;z-index:2}
   `;
