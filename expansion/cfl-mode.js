@@ -1,8 +1,124 @@
 /* CFL MODE: the nine Canadian clubs in West and East divisions, an 18 week
  * season, division playoffs and the Grey Cup. Matches use Canadian rules on the
  * field: 110 yards, three downs, 12 a side and single points.
- * Saved in this browser under 'rbc27-cfl'. Rosters are made up. */
+ * Saved in this browser under 'rbc27-cfl'. CFL identities use 2026 season snapshots. */
 (function () {
+ // Player names and numbers from the roster sections of
+ // https://en.wikipedia.org/wiki/2026_<club>_season (BC_Lions, Calgary_Stampeders,
+ // Edmonton_Elks, Saskatchewan_Roughriders, Winnipeg_Blue_Bombers,
+ // Hamilton_Tiger-Cats, Toronto_Argonauts, Ottawa_Redblacks, Montreal_Alouettes).
+ // Depth order and ratings are game estimates. Club codes are stable across saves.
+ const canadianPlayers = {
+  CBCL: {
+    QB: [[12, "Nathan Rourke"], [14, "Chris Oladokun"], [19, "Kaidon Salter"]],
+    WR: [[83, "Stanley Berryhill III"], [86, "Jevon Cottoy"], [4, "Keon Hatcher Sr."], [84, "Jermaine Jackson"], [88, "Hergy Mayala"], [18, "Justin McInnis"], [82, "Kieran Poissant"]],
+    RB: [[20, "James Butler"], [34, "Zander Horvath"], [36, "Jacob Bond"], [45, "Riley Pickett"]],
+    OL: [[51, "Michael Couture"], [54, "Andrew Peirson"], [61, "George Una"], [67, "Tyran Walker-Hunt"], [64, "Kory Woodruff"], [59, "Brandon Yates"]],
+    DL: [[90, "Mathieu Betts"], [40, "Tibo Debaillie"], [48, "Hayden Harris"], [95, "Tomasi Laulile"], [93, "Lorenzo Mauldin IV"], [49, "Shaun Peterson Jr."], [2, "Casey Sayles"], [94, "Matt Spatny"], [99, "Jonah Tavai"]],
+    LB: [[35, "Woodly Appolon"], [46, "Ben Hladik"], [31, "Adam Konar"], [32, "Maxime Rouyer"], [53, "Darnell Sankey"], [50, "Wesley Steiner"]],
+    DB: [[29, "Cristophe Beaulieu"], [0, "Robert Carter Jr."], [33, "Jackson Findlay"], [13, "Pierre Kemeni"], [21, "Ronald Kent Jr."], [6, "T. J. Lee III"], [23, "Stantley Thomas-Oliver III"], [9, "Deontai Williams Sr."]],
+    LS: [[41, "Cam Foran"]],
+    P: [[17, "Carl Meyer"]],
+    K: [[10, "Sean Whyte"]]
+  },
+  CCGY: {
+    QB: [[3, "Vernon Adams"], [12, "Josh Love"], [19, "Quincy Vaughn"]],
+    WR: [[89, "Ajou Ajou"], [14, "Clark Barnes"], [87, "Erik Brooks"], [4, "Tevin Jones"], [82, "Jesulayomi Ojutalayo"], [85, "Jalen Philpot"]],
+    RB: [[34, "Tyreik McAllister"], [28, "Ludovick Choquette"], [20, "Deonta McMahon"]],
+    OL: [[61, "William Barnes"], [66, "Bryce Bell"], [60, "D'Antne Demery"], [57, "Chris Fortin"], [52, "Preston Nichols"], [65, "Christy Nkanu"], [59, "Matthew Stokman"]],
+    DL: [[90, "Miles Brown"], [1, "Clarence Hicks"], [96, "Jaylon Hutchings"], [47, "George Idoko"], [91, "Collin Kornelson"], [7, "Folarin Orimolade"], [77, "Kelon Thomas"], [93, "Charles Wiley"]],
+    LB: [[51, "Kelechi Anyalebechi"], [36, "Terrence Ganyi"], [8, "Marquel Lee"], [42, "Micah Teitz"]],
+    DB: [[33, "Zy Alexander"], [45, "Lance Boykin"], [21, "Bailey Devine-Scott"], [25, "Jaydon Grant"], [31, "Anton Haie"], [44, "Anthony Johnson"], [24, "Ashton Miller-Melancon"], [6, "Derrick Moncrief"], [27, "Godfrey Onyeka"], [23, "Jacob Taylor"], [9, "Damon Webb"]],
+    LS: [[43, "Jason MacGougan"]],
+    K: [[30, "René Paredes"]],
+    P: [[15, "Mark Vassett"]]
+  },
+  CEDM: {
+    QB: [[7, "Cody Fajardo"], [19, "Eloa Latendresse-Regimbald"], [8, "Taylor Powell"]],
+    RB: [[5, "Justin Rankin"], [34, "Isaiah Knight"], [24, "ShunDerrick Powell"], [44, "Skyler Griffith"]],
+    WR: [[18, "Joshua Cephus"], [80, "Carter Kettyle"], [3, "Austin Mack"], [17, "Joe Robustelli"], [82, "Montrell Washington"]],
+    OL: [[53, "Brendan Bordner"], [66, "Joe Cooper"], [61, "Arvin Hosseini"], [59, "Nash Jones"], [65, "Mark Korte"], [68, "Jordan Murray"], [64, "Carter O'Donnell"], [63, "Chris Pashula"], [60, "Spencer Walsh"], [67, "Coulter Woodmansey"]],
+    DL: [[79, "Carmine Bastone"], [91, "Jared Brinkman"], [2, "Malik Carney"], [99, "Silas Hubert"], [96, "Richard Jibunor"], [97, "Gavin Meyer"], [40, "Robbie Smith"], [42, "Noah Taylor"]],
+    LB: [[48, "Nick Anderson"], [45, "Dariel Djabome"], [50, "Joel Dublanko"], [37, "Isiah King"], [38, "Eteva Mauga-Clements"], [43, "Brock Mogensen"], [49, "Justin Pace"]],
+    DB: [[23, "Tyshon Blackburn"], [30, "Tyrell Ford"], [25, "Chelen Garnes"], [13, "Kordell Jackson"], [32, "Leonard Johnson"], [33, "Jaaron Joseph"], [20, "Kenny Logan Jr."], [9, "Royce Metchie"], [41, "Terez Reid"], [29, "J. J. Ross"], [16, "Benjamin Sangmuah"]],
+    K: [[26, "Vincent Blanchard"]],
+    LS: [[52, "Luke Burton-Krahn"], [35, "Bradley Hladik"]],
+    P: [[10, "Jake Julien"]]
+  },
+  CSSK: {
+    QB: [[7, "Trevor Harris"], [14, "Jack Coan"], [17, "Tommy Stevens"]],
+    WR: [[18, "Dhel Duncan-Busby"], [19, "Samuel Emilus"], [88, "Johnny Johnson III"], [3, "KeeSean Johnson"], [89, "Kian Schaffer-Baker"], [86, "Mathew Sexton"], [87, "Daniel Wiebe"]],
+    RB: [[45, "A. J. Ouellette"], [30, "Thomas Bertrand-Hudon"]],
+    OL: [[66, "Jacob Brammer"], [62, "Payton Collins"], [63, "Logan Ferland"], [67, "Zack Fry"], [52, "Jermarcus Hardrick"], [65, "Daniel Johnson"]],
+    DL: [[95, "Devin Adams"], [58, "Habakkuk Baldonado"], [98, "Desmond Evans"], [93, "Benoit Marion"], [42, "Mike Rose"], [96, "Ali Saad"], [99, "Caleb Sanders"], [9, "James Vaughters"]],
+    LB: [[48, "David Gbenda"], [46, "Justin Herdman-Reed"], [47, "Aubrey Miller Jr."], [35, "Seyi Oladipo"], [28, "Melique Straker"], [6, "Jameer Thurman"], [33, "Ryder Varga"], [2, "Josh Woods"]],
+    DB: [[4, "Malcolm Bell"], [27, "James Burgess Jr."], [26, "Tevaughn Campbell"], [31, "Jonathan Edouard"], [20, "Kerfalla Exumé"], [22, "DaMarcus Fields"], [21, "Jaxon Ford"], [8, "Marcus Sayles"]],
+    P: [[91, "Oscar Chapman"]],
+    LS: [[37, "Mike Benson"]],
+    K: [[12, "Brett Lauther"]]
+  },
+  CWPG: {
+    QB: [[8, "Zach Collaros"], [4, "Dru Brown"], [9, "Bryce Perkins"]],
+    WR: [[86, "Kevens Clercius"], [10, "Nic Demski"], [83, "Tommy Nield"], [17, "Dorian Singer"], [12, "Tim White"], [80, "Ontaria Wilson"]],
+    TE: [[87, "Dante Daniels"]],
+    RB: [[20, "Brady Oliveira"], [25, "Michael Chris-Ike"]],
+    OL: [[55, "Jarell Broxton"], [66, "Stanley Bryant"], [65, "Asotui Eli"], [64, "Tyler Elsbury"], [53, "Patrick Neufeld"], [61, "Gabe Wallace"]],
+    DL: [[94, "Jake Ceresna"], [93, "Michael Fletcher"], [35, "Thiadric Hansen"], [5, "Willie Jefferson"], [44, "Kydran Jenkins"], [99, "Cameron Lawson"], [45, "David Reese"], [96, "Tanner Schmekel"]],
+    LB: [[52, "Charles-Elliot Bouliane"], [47, "Tanner Cadwallader"], [33, "Tony Jones"], [48, "Lane Novak"], [34, "Connor Shay"], [19, "Kyrie Wilson"]],
+    DB: [[32, "Michael Griffin II"], [21, "Nick Hallett"], [31, "Evan Holm"], [16, "Jake Kelly"], [6, "Redha Kramdi"], [2, "Jonathan Moxey"], [1, "Deatrick Nichols"], [7, "Ethan Stuart"], [23, "Trey Vaval"], [24, "Major Williams"]],
+    K: [[14, "Sergio Castillo"]],
+    LS: [[42, "Ian Leroux"]],
+    P: [[18, "Jamieson Sheahan"]]
+  },
+  CHAM: {
+    QB: [[5, "Tre Ford"], [16, "Jake Dolegala"], [4, "Cameron Peters"]],
+    WR: [[87, "Jaelen Gill"], [14, "Kurleigh Gittens Jr."], [89, "Kenny Lawler"], [7, "Myron Mitchell"], [85, "Kiondré Smith"], [88, "Tyler Ternowski"], [11, "Isaiah Wooden"]],
+    RB: [[37, "Larry Rountree III"], [27, "Johnny Augustine"], [44, "Daniel Bell"], [34, "Ante Milanovic-Litre"]],
+    OL: [[53, "Jonathan Denis"], [66, "Liam Dobson"], [61, "Nathaniel Dumoulin Duguay"], [56, "Trevor Reid"], [57, "Brandon Revenberg"], [54, "Brayden Swartout"], [50, "Jakub Szott"]],
+    DL: [[45, "Mitchell Agude"], [0, "Isaiah Bagnah"], [79, "De'Jon Benton"], [96, "Charbel Dabire"], [47, "Owen Hubert"], [22, "Mario Kendricks Jr."], [46, "Philip Ossai"], [77, "Brian Ugwu"]],
+    LB: [[36, "Ryan Baker"], [32, "Jordan Crook"], [38, "Braxton Hill"], [48, "Wynton McManis"]],
+    DB: [[20, "Devodric Bynum"], [23, "Devynn Cromwell"], [30, "Stavros Katsantonis"], [29, "Jake Nitychoruk"], [24, "Robert Panabaker"], [1, "Reggie Stubblefield"], [25, "Destin Talbert"], [6, "Zamari Walton"], [3, "Quavian White"]],
+    K: [[33, "Marc Liegghio"]],
+    P: [[31, "Nik Constantinou"]],
+    LS: [[58, "Gordon Whyte"]]
+  },
+  CTOR: {
+    QB: [[12, "Chad Kelly"], [4, "Nick Arbuckle"], [5, "Tucker Horn"]],
+    WR: [[86, "Damonte Coxie"], [3, "Janarion Grant"], [82, "Tyler Kahmann"], [10, "Kevin Mital"], [15, "Makai Polk"], [81, "Tristan Ready"], [83, "David Ungerer"]],
+    RB: [[38, "Cam Porter"], [21, "Isaiah Smith"], [45, "Jack Cassar"], [41, "Sebastian Parsalidis"]],
+    OL: [[68, "Desmond Bland"], [62, "Ryan Hunter"], [67, "Chris Kolankowski"], [52, "Peter Nicastro"], [69, "Kendall Randolph"], [64, "Dakoda Shepley"], [56, "Frank Vreugdenhil"]],
+    DL: [[97, "Dewayne Hendrix"], [99, "Ralph Holley"], [98, "Da'Marcus Johnson"], [95, "Jonathan Kongbo"], [42, "Shawn Lemon"], [92, "Paris Shand"], [91, "Soane Toia"]],
+    LB: [[35, "Isaac Darkangelo"], [26, "Brian Harelimana"], [49, "Jordan Herdman-Reed"], [46, "Vi Jones"], [40, "Darius McKenzie"], [33, "Alexander Teubner"]],
+    DB: [[1, "DaShaun Amos"], [34, "Bubba Bolden"], [28, "James Ceasar"], [37, "Dathan Hickey"], [23, "Benjie Franklin"], [9, "Louis-Philippe Gauthier"], [24, "Ethan John"], [6, "Adarius Pickett"]],
+    P: [[14, "James Burnip"]],
+    LS: [[47, "Adam Guillemette"]],
+    K: [[70, "Lirim Hajrullahu"]]
+  },
+  COTT: {
+    QB: [[13, "Jake Maier"], [17, "Bryson Barnes"], [3, "McLeod Bethel-Thompson"]],
+    WR: [[7, "Ayden Eberhardt"], [2, "Justin Hardy"], [82, "Ethan Jordan"], [85, "Cade McDonald"], [83, "Kalil Pimpleton"], [81, "Keelan White"]],
+    RB: [[25, "Daniel Adeboboye"], [34, "Mario Anderson"], [30, "Emeric Boutin"], [45, "Anthony Gosselin"], [89, "Jevoni Robinson"]],
+    OL: [[63, "Zach Barlev"], [64, "Dino Boyd"], [61, "Drew Desjarlais"], [65, "Alassane Diouf"], [51, "Sean McEwen"], [54, "Julian Pearl"], [68, "Giordano Vaccaro"]],
+    DL: [[95, "Amani Bledsoe"], [29, "Jessie Evans"], [76, "Kyron Johnson"], [90, "Cleyon Laing"], [94, "Charlie Parks"], [97, "Jelani Stafford"], [44, "Luiji Vilain"]],
+    LB: [[0, "A. J. Allen"], [43, "Michael Brodrique"], [36, "Aaron Casey"], [19, "Lucas Cormier"], [1, "Nyles Morgan"], [32, "Kyahva Tezino"]],
+    DB: [[20, "Alonzo Addae"], [27, "King Ambers"], [10, "Kahzir Brown"], [15, "Eric Cumberbatch"], [4, "Ahmari Harvey"], [23, "Scott Hutter"], [16, "Dionté Ruffin"], [28, "Sage Ryan"]],
+    K: [[18, "Paul Geelen"]],
+    P: [[33, "Noah Gettman"]],
+    LS: [[59, "Lucus Spencer"]]
+  },
+  CMTL: {
+    QB: [[10, "Davis Alexander"], [16, "Dustin Crum"], [18, "Caleb Evans"]],
+    WR: [[82, "Kaseem Ferdinand"], [11, "Rohan Jones"], [83, "Mekhi Mews"], [6, "Tyson Philpot"], [4, "Charleston Rambo"], [85, "Tyler Snead"], [17, "Cole Spieker"], [89, "Jerreth Sterns"]],
+    RB: [[8, "Stevie Scott III"], [39, "David Dallaire"], [38, "Jacob Mason"]],
+    OL: [[62, "Nick Callender"], [65, "Sage Doxtater"], [59, "Cyrille Hogan-Saindon"], [54, "Justin Lawrence"], [66, "Pier-Olivier Lestage"], [52, "Tiger Shanks"], [68, "Donny Ventrelli"]],
+    DL: [[91, "Isaac Adeyemi-Berglund"], [97, "Joshua Archibald"], [25, "Julian Howsare"], [94, "Mustafa Johnson"], [96, "Lwal Uguak"], [95, "Daniel Wise"], [98, "Dylan Wynn"]],
+    LB: [[2, "Micah Awe"], [26, "Tyrice Beverette"], [9, "Geoffrey Cantin-Arku"], [34, "Alexandre Gagné"], [41, "Riley MacLeod"]],
+    DB: [[23, "Nate Beauchemin"], [20, "Lorenzo Burns"], [21, "Don Callis"], [48, "Kabion Ento"], [1, "Robert Kennedy"], [22, "Shakespeare Louis"], [12, "Najee Murray"], [0, "Jonathan Sutherland"], [37, "Wesley Sutton"]],
+    LS: [[50, "Louis-Philippe Bourassa"]],
+    K: [[19, "José Maltos Díaz"]],
+    P: [[36, "Joseph Zema"]]
+  }
+ };
  function league(canadian) {
   const label = canadian ? 'CFL' : 'UFL';
   'use strict';
@@ -39,6 +155,39 @@
   function load(key) {
     slot = key; state = null;
     try { state = JSON.parse(localStorage.getItem(slot) || 'null'); } catch (e) {}
+    if (state) applyCanadianPlayers(state);
+  }
+  function applyCanadianPlayers(s) {
+    if (!canadian || s.cflRosterVersion || !Array.isArray(s.teams) ||
+        !CLUBS.every((_, i) => Array.isArray(s.teams[i]) && s.teams[i].length)) return;
+    s.teams = s.teams.map(function (team, id) {
+      if (!CLUBS[id]) return [];
+      const pools = {};
+      for (const [pos, rows] of Object.entries(canadianPlayers[CLUBS[id].code])) pools[pos] = rows.slice();
+      // Reserve the engine's starting slots before assigning any substitutes.
+      // Slotbacks fill TE, and the core splits linebackers and defensive backs.
+      const slots = 'QB RB WR WR WR TE OL OL OL OL OL DL DL DL DL OLB OLB MLB DB DB S S K P'.split(' ');
+      const available = team.slice().sort((a,b) => b.ovr - a.ovr);
+      const ordered = [];
+      for (const pos of slots) {
+        const i = available.findIndex(p => p.pos === pos);
+        if (i >= 0) ordered.push(available.splice(i,1)[0]);
+      }
+      const assigned = new Map();
+      for (const p of ordered.concat(available)) {
+        if (s.me && id === s.user && p.id === s.me.id) { assigned.set(p,p); continue; }
+        const group = ({OLB:'LB',MLB:'LB',S:'DB',CB:'DB'})[p.pos] || p.pos;
+        const row = pools[group]?.shift() || (group === 'TE' && pools.WR.shift()) ||
+          (group === 'OL' && pools.LS.shift());
+        if (!row) continue;
+        const q = {...p, name:row[1], number:row[0], jersey:row[0]};
+        delete q.last;
+        delete q.nflPotential;
+        assigned.set(p,q);
+      }
+      return team.filter(p => assigned.has(p)).map(p => assigned.get(p));
+    });
+    s.cflRosterVersion = 2026;
   }
   load(KEY);
   // Your career player takes over the starting spot at his position.
@@ -118,13 +267,13 @@
   async function create(user) {
     var C = core();
     await C.ensureRosters();
-    // The franchise core supplies player ratings and lineups; only its first
-    // eight roster slots are used, with new names and spring-league ratings.
+    // Retain the core slot IDs and scale ratings for alternate leagues.
     var s = C.create(user, 'Coach', Date.now() >>> 0);
     var used = {};
     s.teams = s.teams.map(function (roster, id) {
       if (id >= CLUBS.length) return [];
       return roster.map(function (p) {
+        if (canadian) return {...p, ovr: Math.max(55, Math.min(86, p.ovr - 8)), years: 9};
         var first, last;
         do { first = FIRST[rnd(FIRST.length)]; last = LAST[rnd(LAST.length)]; } while (used[first + last] && Object.keys(used).length < 900);
         used[first + last] = 1;
@@ -134,6 +283,7 @@
       });
     });
     s.market = []; s.weeks = schedule(); s.week = 1; s.year = 1; s.champs = [];
+    applyCanadianPlayers(s);
     if (me) join(s, user);
     state = s;
     return save();
@@ -392,7 +542,7 @@
     [list.slice(0, 11), list.slice(11)].forEach(function (side, col) {
       side.forEach(function (p, i) {
         var x = 16 + col * 236, y = 52 + i * (col ? 13 : 15);
-        h += text(x, y, 34, p.pos, 7, 'color:#ffda64') + text(x + 34, y, 140, p.name, 7) + text(x + 186, y, 28, String(Math.round(p.ovr)), 7, mid);
+        h += text(x, y, 34, canadian && p.number != null ? p.pos + ' ' + p.number : p.pos, canadian ? 6 : 7, 'color:#ffda64') + text(x + 34, y, 140, p.name, 7) + text(x + 186, y, 28, String(Math.round(p.ovr)), 7, mid);
       });
     });
     return h;

@@ -236,7 +236,7 @@ dialog.rbe-feature-hub{position:fixed;inset:0;margin:0;width:100%;height:100%;ma
   ['COLLEGE FOOTBALL HISTORY','Explore observed college matchups and conference membership from 1924–2024.','CFB DATA','cfbCentury'],
  ['NFL HISTORY ARCHIVE','Browse real historical schedules, results and draft picks from 2002–2026.','NFL DATA','nflEraArchive'],
   ['NFL ROSTER ARCHIVE','Browse historical teams, players and available headshots by season.','1967 AND LATER','nflArchive'],
-  ['CFL','Choose a Canadian club and play for the Grey Cup. Generated rosters.','9 TEAMS','CFL'],
+  ['CFL','Choose a Canadian club and play for the Grey Cup. 2026 CFL rosters.','9 TEAMS','CFL'],
   ['UFL','Play a custom 14-week spring season. Generated rosters.','8 TEAMS','UFL'],
   ['CONTINUE','Return to your coaching or player saves using the save-slot menus.','YOUR SAVES',0],
   ['COACHING STAFF','Manage position coaches, coordinators, recruiting coordinator and scouts. Handle contracts, salaries, specialties, development, promotions, firings, retirements, extensions and coaching trees that change native league state.','FRONT OFFICE','coachingStaff'],
