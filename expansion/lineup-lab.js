@@ -423,11 +423,11 @@
 
  // ---- identity, traits, abilities, morale, chemistry ------------------------
  function fallbackDevTrait(id){
-  const r=hash32('trait:'+String(id))%100;return r<52?'normal':r<76?'impact':r<91?'star':r<98?'superstar':'generational';
+  const r=hash32('trait:'+String(id))%100;return r<60?'normal':r<86?'star':r<98?'superstar':'generational';
  }
  function nativeTraitHint(ctx,p){
   let v=null;
-  try{if(ctx.kind==='pro')v=p.raw?.devTrait??p.raw?.rbDevTrait??p.raw?.developmentTrait;else v=nGet(p.raw,'devTrait')??nGet(p.raw,'dev_trait')??nGet(p.raw,'rb_dev_trait');}catch(_){}
+  try{if(ctx.kind==='pro')v=p.raw?.devTrait??p.raw?.rbDevTrait??p.raw?.rb_dev_trait??p.raw?.developmentTrait;else v=nGet(p.raw,'devTrait')??nGet(p.raw,'dev_trait')??nGet(p.raw,'rb_dev_trait')??nGet(p.raw,'rbDevTrait');}catch(_){}
   if(v==null)return null;const s=String(v).toLowerCase().replace(/[^a-z]/g,'');
   if(s==='xfactor'||s==='x-factor'||s==='generational')return 'generational';
   if(['normal','impact','star','superstar'].includes(s))return s;
@@ -1227,7 +1227,7 @@
    // Development trait drives the 1.0x/1.5x/2.0x/3.0x XP multiplier; active Gamebreaker status maps to X-Factor too.
    const chem=chemistryForLab(ctx,lab);
    return {playerId:p.id,playerName:p.name,teamUid:ctx.teamUid,devTrait:traits.devTrait,tier:traits.id,
-    multiplier:TIER_MULT[traits.id]||1,xpMultiplier:TIER_MULT[traits.id]||1,chemistry:chem.score,xpPct:chem.xpPct,chemFactor:1+chem.xpPct/100,
+    multiplier:TIER_MULT[traits.id]||1,xpMultiplier:TIER_MULT[traits.id]||1,traitMultiplier:TIER_MULT[DEV_TO_TIER[traits.devTrait]||'normal']||1,baseMultiplier:1,chemistry:chem.score,xpPct:chem.xpPct,chemFactor:1+chem.xpPct/100,
     morale:moraleInfo(ctx,p).value,moralePct:moraleInfo(ctx,p).pct,moraleFactor:1+moraleInfo(ctx,p).pct/100,chemistryPct:chem.xpPct};
   }catch(e){return null;}
  }

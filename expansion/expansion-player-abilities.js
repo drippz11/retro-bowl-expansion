@@ -422,7 +422,8 @@
   }catch(_){return 0;}
  }
  function pickDev(seed){
-  const r=seed%100;if(r<52)return 'normal';if(r<76)return 'impact';if(r<91)return 'star';if(r<98)return 'superstar';return 'generational';
+  // Four active traits. Legacy 'impact' stays readable in old saves/history as Star.
+  const r=seed%100;if(r<60)return 'normal';if(r<86)return 'star';if(r<98)return 'superstar';return 'generational';
  }
  function identityFor(playerId,opts={}){
   const id=String(playerId),prev=identityCache.get(id)||{};
@@ -431,7 +432,8 @@
   const hist=reg()?.historicalFor?.(name,position)||null;
   const seed=fnv(id+':identity');
   const overall=Number.isFinite(Number(opts.overall))?Math.max(1,Math.min(99,Math.round(Number(opts.overall)))):(Number.isFinite(prev.overall)?prev.overall:70+seed%25);
-  const devId=hist?.devTrait||(opts.devTrait||pickDev(seed));
+  const providedDev=opts.devTrait||(root.RBUXPDevelopment&&typeof root.RBUXPDevelopment.devTraitForId==='function'?root.RBUXPDevelopment.devTraitForId(id):null);
+  const devId=providedDev||hist?.devTrait||pickDev(seed);
   const devObj=reg()?.devTrait?.(devId)||{id:devId,name:String(devId).replace(/^./,c=>c.toUpperCase()),growth:1,cap:95,color:'#b8d8ff'};
   const group=groupFor(position);const list=reg()?.tendencies?.(group)||[];
   const tendencyId=hist?.tendency||opts.tendency||(list.length?list[seed%list.length].id:null);
@@ -448,8 +450,7 @@
    const v=Math.max(25,Math.min(99,Math.round(overall-10+((fnv(id+':m:'+key)%35)-12))));
    return {id:key,name:label,value:v,cap:Math.min(99,Math.max(v,v+3+((fnv(id+':mc:'+key)%14))))};
   });
-  const roomMap={normal:4,impact:7,star:10,superstar:13,generational:16};
-  const overallCap=Math.min(devObj.cap||99,Math.max(overall,Math.min(99,overall+(roomMap[devObj.id]||4))));
+  const overallCap=Math.max(overall,Math.min(99,Number(devObj.cap)||99));
   const wl=match?Number(match.workload.get(id)||0):0;
   const conf=match?Number(match.confidence.get(id)??(62+seed%24)):(62+seed%24);
   const infoObj={playerId:id,name,position,overall,overallCap,archetype:tendencyObj?tendencyObj.name:(position||'Prospect'),tendency:tendencyId,tendencyName:tendencyObj?tendencyObj.name:'Balanced',tendencyDescription:tendencyObj?tendencyObj.description:'',devTrait:devObj.id,devTraitName:devObj.name,devTraitGrowth:devObj.growth,devTraitColor:devObj.color,devTraitRevealed:true,personality:personalityObj.id,personalityName:personalityObj.name,personalityDescription:personalityObj.description||'',physical:attrs,mental,skillCaps:{overall:overallCap,physical:attrs.map(a=>({name:a.name,cap:a.cap})),mental:mental.map(m=>({name:m.name,cap:m.cap}))},confidence:conf,fatigue:Math.min(100,Math.round(wl*5)),historical:!!hist,note:hist?.note||''};
@@ -460,11 +461,14 @@
    const id=playerId||nativePlayerId(player);if(!id)return null;
    const m=mapOf(player);const posNum=Number(mapGet(m,'position'));const pos=POS[posNum]||'';
    const first=String(mapGet(m,'fname')??'').trim(),last=String(mapGet(m,'lname')??'').trim();const name=(first+' '+last).trim();
-   const skill=Math.max(0,Math.min(10,Number(mapGet(m,'skill'))||0)),speed=Math.max(0,Math.min(10,Number(mapGet(m,'speed'))||0)),strength=Math.max(0,Math.min(10,Number(mapGet(m,'strength'))||0));
-   const overall=Math.max(1,Math.min(99,Math.round(Math.max(skill,speed,strength)*10)||70));
+   const skill=Math.max(0,Math.min(10,Number(mapGet(m,'skill'))||0)),speed=Math.max(0,Math.min(10,Number(mapGet(m,'speed'))||0)),strength=Math.max(0,Math.min(10,Number(mapGet(m,'strength'))||0)),stamina=Math.max(0,Math.min(10,Number(mapGet(m,'stamina'))||0));
+   const overall=Math.max(1,Math.min(99,Math.round((skill+speed+strength+stamina)/4*10)||70));
+   try{root.RBUXPDevelopment?.ensurePlayer?.(m);}catch(_){}
+   const storedDev=mapGet(m,'rb_dev_trait');
+   const devKey=v=>String(v||'').toLowerCase()==='xfactor'?'generational':String(v||'').toLowerCase();
    const cached=identityCache.get(String(id));
-   if(cached&&cached.name===name&&cached.position===pos&&cached.overall===overall)return cached;
-   return identityFor(id,{name,position:pos,overall});
+   if(cached&&cached.name===name&&cached.position===pos&&cached.overall===overall&&(!storedDev||devKey(cached.devTrait)===devKey(storedDev)))return cached;
+   return identityFor(id,{name,position:pos,overall,devTrait:storedDev||undefined});
   }catch(_){return null;}
  }
  function tendencyValue(player,key){
@@ -653,6 +657,12 @@
    add((ident.name||'PLAYER')+' | '+(ident.position||'')+' | OVR '+ident.overall+(ident.overallCap!=null?' / CAP '+ident.overallCap:''),'rbpa-row rbpa-ab');
    add('ARCHETYPE: '+ident.archetype+' | TENDENCY: '+ident.tendencyName,'rbpa-row rbpa-desc');
    add('DEVELOPMENT: '+ident.devTraitName+' | PERSONALITY: '+ident.personalityName,'rbpa-row rbpa-desc');
+   const dev=root.RBUXPDevelopment?.summaryForId?.(ident.playerId);
+   if(dev){
+    add('XP MULTIPLIER: ×'+Number(dev.multiplier).toFixed(1)+' | AGE FACTOR: ×'+Number(dev.ageFactor).toFixed(2)+' | CAP '+dev.cap,'rbpa-row rbpa-desc');
+    if(dev.lastXp)add('LAST XP: '+dev.lastXp.base+' BASE × '+Number(dev.lastXp.multiplier).toFixed(1)+' × '+Number(dev.lastXp.ageFactor).toFixed(2)+' = +'+dev.lastXp.final+' (BONUS +'+dev.lastXp.bonus+')','rbpa-row rbpa-desc');
+    else add('SEASON: '+dev.games+' G | AVG '+Number(dev.seasonAvg).toFixed(1)+' | STRONG '+dev.strongGames+' | '+dev.status,'rbpa-row rbpa-desc');
+   }
    add('CONFIDENCE: '+ident.confidence+' | FATIGUE: '+ident.fatigue+'% | PHYSICAL: '+ident.physical.length+' | MENTAL: '+ident.mental.length,'rbpa-row rbpa-desc');
   }
   add('PLAYER ABILITIES');
@@ -685,7 +695,8 @@
    injectCSS();
    profilePanel=d.createElement('div');profilePanel.id='rbpa-profile-panel';d.body.appendChild(profilePanel);
   }
-  const key=JSON.stringify([id,prof.abilities.map(a=>[a.ability,a.tier,a.rating]),prof.gamebreaker&&{a:prof.gamebreaker.ability,p:prof.gamebreaker.progress,t:prof.gamebreaker.target,active:prof.gamebreaker.active}]);
+  const devSummary=root.RBUXPDevelopment?.summaryForMap?.(m,id)||null;
+  const key=JSON.stringify([id,prof.abilities.map(a=>[a.ability,a.tier,a.rating]),prof.gamebreaker&&{a:prof.gamebreaker.ability,p:prof.gamebreaker.progress,t:prof.gamebreaker.target,active:prof.gamebreaker.active},devSummary&&{t:devSummary.traitId,m:devSummary.multiplier,l:devSummary.lastXp,avg:devSummary.seasonAvg,g:devSummary.games,st:devSummary.status}]);
   const canvas=d.getElementById('canvas');const rect=canvas?.getBoundingClientRect?.();
   if(rect&&root.innerWidth&&root.innerHeight){
    const below=Math.max(0,root.innerHeight-rect.bottom-8);
@@ -711,6 +722,16 @@
     const t=d.createElement('div');t.className='rbpa-gb-title';t.textContent=g.label.toUpperCase()+' — '+(g.active?'ACTIVE':g.progress+'/'+g.target);box.appendChild(t);
     const r=d.createElement('div');r.className='rbpa-gb-line';r.textContent='Activate: '+g.requirement;box.appendChild(r);
     const l=d.createElement('div');l.className='rbpa-gb-line';l.textContent=(g.active?'Deactivate: ':'Ends on: ')+g.lossText;box.appendChild(l);
+    profilePanel.appendChild(box);
+   }
+   if(devSummary){
+    const box=d.createElement('div');box.className='rbpa-gb';
+    const t=d.createElement('div');t.className='rbpa-gb-title';t.textContent='DEVELOPMENT · '+String(devSummary.label).toUpperCase()+' ×'+Number(devSummary.multiplier).toFixed(1);box.appendChild(t);
+    const l1=d.createElement('div');l1.className='rbpa-gb-line';l1.textContent='AGE '+devSummary.age+' · AGE FACTOR ×'+Number(devSummary.ageFactor).toFixed(2)+' · CAP '+devSummary.cap+' · OVR '+devSummary.overall;box.appendChild(l1);
+    const l2=d.createElement('div');l2.className='rbpa-gb-line';
+    l2.textContent=devSummary.lastXp?('LAST XP: '+devSummary.lastXp.base+' BASE × '+Number(devSummary.lastXp.multiplier).toFixed(1)+' × '+Number(devSummary.lastXp.ageFactor).toFixed(2)+' = +'+devSummary.lastXp.final+' (BONUS +'+devSummary.lastXp.bonus+')'):('SEASON: '+devSummary.games+' G · AVG '+Number(devSummary.seasonAvg).toFixed(1)+' · STRONG '+devSummary.strongGames);
+    box.appendChild(l2);
+    const l3=d.createElement('div');l3.className='rbpa-gb-line';l3.textContent='TRAIT STATUS: '+devSummary.status;box.appendChild(l3);
     profilePanel.appendChild(box);
    }
    lastPanelKey=key;
@@ -1059,18 +1080,16 @@
    if(blocked()||!Number.isFinite(Number(xp)))return xp;
    const map=ctx?.player;if(!map||!mapIsValid(map))return xp;
    const p={gmlpmap:map};const id=nativePlayerId(p);if(!id)return xp;
-   const infoObj=identityForPlayer(p,id)||{};
-   let factor=Number(infoObj.devTraitGrowth)||1;
    const quick=Math.max(abilityWeight(id,['quick-learner']),abilityWeight(id,['film-room-expert'])*0.7,abilityWeight(id,['football-iq'])*0.5,abilityWeight(id,['team-player'])*0.3);
    const quickFactor=1+Math.min(0.22,quick*0.08);
-   factor*=quickFactor;
-   // Lineup Lab supplies the real card tier (including Gamebreaker upgrades), chemistry XP and morale.
+   let factor=quickFactor;
+   // Development trait factors are applied once by RBUXPDevelopment. This
+   // modifier keeps ability, Lineup Lab chemistry and morale XP bonuses.
    try{
     const lx=root.RBC27LineupLab&&typeof root.RBC27LineupLab.xpContextForMap==='function'?root.RBC27LineupLab.xpContextForMap(map,id):null;
     if(lx){
-     const tierMult=Number(lx.multiplier)||Number(lx.xpMultiplier)||factor;
-     if(ctx?.played===false)factor=tierMult*quickFactor*0.5;
-     else factor=tierMult*quickFactor*(1+Number(lx.xpPct||0)/100)*(1+Number(lx.moralePct||0)/100);
+     if(ctx?.played===false)factor=quickFactor*0.5;
+     else factor=quickFactor*(1+Number(lx.xpPct||0)/100)*(1+Number(lx.moralePct||0)/100);
      return Math.max(0,Math.round(Number(xp)*clamp(factor,0.1,4.5)));
     }
    }catch(_){}
@@ -1178,6 +1197,10 @@
   if(!save(items))return {ok:false,error:'storage-unavailable'};
   return {ok:true,imported:items.length};
  }
+ function invalidateIdentity(playerId){
+  if(playerId==null)return false;
+  identityCache.delete(String(playerId));return true;
+ }
  function resetPlayer(playerId){
   if(playerId==null)return {ok:false,error:'missing-player-id'};
   const id=String(playerId),items=all(),next=items.filter(a=>!matches(a,id));
@@ -1186,7 +1209,7 @@
   nativeSeen.delete(id);identityCache.delete(id);
   return {ok:true,removed:items.length-next.length};
  }
- root.RBUPlayerAbilities={abilities:()=>abilityIds().slice(),info:ability=>clone(info(ability)),tiers:()=>Object.keys(TIERS),validate,add,update,remove,list,clear,show,close,toggle,refresh,receiverBonus,nativePlayerId,nativeProfile,tierLabel,assignRosterAbilities,profileAbilities,drawPlayerMarker,renderProfile,updateProfilePanel,beginMatch,startMatchForController,matchId:()=>match?.id||null,equipGamebreaker,equipXFactor,xFactorLineup,xFactorRole,xFactorState,xFactorActive,xFactorRoles:()=>clone(XFACTOR_ROLES),xFactorInfo:role=>XFACTOR_ROLES[role]?clone(XFACTOR_ROLES[role]):null,gamebreakerState,recordGamebreakerEvent,recordPlayerEvent,recordCoverageBigPlay,endMatch,equipAssignedGamebreaker,activeReceiverBonus,gamebreakerSnapshot,gamebreakers:()=>Object.keys(GAMEBREAKERS),gamebreakerInfo:ability=>GAMEBREAKERS[ability]?clone(GAMEBREAKERS[ability]):null,identityFor,identityForPlayer,settings:()=>Object.assign({},settings()),practiceAllowed,noteWorkload,recordConfidence,recordMomentum,fatigueFactor,momentumBonus,exportPack,importPack,resetPlayer,install,status:()=>installed?'receiver-read-connected':'waiting-for-engine'};
+ root.RBUPlayerAbilities={abilities:()=>abilityIds().slice(),info:ability=>clone(info(ability)),tiers:()=>Object.keys(TIERS),validate,add,update,remove,list,clear,show,close,toggle,refresh,receiverBonus,nativePlayerId,nativeProfile,tierLabel,assignRosterAbilities,profileAbilities,drawPlayerMarker,renderProfile,updateProfilePanel,beginMatch,startMatchForController,matchId:()=>match?.id||null,equipGamebreaker,equipXFactor,xFactorLineup,xFactorRole,xFactorState,xFactorActive,xFactorRoles:()=>clone(XFACTOR_ROLES),xFactorInfo:role=>XFACTOR_ROLES[role]?clone(XFACTOR_ROLES[role]):null,gamebreakerState,recordGamebreakerEvent,recordPlayerEvent,recordCoverageBigPlay,endMatch,equipAssignedGamebreaker,activeReceiverBonus,gamebreakerSnapshot,gamebreakers:()=>Object.keys(GAMEBREAKERS),gamebreakerInfo:ability=>GAMEBREAKERS[ability]?clone(GAMEBREAKERS[ability]):null,identityFor,identityForPlayer,settings:()=>Object.assign({},settings()),practiceAllowed,noteWorkload,recordConfidence,recordMomentum,fatigueFactor,momentumBonus,exportPack,importPack,resetPlayer,invalidateIdentity,install,status:()=>installed?'receiver-read-connected':'waiting-for-engine'};
  if(!install()&&typeof root.setInterval==='function'){let tries=0;const timer=root.setInterval(()=>{if(install()||++tries>=80)root.clearInterval(timer);},250);}
  if(typeof root.addEventListener==='function')root.addEventListener('pagehide',()=>{stopTimers();if(profilePanel)profilePanel.remove();profilePanel=null;});
 })(window);

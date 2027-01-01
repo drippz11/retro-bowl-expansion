@@ -924,10 +924,11 @@
     const coach=s.roles[group.id];
     if(!coach||num(coach.contractYears,0)<=0)continue;
     const rate=groups[group.id]?groups[group.id].rate:0;
-    const gain=Math.max(1,Math.round(2+num(coach.rating,5)*0.22+rate*7));
+    const rawGain=Math.max(1,Math.round(2+num(coach.rating,5)*0.22+rate*7));
     if(mapGet(p,'xp')==null)mapSet(p,'xp',0);
     if(mapGet(p,'xp_level')==null)mapSet(p,'xp_level',1);
     const before=Math.max(0,num(mapGet(p,'xp_gain'),0));
+    const gain=root.RBUXPDevelopment&&typeof root.RBUXPDevelopment.scale==='function'?Number(root.RBUXPDevelopment.scale('weekly',rawGain,p,m))||0:rawGain;
     mapSet(p,'xp_gain',before+gain);
     xpTotal+=gain;playerWeeks++;
    }
