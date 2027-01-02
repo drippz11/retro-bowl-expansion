@@ -157,6 +157,9 @@ test('every registry ability changes a gameplay modifier against an identical pl
   compare(id,(b,bo)=>({base:s.apply('development.matchXp',100,{player:b.gmlpmap,played:true}),boosted:s.apply('development.matchXp',100,{player:bo.gmlpmap,played:true})}));
  }
  compare('awareness',(b,bo)=>{b.gmloffense=false;bo.gmloffense=false;return {base:1000-s.apply('run.readDelay',30,{player:b,cont:late}),boosted:1000-s.apply('run.readDelay',30,{player:bo,cont:late})};});
+ compare('run-and-gun',qb=>Number(s.api.perfectThrow(qb,true)));
+ compare('first-one-free',rb=>Number(s.api.onContact(fixedDbAtt,rb,{gmlholder:rb.id,gmlstate:5},late)==='break'));
+ compare('avalanche',d=>Number(s.api.onContact({...d,hspeed:-2},fixedRbTarget,{gmlholder:fixedRbTarget.id,gmlstate:5},late)==='fumble'));
  const missing=Array.from(reg.abilityIds()).filter(id=>!verified.has(id));
  assert.deepEqual(missing,[],'abilities with no verified functional comparison');
  assert.equal(verified.size,reg.abilityIds().length);
@@ -420,7 +423,7 @@ test('X-Factor roster picker reveals an elite native player without entering IDs
  assert(find('Test Player1'));
  find('ENABLE X-FACTORS & MARKERS').click();
  assert.equal(settings.get().indicators,true);
- find('VIEW ABILITIES').click();
+ find('CHOOSE ABILITIES').click();
  assert.equal(root.RBUAbilityEditor.tab(),'abilities');
  assert.equal(root.RBUAbilityEditor.playerId(),root.RBUPlayerAbilities.nativePlayerId(qb));
 });
@@ -474,4 +477,45 @@ test('native markers stay under players: feet follow jump height and enabled ros
  ctx.rbDrawRosterStar({y:10,gmlz:0},1,0,20,false,50);
  assert.equal(drawn.length,1);
  assert.equal(drawn[0][4],50,'with indicators disabled the native overhead star stays unchanged');
+});
+
+test('saved NFL selection restores release aim only while moving',()=>{
+ const init=setup(),id=init.api.proId(1,'Josh Allen');
+ assert.ok(init.api.choose(id,'QB','run-and-gun').ok);
+ const s=setup({storage:Object.fromEntries(init.data)});
+ const qb=s.player('QB',{fname:'Josh',lname:'Allen',rb_franchise_id:1});
+ assert.equal(s.api.nativePlayerId(qb),id);
+ const ball={};
+ function release(speed){
+  qb.hspeed=speed;ball.gmldirec=32;
+  s.apply('pass.prepare',undefined,{ball,qb});
+  ball.gmldirec+=7;
+  s.apply('pass.flightPace',1,{ball,qb});
+  return ball.gmldirec;
+ }
+ assert.equal(release(1),32);
+ assert.equal(release(0),39);
+ s.setOnline(true);
+ assert.equal(release(1),39);
+});
+
+test('contact priority, snap reset, held ball, downhill direction and online isolation',()=>{
+ const s=setup(),rb=s.player('RB'),db=s.player('DB');
+ for(const [p,pos,skill] of [[rb,'RB','first-one-free'],[db,'DB','avalanche']])
+  assert.ok(s.api.choose(s.api.nativePlayerId(p),pos,skill).ok);
+ const ball={gmlholder:{value:rb.id},gmlstate:5};
+ function hit(x,y=0){db.hspeed=x;db.vspeed=y;return s.api.onContact(db,rb,ball,s.c);}
+ assert.equal(hit(-2),'break');
+ assert.equal(hit(-2),'fumble');
+ assert.equal(hit(-1,2),'');
+ assert.equal(hit(2),'');
+ s.c.gmldrivedir=-1;
+ assert.equal(hit(2),'fumble');
+ s.c.gmlsnaps++;
+ ball.gmlholder=-4;
+ assert.equal(hit(2),'');
+ ball.gmlholder=rb;
+ assert.equal(hit(2),'break');
+ s.setOnline(true);
+ assert.equal(hit(2),'');
 });

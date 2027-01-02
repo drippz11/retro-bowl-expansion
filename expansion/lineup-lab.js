@@ -378,7 +378,7 @@
     const natural=String(raw.rbNaturalPos||pos).toUpperCase();
     const attrs=proAttrs(ctx,raw);
     const ovr=clamp(Math.round(num(raw.ovr,70)),1,99);
-    out.push({id:String(raw.id),abilityId:'pro:'+raw.id,nativeId:raw.id,name:txt(raw.name,'Player '+(raw.id)),pos,naturalPos:natural,
+    out.push({id:String(raw.id),abilityId:root.RBUPlayerAbilities?.proId?.(raw.id,raw.name)||'pro:'+raw.id,nativeId:raw.id,name:txt(raw.name,'Player '+(raw.id)),pos,naturalPos:natural,
      baseOvr:num(raw.rbNaturalOvr,ovr),ovr,age:num(raw.age,24),years:num(raw.years,1),salary:num(raw.salary,0),number:raw.number??raw.jersey??null,
      skin:clamp(port.skin!=null?port.skin:nGet(raw,'skin'),0,2),face_x:num(port.face_x,nGet(raw,'face_x')),face_y:num(port.face_y,nGet(raw,'face_y')),
      attrs,raw,map:null,injured:false,injuryWeeks:0,condition:100,fatigue:clamp(raw.fatigue,0,100),morale:raw.rbMorale??raw.morale??null,reserve:false,posNum:collegeNum(pos)});
@@ -439,7 +439,7 @@
   try{
    if(A){
     if(ctx.kind==='college'&&A.identityForPlayer)ident=A.identityForPlayer({gmlpmap:p.raw},p.abilityId||undefined);
-    else if(A.identityFor)ident=A.identityFor(ctx.kind==='pro'?'pro:'+p.id:p.id,{name:p.name,position:ctx.kind==='pro'?p.pos:collegeGroup(p.pos),overall:p.ovr,devTrait:nativeTraitHint(ctx,p)||undefined});
+    else if(A.identityFor)ident=A.identityFor(ctx.kind==='pro'?p.abilityId:p.id,{name:p.name,position:ctx.kind==='pro'?p.pos:collegeGroup(p.pos),overall:p.ovr,devTrait:nativeTraitHint(ctx,p)||undefined});
    }
   }catch(_){}
   if(ident){
@@ -478,7 +478,7 @@
    if(ctx.kind==='college'&&A?.nativeProfile)prof=A.nativeProfile({gmlpmap:p.raw});
    else if(ctx.kind==='pro'&&A?.profileAbilities){
     prof=A.profileAbilities(p.abilityId||('pro:'+p.id));
-    if((!prof||!prof.abilities||!prof.abilities.length)&&!prof?.gamebreaker){
+    if(!A.customized?.(p.abilityId)&&(!prof||!prof.abilities||!prof.abilities.length)&&!prof?.gamebreaker){
      let hist=null;try{hist=root.RBUAbilityRegistry?.historicalFor?.(p.name,p.pos);}catch(_){}
      if(hist&&hist.abilities&&hist.abilities.length){
       const order={gamebreaker:5,platinum:4,gold:3,silver:2,bronze:1};
@@ -1652,7 +1652,7 @@
   const natural=ctx.kind==='pro'?p.naturalPos:displayPos('college',p.naturalPosNum||p.posNum);
   const outOfPos=ctx.kind==='pro'?p.pos!==p.naturalPos:p.posNum!==p.naturalPosNum;
   const isPro=ctx.kind==='pro';
-  let actions='';
+  let actions='<button type="button" class="rbu-lineup-btn rbu-lineup-btn-primary" data-act="equip">EDIT ABILITIES</button>';
   if(anyLoc&&anyLoc.index>0)actions+='<button type="button" class="rbu-lineup-btn rbu-lineup-btn-primary" data-act="make-starter" data-player="'+esc(p.id)+'" data-form="'+esc(anyLoc.formId)+'" data-slot="'+esc(anyLoc.slotId)+'"'+(editable?'':' disabled')+'>MAKE STARTER</button>';
   if(anyLoc)actions+='<button type="button" class="rbu-lineup-btn" data-act="bench" data-player="'+esc(p.id)+'" data-form="'+esc(anyLoc.formId)+'"'+(editable?'':' disabled')+'>BENCH</button>';
   if(!locCur)actions+='<button type="button" class="rbu-lineup-btn" data-act="add-lineup" data-player="'+esc(p.id)+'"'+(editable?'':' disabled')+'>ADD TO LINEUP</button>';
@@ -1756,6 +1756,11 @@
   if(actEl.disabled)return;
   const act=actEl.dataset.act;
   if(act==='close'){closeSession();return;}
+  if(act==='equip'){
+   const p=playerById(ctx,S.selected);
+   if(p)root.RBUAbilityEditor?.show?.({id:ctx.kind==='pro'?p.abilityId:root.RBUPlayerAbilities?.nativePlayerId({gmlpmap:p.raw}),roster:abilityRoster(ctx),onClose:()=>{if(S)render();}});
+   return;
+  }
   if(act==='close-profile'){S.selected=null;render();return;}
   if(act==='tab'){S.tab=actEl.dataset.tab;S.selected=null;S.moving=null;render();return;}
   if(act==='view'){S.view=S.view==='field'?'list':'field';S.moving=null;render();return;}
@@ -1853,7 +1858,12 @@
   ctx.lab=lab;refreshPlayers(ctx);sanitizeLab(ctx,lab,{fill:true,mode:'auto'});
   return applyCollegeNative(ctx);
  }
+ function abilityRoster(ctx=liveCtx()||candidateContext()){
+  if(!ctx)return [];
+  return collectPlayers(ctx).map(p=>ctx.kind==='pro'?{id:p.abilityId,name:p.name,pos:p.pos,ovr:p.ovr,number:p.number,skin:p.skin,age:p.age}:{map:p.raw});
+ }
  const api={
+  abilityRoster,
   VERSION,FORMATIONS,SPECIALIST_DEFS,SPECIALIST_SLOTS,TRAITS,DEV_TO_TIER,TIER_MULT,
   PRO_POSITIONS,COLLEGE_POSITIONS,
   open,close:closeSession,renderInto,canOpen,isOpen,context:function(){return S?liveCtx():null;},ensure:ensurePublic,

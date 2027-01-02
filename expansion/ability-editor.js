@@ -4,11 +4,12 @@
  'use strict';
  if(root.RBUAbilityEditor)return;
  const TAG='rbe-ability-editor';
+ let source=null,finish=null,teamIndex=-1,nfl=null,focusSkill='';
  let panel=null,statusText='',selectedId='',tab='overview',seq=0;
  const skillTitle=id=>api()?.info?.(id)?.name||reg()?.get?.(id)?.name||String(id||'').replace(/-/g,' ').toUpperCase();
  const api=()=>root.RBUPlayerAbilities||null;
  const reg=()=>root.RBUAbilityRegistry||null;
- function close(){if(!panel)return false;const old=panel;panel=null;try{old.remove();}catch(_){}return true;}
+ function close(){if(!panel)return false;const old=panel;panel=null;source=null;const done=finish;finish=null;try{old.remove();done?.();}catch(_){}return true;}
  function css(){
   const d=root.document;if(!d?.head||d.getElementById(TAG+'-css'))return;
   const st=d.createElement('style');st.id=TAG+'-css';
@@ -69,7 +70,25 @@
 .xf-art b{background:#031936;border-left:7px solid #fd3935;transform:skew(-10deg);font:italic 1000 clamp(12px,2vw,28px) Arial;padding:8px 10px}
 #rbe-ability-editor summary{cursor:pointer;padding:10px;color:#a7c8eb}
 #rbe-ability-editor input,#rbe-ability-editor select{max-width:100%}
+#rbe-ability-editor .xf-stage{background:linear-gradient(116deg,#150f2e 24%,transparent 69%),linear-gradient(25deg,#391154 34%,#ffc533 34% 43%,#562687 43% 68%,#fcc236 68% 84%,#2f155a 84%)}
+#rbe-ability-editor .xf-rail{background:#110e22}
+.xf-art canvas{position:relative;z-index:1}
+.xf-number{font:italic 1000 clamp(40px,7vw,94px)/1 Arial;color:white;text-shadow:3px 4px 0 #18083f}
+.xf-picker{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(165px,1fr);gap:14px;background:#100e24;padding:12px;margin:5px 0 15px;font:15px/1.4 Arial}
+.xf-picker>.ae-row,.xf-options>strong{grid-column:1/-1;color:#ffd04c}
+.xf-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(102px,1fr));gap:6px;align-content:start}
+.xf-opt{background:#262147;color:#fff;border:1px solid #595084;min-height:64px;font:bold 13px Arial;padding:5px;cursor:pointer}
+.xf-opt b{display:block;color:#ffe172;font-size:21px}
+.xf-opt[aria-pressed=true],.xf-opt:hover{border-color:#ffe172;background:#51348b}
+.xf-detail{position:sticky;top:0;background:#251b46;padding:14px;align-self:start;border-top:4px solid #ffcb40}
+#rbe-ability-editor .xf-detail button{background:#ffcd40;color:#211229;min-height:42px;width:100%}
 @media(max-width:680px){
+ .xf-picker{grid-template-columns:1fr}
+ .xf-detail{grid-row:2;z-index:2;padding:8px}
+ .xf-detail p,.xf-detail h3{margin:4px 0}
+ .xf-detail p:last-child{display:none}
+ .xf-options{grid-template-columns:repeat(3,minmax(0,1fr))}
+
  .xf-layout{display:flex;flex-direction:column}
  .xf-list{max-height:146px}
  .xf-info{padding:12px}
@@ -90,6 +109,61 @@
   for(const [v,label] of list){const o=el('option',null,label,select);o.value=String(v);}
   select.value=String(value);
  }
+ function normalized(pos){
+  return ({OLB:'LB',MLB:'LB',CB:'DB',S:'DB',FS:'DB',SS:'DB',DE:'DL',DT:'DL',HB:'RB',FB:'RB',OT:'OL',OG:'OL',C:'OL'})[pos]||pos;
+ }
+ function picker(content,id,ident,prof){
+  const a=api(),pos=normalized(ident?.position);
+  if(!pos||!reg()?.all)return;
+  const choices=reg().all().filter(d=>d.positions.includes(pos)||d.positions.includes('ALL'));
+  const owned=new Set(prof.abilities.map(x=>x.ability));
+  const box=el('section','xf-picker',null,content);
+  const header=el('div','ae-row',null,box);
+  el('strong',null,'EQUIP  /  '+ident.name+'  •  '+pos,header);
+  const grid=el('div','xf-options',null,box),aside=el('div','xf-detail',null,box);
+  function change(skill){
+   const r=a.choose(id,pos,skill);
+   if(!r.ok){el('p','ae-status',r.error,aside,{role:'alert'});return;}
+   statusText=skill===null?'Automatic assignments restored.':'Saved on this device.';
+   const scroll=panel.querySelector('.ae-body')?.scrollTop;
+   render();
+   const body=panel.querySelector('.ae-body');if(body)body.scrollTop=scroll;
+  }
+  if(a.customized(id))el('button','ae-btn','RESTORE AUTO',header,{type:'button',onClick:()=>change(null)});
+  function preview(d){
+   focusSkill=d.id;aside.replaceChildren();
+   for(const b of grid.children)if(b.skill)b.setAttribute('aria-pressed',String(b.skill===d.id));
+   el('small',null,d.signature?'SIGNATURE  /  ALWAYS ON':d.category.toUpperCase(),aside);
+   el('h3',null,d.name,aside);el('p',null,d.description,aside);
+   el('button','ae-btn',owned.has(d.id)?'UNEQUIP':'EQUIP',aside,{type:'button',onClick:()=>change(d.id)});
+   el('p',null,'One signature and five skills. Tap a skill to preview it.',aside);
+  }
+  for(const signature of [true,false]){
+   const rows=choices.filter(d=>!!d.signature===signature);
+   if(!rows.length)continue;
+   el('strong',null,signature?'SIGNATURE':'SUPERSTAR SKILLS',grid);
+   for(const d of rows){
+    const b=el('button','xf-opt',null,grid,{type:'button',onClick:()=>preview(d)});
+    b.skill=d.id;el('b',null,owned.has(d.id)?'✓':d.signature?'◆':d.category==='mental'?'✦':'＋',b);
+    el('span',null,d.name,b);
+   }
+  }
+  preview(choices.find(d=>d.id===focusSkill)||choices[0]);
+ }
+ async function loadTeams(){
+  const core=root.RBC27FranchiseCore,dialog=panel;
+  try{
+   const loaded=root.RBC27ProLeague?.state?.();
+   if(loaded?.teams?.length)nfl=loaded.teams;
+   else{
+    await core.ensureRosters();
+    if(panel!==dialog)return;
+    nfl=core.abilityTeams();
+   }
+   teamIndex=0;selectedId='';statusText='';tab='overview';
+  }catch(_){statusText='Could not load the NFL roster. Try again when connected.';}
+  if(dialog===panel)render();
+ }
  function rosterPanel(body,a){
   const s=root.RBUAbilitySettings?.get?.()||{};
   const off=['enabled','indicators','gamebreakers'].filter(k=>s[k]===false);
@@ -107,24 +181,50 @@
    }});
   }
   const players=[];
+  const switcher=el('div','ae-row',null,box);
+  if(!source&&root.RBC27FranchiseCore){
+   if(teamIndex<0)el('button','ae-btn','NFL ROSTERS',switcher,{type:'button',onClick:loadTeams});
+   else{
+    const teams=el('select',null,null,switcher,{'aria-label':'NFL team'});
+    options(teams,nfl.map((_,i)=>{const t=root.RBC27Franchise?.club?.(i);return [i,[t?.city,t?.mascot||t?.name||t?.code].filter(Boolean).join(' ')||'Team '+(i+1)];}),teamIndex);
+    teams.onchange=()=>{teamIndex=Number(teams.value);selectedId='';tab='overview';render();};
+    el('button','ae-btn','BACK TO ROSTER',switcher,{type:'button',onClick:()=>{teamIndex=-1;selectedId='';render();}});
+   }
+  }
+  function addPlayer(row,side=0){
+   const map=row.map,p={gmlpmap:map};
+   const id=row.id||a.nativePlayerId(p);
+   if(!id||players.some(x=>x.id===String(id)))return;
+   let profile,name=row.name;
+   if(map!=null){
+    profile=a.nativeProfile(p);
+    name=['fname','lname'].map(k=>root.ds_map_find_value(map,k)).join(' ');
+   }else{
+    a.identityFor(id,{name,position:normalized(row.pos),overall:row.ovr});
+    profile=a.profileAbilities(id);
+   }
+   if(!profile)return;
+   const rank=profile.gamebreaker?2:profile.designation==='SUPERSTAR'?1:0;
+   players.push({id:String(id),rank,name,profile,map,side,row});
+  }
   try{
    const c=root.RBC27?.controller?.(),m=root.RBC27?.master?.();
-   const lists=c?.gmlteam_roster||[m?.gmlroster];
-   for(const [side,list] of Array.from(lists).entries()){
+   const lineup=source||(!c?.gmlteam_roster&&root.RBC27LineupLab?.abilityRoster?.());
+   if(teamIndex>=0)for(const p of nfl[teamIndex])addPlayer({...p,id:a.proId(p.id,p.name)});
+   else if(lineup?.length)for(const row of lineup)addPlayer(row);
+   else for(const [side,list] of Array.from(c?.gmlteam_roster||[m?.gmlroster]).entries()){
     if(list==null||list===-4)continue;
-    const size=Math.min(100,root.ds_list_size?.(list)||0);
-    for(let i=0;i<size;i++){
-     const map=root.ds_list_find_value(list,i);
-     const p={gmlpmap:map},id=a.nativePlayerId(p);
-     if(!id)continue;
-     const profile=a.nativeProfile(p);
-     if(!profile)continue;
-     const name=['fname','lname'].map(k=>root.ds_map_find_value(map,k)).join(' ');
-     const rank=profile.gamebreaker?2:profile.designation==='SUPERSTAR'?1:0;
-     players.push({id:String(id),rank,name,profile,map,side});
-    }
+    const size=root.ds_list_size?.(list)||0;
+    for(let i=0;i<size;i++)addPlayer({map:root.ds_list_find_value(list,i)},side);
    }
   }catch(_){el('p',null,'Roster unavailable this week.',box);}
+  if(!players.length&&reg()?.historicalNames&&a.identityFor){
+   el('p','ae-sub','Featured historical players • Picks apply when the matching player and position load.',box);
+   for(const key of reg().historicalNames()){
+    const h=reg().historicalFor(key),name=key.replace(/\b\w/g,x=>x.toUpperCase());
+    addPlayer({id:'historic:'+key,name,pos:h.position,ovr:Math.max(...h.abilities.map(x=>x.rating))});
+   }
+  }
   if(!players.length){el('p','ae-sub','Open X-FACTORS from your Coach Mode dashboard to see your roster.',box);return;}
   players.sort((x,y)=>y.rank-x.rank);
   const count=rank=>players.filter(p=>p.rank===rank).length;
@@ -171,7 +271,7 @@
   const info=el('div','xf-info',null,stage);
   el('div','xf-type',['ROSTER','SUPERSTAR','SUPERSTAR X-FACTOR'][rank],info);
   el('h2',null,name,info);
-  const read=k=>{try{return root.ds_map_find_value(map,k);}catch(_){return null;}};
+  const read=k=>{try{return map==null?current.row[k]:root.ds_map_find_value(map,k);}catch(_){return null;}};
   const num=read('number')??read('jersey');
   el('div','xf-meta',[num!=null&&num>=0?'#'+num:'',ident.position,ident.overall!=null?ident.overall+' OVR':''].filter(Boolean).join('   •   '),info);
   if(gb){
@@ -180,13 +280,17 @@
    el('p',null,gb.rule?.effect,info);
    el('p',null,gb.active?gb.lossText:gb.requirement,info);
   }
-  for(const skill of (profile.abilities||[]).filter(x=>x.ability!==gb?.ability).slice(0,3)){
+  el('button','ae-btn','CHOOSE ABILITIES',info,{type:'button',onClick:()=>{selectedId=id;tab='abilities';statusText='';render();panel?.querySelector?.('.ae-tabs')?.scrollIntoView?.({block:'start'});}});
+  for(const skill of (profile.abilities||[]).filter(x=>x.ability!==gb?.ability).sort((a,b)=>Number(!!reg()?.get(b.ability)?.signature)-Number(!!reg()?.get(a.ability)?.signature))){
    const row=el('div','xf-skill',null,info);
    el('strong',null,skillTitle(skill.ability),row);
    el('p',null,skill.description,row);
   }
   if(!gb&&!profile.abilities?.length)el('p',null,'No abilities assigned yet.',info);
-  el('button','ae-btn','VIEW ABILITIES',info,{type:'button',onClick:()=>{selectedId=id;tab='abilities';statusText='';render();panel?.querySelector?.('.ae-tabs')?.scrollIntoView?.({block:'start'});}});
+  const club=teamIndex>=0&&root.RBC27Franchise?.club?.(teamIndex);
+  const color=value=>/^[a-f0-9]{6}$/i.test(value)?value:null;
+  const primary=color(club?.primary),accent=color(club?.secondary);
+  if(primary&&accent)stage.style.background='linear-gradient(116deg,#100e21 24%,transparent 75%),linear-gradient(25deg,#'+primary+' 34%,#'+accent+' 34% 43%,#'+primary+' 43% 68%,#'+accent+' 68% 84%,#'+primary+' 84%)';
   const art=el('div','xf-art',null,stage,{'aria-hidden':'true'});
   try{
    const px=root.RBUFaceScans?.pixelsFor(id,{name,position:ident.position,age:read('age'),skin:read('skin')});
@@ -194,6 +298,8 @@
     const canvas=el('canvas',null,null,art);canvas.width=27;canvas.height=33;
     const ctx=canvas.getContext('2d'),img=ctx.createImageData(27,33);img.data.set(px);
     const colors={65280:[14,76,161],16711935:[255,213,66],16711680:[232,245,255]};
+    const rgb=hex=>hex.match(/../g).map(v=>parseInt(v,16));
+    if(primary&&accent){colors[65280]=rgb(primary);colors[16711935]=rgb(accent);}
     for(let i=0;i<img.data.length;i+=4){
      const d=img.data,color=colors[(d[i]<<16)|(d[i+1]<<8)|d[i+2]];
      if(color)d.set(color,i);
@@ -201,6 +307,7 @@
     ctx.putImageData(img,0,0);
    }
   }catch(_){}
+  if(num!=null&&num>=0)el('span','xf-number',String(num),art);
   el('b',null,rank===2?'X-FACTOR':rank?'SUPERSTAR':ident.position||'PLAYER',art);
  }
  function currentCard(){
@@ -252,6 +359,7 @@
    for(const x of ident.mental)el('div','ae-stat',null,content).append(el('span',null,x.name+' '+x.value),el('span',null,'CAP '+x.cap));
    el('p','ae-sub','Overall skill cap: '+(ident.skillCaps?.overall??ident.overallCap)+'. Caps are player-specific; full cap enforcement in native progression is still pending.',content);
   }else if(tab==='abilities'){
+   if(selectedId&&ident)picker(content,selectedId,ident,prof);
    if(!selectedId){el('p',null,'Load a player to view assigned abilities and Gamebreaker progress.',content);return true;}
    if(prof.gamebreaker){
     const g=prof.gamebreaker;const box=el('div','ae-gb'+(g.active?' active':''),null,content);
@@ -318,7 +426,7 @@
   const foot=el('div','ae-foot','PIXEL UI · LOCAL SAVE ONLY · ONLINE EXCLUDES ABILITY MODIFIERS',shell);
   return true;
  }
- function show(){const d=root.document;if(!d?.body)return false;close();selectedId='';tab='overview';statusText='';css();const p=panel=d.createElement('dialog');p.id=TAG;p.setAttribute('aria-label','Abilities editor and player card');for(const key of ['keydown','keyup','pointerdown','pointerup','touchstart','touchend'])p.addEventListener(key,e=>e.stopPropagation());d.body.appendChild(p);try{if(p.showModal)p.showModal();}catch(_){}return render();}
+ function show(opts={}){const d=root.document;if(!d?.body)return false;close();teamIndex=-1;nfl=null;source=opts?.roster||null;finish=opts?.onClose;selectedId=opts?.id||'';tab=selectedId?'abilities':'overview';statusText='';css();const p=panel=d.createElement('dialog');p.id=TAG;p.addEventListener('cancel',()=>close());p.setAttribute('aria-label','Abilities editor and player card');for(const key of ['keydown','keyup','pointerdown','pointerup','touchstart','touchend'])p.addEventListener(key,e=>e.stopPropagation());d.body.appendChild(p);try{if(p.showModal)p.showModal();}catch(_){}const result=render();if(opts.id)p.querySelector?.('.ae-tabs')?.scrollIntoView?.({block:'start'});return result;}
  function toggle(){return panel?close():show();}
  function loadPlayer(id){selectedId=String(id??'').trim();tab='overview';return render();}
  root.RBUAbilityEditor={show,close,toggle,render,loadPlayer,status:()=>statusText,tab:()=>tab,playerId:()=>selectedId};

@@ -25,6 +25,9 @@
   const def=Object.assign({id,name,positions:Array.isArray(positions)?positions:[positions],category,description},extra||{});
   ABILITIES.push(def);BY_ID[id]=def;return def;
  }
+ add('first-one-free','First One Free',['RB','WR','TE','QB'],'physical','Break the first tackle on each snap, including a dive.',{signature:true});
+ add('run-and-gun','Run and Gun',['QB'],'physical','Keep the aimed direction on moving throws, including lobs. Range and coverage still matter.',{signature:true});
+ add('avalanche','Avalanche',['DL','LB','DB'],'physical','Force a fumble on a downhill hit toward the opposing backfield.',{signature:true});
  // Original 13 abilities keep their existing ids, names and descriptions.
  add('deep-accuracy','Deep Accuracy',['QB'],'physical','Fits tight windows on deep throws.');
  add('pocket-awareness','Pocket Awareness',['QB'],'physical','Stays calm and accurate under pressure.');

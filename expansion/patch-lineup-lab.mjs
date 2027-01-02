@@ -82,3 +82,38 @@ edit(NATIVE,s=>{
  return s;
 });
 console.log('Lineup Lab native patches applied.');
+
+// Resolve signature skills only after native collision checks, before tackle
+// animations, stats and dice. A free first contact wins over a strip attempt.
+edit(NATIVE,s=>{
+ if(s.includes('/* RBE signature contact */'))return s;
+ const contact=`/* RBE signature contact */
+  var rbeHit = window.RBUPlayerAbilities?.onContact(_inst,__yy__v1191,
+    yyInst(_inst,_other,gmlball),yyInst(_inst,_other,gmlcont));
+  if(rbeHit==='break'){
+    gml_Script_s_set_anim(_inst,__yy__v1191,4);
+    _inst.speed=0;
+    gml_Script_s_sound_tackle(__yy__v1191,_inst);
+    return;
+  }
+  if(rbeHit==='fumble'){
+    gml_Script_s_drop_ball(__yy__v1191,_inst,true);
+    gml_Script_s_sound_tackle(__yy__v1191,_inst);
+    return;
+  }
+  `;
+ for(const key of ['if (yyfgreater(__yy__v1191.gmljumps, 0)) {','if (!yyGetBool(gml_Script_s_opponent_goalside(__yy__v1191, _inst, _inst))) {']){
+  must(s,key,'Carrier contact');s=s.replace(key,()=>contact+key);
+ }
+ const cpu='this.passAccurate = Math.random() < aimChance;';
+ must(s,cpu,'CPU moving throw');
+ return s.replace(cpu,'this.passAccurate = window.RBUPlayerAbilities?.perfectThrow(qb,throwingOnMove) || Math.random() < aimChance;');
+});
+
+// Read-only menu directory, using the same serial order as franchise creation.
+edit(CORE,s=>{
+ if(s.includes('abilityTeams:'))return s;
+ const key='const api={ensureRosters,loadRosterCsv,';
+ must(s,key,'NFL ability directory');
+ return s.replace(key,key+'abilityTeams:()=>{let serial=0;return opening.map(team=>team.map(p=>({...p,bars:p.bars.slice(),id:++serial})));},');
+});

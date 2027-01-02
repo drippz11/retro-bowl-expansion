@@ -62,6 +62,44 @@
   return out;
  }
  function matches(a,playerId){return a.playerId!=null&&String(a.playerId)===String(playerId);}
+ // Store explicit selections separately so the ratings scan cannot re-equip
+ // a removed skill. Restoring defaults reveals the original assignments.
+ const picksKey=KEY+'_selections';
+ let picks;
+ function selections(){
+  if(!picks){
+   picks=new Map();
+   try{
+    for(const [id,rows] of JSON.parse(root.localStorage.getItem(picksKey)||'[]')){
+     if(Array.isArray(rows))picks.set(id,rows.map(validate).filter(x=>x&&matches(x,id)));
+    }
+   }catch(_){}
+  }
+  return picks;
+ }
+ function proId(id,name){return 'pro:'+id+':'+String(name).trim().toLowerCase();}
+ function selected(id){return selections().get(String(id));}
+ function effective(id){return selected(id)??all();}
+ function saveSelection(id,rows){
+  const next=new Map(selections());
+  if(rows===null)next.delete(id);else next.set(id,rows);
+  try{root.localStorage.setItem(picksKey,JSON.stringify([...next]));}
+  catch(_){return {ok:false,error:'Device storage is full or unavailable.'};}
+  picks=next;return {ok:true};
+ }
+ function choose(playerId,position,skill){
+  const id=String(playerId||''),def=reg()?.get(skill);
+  if(!id||online())return {ok:false,error:'Select an offline player.'};
+  if(skill===null)return saveSelection(id,null);
+  if(!def||(!def.positions.includes(position)&&!def.positions.includes('ALL')))return {ok:false,error:'Unavailable at this position.'};
+  const rows=effective(id).filter(a=>matches(a,id));
+  if(rows.some(a=>a.ability===skill))return saveSelection(id,rows.filter(a=>a.ability!==skill));
+  const signature=a=>reg().get(a.ability)?.signature;
+  if(!def.signature&&rows.filter(a=>!signature(a)).length>=5)return {ok:false,error:'Remove a skill to free one of the five slots.'};
+  const next=def.signature?rows.filter(a=>!signature(a)):rows;
+  next.push({id:'pick:'+skill,playerId:id,name:def.name,ability:skill,rating:99,tier:'platinum',createdAt:Date.now()});
+  return saveSelection(id,next);
+ }
  function list(ability){const out=all().map(clone);return ability?out.filter(x=>x.ability===ability):out;}
  function add(a){const v=validate(a);if(!v)return {ok:false,error:'invalid-ability'};const items=all();if(items.some(x=>x.id===v.id))return {ok:false,error:'duplicate-id'};const next=items.concat([v]);if(!save(next))return {ok:false,error:'storage-unavailable'};return {ok:true,ability:clone(v)};}
  function update(id,patch){
@@ -73,7 +111,7 @@
   return {ok:true,ability:clone(v)};
  }
  function remove(id){const items=all();const next=items.filter(x=>x.id!==String(id));if(next.length===items.length)return {ok:false,error:'not-found'};if(!save(next))return {ok:false,error:'storage-unavailable'};return {ok:true};}
- function clear(){invalidate();return {ok:true,cleared:save([])};}
+ function clear(){try{root.localStorage.removeItem(picksKey);picks=null;}catch(_){}invalidate();return {ok:true,cleared:save([])};}
  const CSS='#rbpa-overlay{position:fixed;inset:0;z-index:99967;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.85);font-family:"Press Start 2P",monospace;color:#fff}#rbpa-overlay.rbpa-open{display:flex}.rbpa-panel{background:#151922;border:3px solid #e8edf5;padding:16px;max-width:90vw;max-height:80vh;overflow:auto;border-radius:4px}.rbpa-title{color:#f3f5fa;font-size:14px;margin-bottom:10px;text-align:center}.rbpa-row{padding:6px 0;border-bottom:1px solid #333;font-size:10px}.rbpa-btn{background:#c82435;color:#fff;border:none;padding:6px 12px;margin:4px;cursor:pointer;font-family:inherit;font-size:9px;border-radius:2px}';
  const PROFILE_CSS='#rbpa-profile-panel{position:fixed;z-index:2147482995;display:none;box-sizing:border-box;overflow:auto;pointer-events:none;background:linear-gradient(160deg,#192132,#0e1520);color:#f4f6fb;border:3px solid #e8edf5;border-radius:4px;padding:6px 8px;font:10px/1.25 system-ui,-apple-system,Segoe UI,sans-serif;box-shadow:0 4px 0 #070b12}#rbpa-profile-panel.rbpa-open{display:block}#rbpa-profile-panel .rbpa-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px;color:#f5c84c;font-weight:800;font-size:10px;letter-spacing:.08em}#rbpa-profile-panel .rbpa-badge{padding:1px 5px;border-radius:2px;background:#f5c84c;color:#111722;font-weight:900;font-size:9px}#rbpa-profile-panel .rbpa-badge.x{background:#fff}#rbpa-profile-panel .rbpa-badge.x.active{background:#ff343f;color:#fff}#rbpa-profile-panel .rbpa-ab{padding:3px 0;border-top:1px solid #344054}#rbpa-profile-panel .rbpa-ab-name{font-weight:800;color:#fff}#rbpa-profile-panel .rbpa-ab-tier{color:#f5c84c;font-weight:700;margin-left:6px;font-size:9px}#rbpa-profile-panel .rbpa-ab-desc{color:#d5deeb}#rbpa-profile-panel .rbpa-gb{margin-top:3px;padding:4px 6px;border:1px solid #f5c84c;background:#0b111b;border-radius:3px}#rbpa-profile-panel .rbpa-gb.active{border-color:#ff343f;background:#241016}#rbpa-profile-panel .rbpa-gb-title{font-weight:900;color:#fff;letter-spacing:.04em}#rbpa-profile-panel .rbpa-gb.active .rbpa-gb-title{color:#ff5a63}#rbpa-profile-panel .rbpa-gb-line{color:#d5deeb}#rbpa-profile-panel .rbpa-empty{color:#c5cfdd}';
  function injectCSS(){const d=root.document;if(!d?.head||d.getElementById('rbpa-css'))return;const st=d.createElement('style');st.id='rbpa-css';st.textContent=CSS+PROFILE_CSS;d.head.appendChild(st);}
@@ -255,7 +293,7 @@
  function ensureEngineMatch(){const c=root.RBC27?.controller?.();return c&&!online()&&(!practice()||practiceAllowed())?startMatchForController(c):null;}
  function assignedGamebreaker(playerId){
   if(playerId==null)return null;
-  const assigned=all().filter(a=>matches(a,playerId)&&(a.tier==='platinum'||a.tier==='gamebreaker')&&Number(a.rating)>=90);
+  const assigned=effective(playerId).filter(a=>matches(a,playerId)&&(a.tier==='platinum'||a.tier==='gamebreaker')&&Number(a.rating)>=90);
   for(const ability of GB_ORDER){
    if(assigned.some(a=>GB_BY_ABILITY[a.ability]===ability))return ability;
   }
@@ -311,7 +349,7 @@
  }
  function rawAbilityWeight(playerId,names){
   if(playerId==null)return 0;let weight=0;
-  for(const a of all()){if(matches(a,playerId)&&names.includes(a.ability)&&abilityAllowed(a.ability))weight=Math.max(weight,TIERS[a.tier]??1);}
+  for(const a of effective(playerId)){if(matches(a,playerId)&&names.includes(a.ability)&&abilityAllowed(a.ability))weight=Math.max(weight,TIERS[a.tier]??1);}
   return weight;
  }
  function abilityWeight(playerId,names){
@@ -390,6 +428,13 @@
    const pos=Number(mapGet(m,'position')),rand=mapGet(m,'randnum'),skin=mapGet(m,'skin'),fx=mapGet(m,'face_x'),fy=mapGet(m,'face_y');
    const fingerprint=JSON.stringify([first,last,Number.isFinite(pos)?pos:'',rand??'',skin??'',fx??'',fy??'']);
    const id='native:'+fingerprint;
+   const pro=mapGet(m,'rb_franchise_id');
+   if(pro!=null&&pro!==-4){
+    const pid=proId(pro,first+' '+last);
+    if(selected(pid))return pid;
+   }
+   const template='historic:'+(first+' '+last).toLowerCase();
+   if(selected(template)&&reg()?.historicalFor(first+' '+last,POS[pos]))return template;
    const previous=mapGet(m,'rb_ability_id');
    // Native roster loaders recycle map handles and overwrite the occupant's
    // fields. Only reuse the cached id when it still names the current
@@ -510,7 +555,7 @@
  function profileAbilities(playerId){
   if(playerId==null)return {abilities:[],gamebreaker:null,designation:null,identity:null};
   const id=String(playerId);
-  const abilities=all().filter(a=>matches(a,id)).map(a=>Object.assign({},a,{description:info(a.ability).description,tierLabel:tierLabel(a.tier)}));
+  const abilities=effective(id).filter(a=>matches(a,id)).map(a=>Object.assign({},a,{description:info(a.ability).description,tierLabel:tierLabel(a.tier)}));
   const assigned=assignedGamebreaker(id);
   const state=gamebreakerState(id)||(assigned?{ability:assigned,progress:0,failures:0,active:false,target:activationTarget(GAMEBREAKERS[assigned])}:null);
   const gb=state?Object.assign({},state,{rule:clone(GAMEBREAKERS[state.ability]),label:GAMEBREAKERS[state.ability].label,requirement:GAMEBREAKERS[state.ability].requirement,lossText:GAMEBREAKERS[state.ability].lossText}):null;
@@ -756,7 +801,7 @@
     for(const d of ctx.defenders){if(!d||d.gmldead||!Number.isFinite(Number(d.x))||!Number.isFinite(Number(d.y)))continue;const dist=Math.hypot(Number(d.x)-Number(player.x),Number(d.y)-Number(player.y));if(dist<nd){const did=nativePlayerId(d);if(did){nd=dist;nearest=did;}}}
     if(nearest)coverageWatch.set(String(rid),{playerId:nearest,playId:coveragePlayId()});
    }
-   let bonus=rid?receiverBonus({id:rid},all())+(match&&activeReceiverBonus(rid,match.id)):0;
+   let bonus=rid?receiverBonus({id:rid},effective(rid))+(match&&activeReceiverBonus(rid,match.id)):0;
    if(player)bonus+=tendencyValue(player,'read')+momentumBonus(player);
    const qb=ctx?.qb;const qid=qb?nativePlayerId(qb):null;
    if(qid)bonus+=abilityWeight(qid,['deep-accuracy'])*0.9+abilityWeight(qid,['pocket-awareness'])*0.6+abilityWeight(qid,['deep-ball-specialist'])*0.6+abilityWeight(qid,['pocket-presence'])*0.4+abilityWeight(qid,['play-action-master'])*0.4+abilityWeight(qid,['two-minute-general'])*0.4+abilityWeight(qid,['field-general'])*0.5+tendencyValue(qb,'pass')*0.5+(abilityActive(qid,'field-general')?0.6:0);
@@ -899,12 +944,41 @@
   }catch(_){}
   return null;
  }
+ const broken=new WeakMap(),aim=new WeakMap();
+ function hasSkill(p,skill){
+  if(!p||blocked()||!abilityAllowed(skill))return false;
+  const id=nativePlayerId(p);
+  return id!=null&&effective(id).some(a=>matches(a,id)&&a.ability===skill);
+ }
+ function onContact(def,runner,ball,c){
+  if(!c||!ball||!runner||!def||runner.gmldead||ball.gmlis_dead||blocked())return '';
+  const held=ball.gmlholder;
+  if(held!==runner&&(runner.id==null||Number(held?.id??held?.value??held)!==Number(runner.id?.value??runner.id)))return '';
+  if(![2,5,9,13,19].includes(Number(ball.gmlstate)))return '';
+  const snap=String(c.gmlsnaps)+':'+c.gmlpossession;
+  const last=broken.get(c);
+  if(!(last?.snap===snap&&last.runner===runner)&&hasSkill(runner,'first-one-free')){
+   broken.set(c,{snap,runner});return 'break';
+  }
+  // Downhill is relative to the current carrier, including a pick return.
+  const dir=Number(c.gmldrivedir)*(runner.gmloffense?1:-1);
+  const vx=Number(def.hspeed),vy=Number(def.vspeed)||0;
+  if(-dir*vx>0.1&&Math.abs(vx)>=Math.abs(vy)&&hasSkill(def,'avalanche'))return 'fumble';
+  return '';
+ }
+ function perfectThrow(qb,moving){
+  return !!moving&&Number(qb?.gmlposition)===1&&hasSkill(qb,'run-and-gun');
+ }
  function passPrepareModifier(value,ctx){
   try{
    if(blocked())return value;
    if(!ctx?.ball&&!ctx?.qb)return value;
+   if(ctx.ball)aim.delete(ctx.ball);
    const qb=qbFromCtx(ctx);
    if(!qb||Number(qb.gmlposition)!==1)return value;
+   const moving=Math.hypot(Number(qb.hspeed)||0,Number(qb.vspeed)||0)>.05||
+    Math.hypot(qb.x-qb.xprevious,qb.y-qb.yprevious)>.05;
+   if(ctx.ball&&Number.isFinite(ctx.ball.gmldirec)&&perfectThrow(qb,moving))aim.set(ctx.ball,ctx.ball.gmldirec);
    const id=nativePlayerId(qb);if(!id)return value;
    const ctrl=root.RBC27?.controller?.()||matchController;const iceW=(abilityActive(id,'ice-in-his-veins')||lateClose(ctrl))?abilityWeight(id,['ice-in-his-veins']):0;
    const bigW=lateClose(ctrl)?Math.max(abilityWeight(id,['big-game-performer']),abilityWeight(id,['rivalry-performer']),abilityWeight(id,['clutch'])):0;
@@ -933,6 +1007,10 @@
  function passFlightPaceModifier(pace,ctx){
   try{
    if(blocked()||!Number.isFinite(Number(pace)))return pace;
+   // This runs after native release error and stadium noise, before flight.
+   if(aim.has(ctx?.ball)){
+    ctx.ball.gmldirec=aim.get(ctx.ball);aim.delete(ctx.ball);
+   }
    const qb=qbFromCtx(ctx);if(!qb)return pace;const id=nativePlayerId(qb);if(!id)return pace;
    const xfQb=xFactorState(id);const xfPace=xfQb&&xfQb.xRole==='QB'&&xfQb.ability==='field-general'?(xFactorActive(id)?0.02:0.008)*xFactorMood(id):0;
    const bonus=abilityWeight(id,['gunslinger'])*0.03+abilityWeight(id,['quick-draw'])*0.02+tendencyValue(qb,'deep')*0.15+xfPace+(abilityActive(id,'field-general')?0.015:0);
@@ -1163,7 +1241,7 @@
    const read=native.apply(this,arguments);
    try{if(!blocked()&&read&&Number.isFinite(read.quality)){
     const rid=nativePlayerId(read.player);const qid=nativePlayerId(arguments[2]);
-    let bonus=rid?receiverBonus({id:rid},all())+(match&&activeReceiverBonus(rid,match.id)):0;
+    let bonus=rid?receiverBonus({id:rid},effective(rid))+(match&&activeReceiverBonus(rid,match.id)):0;
     if(qid)bonus+=abilityWeight(qid,['deep-accuracy'])*0.9+abilityWeight(qid,['pocket-awareness'])*0.6+(abilityActive(qid,'field-general')?0.6:0);
     if(bonus>0)return Object.assign({},read,{quality:read.quality+Math.min(4.5,bonus)});
    }}catch(_){}
@@ -1203,13 +1281,15 @@
  }
  function resetPlayer(playerId){
   if(playerId==null)return {ok:false,error:'missing-player-id'};
-  const id=String(playerId),items=all(),next=items.filter(a=>!matches(a,id));
+  const id=String(playerId);
+  if(selected(id)&&!saveSelection(id,null).ok)return {ok:false,error:'storage-unavailable'};
+  const items=all(),next=items.filter(a=>!matches(a,id));
   if(next.length===items.length)return {ok:true,removed:0};
   if(!save(next))return {ok:false,error:'storage-unavailable'};
   nativeSeen.delete(id);identityCache.delete(id);
   return {ok:true,removed:items.length-next.length};
  }
- root.RBUPlayerAbilities={abilities:()=>abilityIds().slice(),info:ability=>clone(info(ability)),tiers:()=>Object.keys(TIERS),validate,add,update,remove,list,clear,show,close,toggle,refresh,receiverBonus,nativePlayerId,nativeProfile,tierLabel,assignRosterAbilities,profileAbilities,drawPlayerMarker,renderProfile,updateProfilePanel,beginMatch,startMatchForController,matchId:()=>match?.id||null,equipGamebreaker,equipXFactor,xFactorLineup,xFactorRole,xFactorState,xFactorActive,xFactorRoles:()=>clone(XFACTOR_ROLES),xFactorInfo:role=>XFACTOR_ROLES[role]?clone(XFACTOR_ROLES[role]):null,gamebreakerState,recordGamebreakerEvent,recordPlayerEvent,recordCoverageBigPlay,endMatch,equipAssignedGamebreaker,activeReceiverBonus,gamebreakerSnapshot,gamebreakers:()=>Object.keys(GAMEBREAKERS),gamebreakerInfo:ability=>GAMEBREAKERS[ability]?clone(GAMEBREAKERS[ability]):null,identityFor,identityForPlayer,settings:()=>Object.assign({},settings()),practiceAllowed,noteWorkload,recordConfidence,recordMomentum,fatigueFactor,momentumBonus,exportPack,importPack,resetPlayer,invalidateIdentity,install,status:()=>installed?'receiver-read-connected':'waiting-for-engine'};
+ root.RBUPlayerAbilities={choose,proId,onContact,perfectThrow,customized:id=>!!selected(id),abilities:()=>abilityIds().slice(),info:ability=>clone(info(ability)),tiers:()=>Object.keys(TIERS),validate,add,update,remove,list,clear,show,close,toggle,refresh,receiverBonus,nativePlayerId,nativeProfile,tierLabel,assignRosterAbilities,profileAbilities,drawPlayerMarker,renderProfile,updateProfilePanel,beginMatch,startMatchForController,matchId:()=>match?.id||null,equipGamebreaker,equipXFactor,xFactorLineup,xFactorRole,xFactorState,xFactorActive,xFactorRoles:()=>clone(XFACTOR_ROLES),xFactorInfo:role=>XFACTOR_ROLES[role]?clone(XFACTOR_ROLES[role]):null,gamebreakerState,recordGamebreakerEvent,recordPlayerEvent,recordCoverageBigPlay,endMatch,equipAssignedGamebreaker,activeReceiverBonus,gamebreakerSnapshot,gamebreakers:()=>Object.keys(GAMEBREAKERS),gamebreakerInfo:ability=>GAMEBREAKERS[ability]?clone(GAMEBREAKERS[ability]):null,identityFor,identityForPlayer,settings:()=>Object.assign({},settings()),practiceAllowed,noteWorkload,recordConfidence,recordMomentum,fatigueFactor,momentumBonus,exportPack,importPack,resetPlayer,invalidateIdentity,install,status:()=>installed?'receiver-read-connected':'waiting-for-engine'};
  if(!install()&&typeof root.setInterval==='function'){let tries=0;const timer=root.setInterval(()=>{if(install()||++tries>=80)root.clearInterval(timer);},250);}
  if(typeof root.addEventListener==='function')root.addEventListener('pagehide',()=>{stopTimers();if(profilePanel)profilePanel.remove();profilePanel=null;});
 })(window);

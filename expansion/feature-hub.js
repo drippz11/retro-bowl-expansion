@@ -167,7 +167,7 @@ function recoverMoment(sc,decided,won,score){
  function leagueRoom(){
   const s=screen('CUSTOM LEAGUES','LOCAL • SEASON SIMULATOR'),api=root.RBULeagueCreator;
   if(!api){add(s,'p','League tools unavailable.');return;}
-  const note=add(s,'p','Build a league of 2–16 teams. Simulate a round robin here. Exhibition and Coach saves stay separate.');
+  const note=add(s,'p','Pick 2–16 teams. Enter your Exhibition scores or simulate games, then play out the title bracket. Results save locally.');
   const form=add(s,'div',null,'fh-row'),level=add(form,'select');
   const choices={
    'High school':'Therrell (GA)|Mays (GA)|Carver Atlanta (GA)|Westlake (GA)|Grayson (GA)|Buford (GA)|Milton (GA)|Collins Hill (GA)|North Atlanta (GA)|Douglas County (GA)|Marietta (GA)|Valdosta (GA)|Mater Dei (CA)|St. John Bosco (CA)|IMG Academy (FL)|Duncanville (TX)'.split('|'),
@@ -281,32 +281,71 @@ function recoverMoment(sc,decided,won,score){
       }catch{status.textContent='Image could not be saved.';}finally{URL.revokeObjectURL(url);}
      };
     }
+    const schedule=l.clubs.flatMap((_,i)=>l.clubs.slice(i+1).map((_,j)=>[i,i+j+1]));
     function standings(){
      table.replaceChildren();
-     const wins=l.clubs.map(()=>0);
-     for(const g of l.games)wins[g.winner]++;
-     const order=wins.map((_,i)=>i).sort((i,j)=>wins[j]-wins[i]);
+     const wins=l.clubs.map(()=>0),losses=wins.slice(),diff=wins.slice();
+     const n=schedule.length,post=l.games.slice(n);
+     for(const [k,g] of l.games.slice(0,n).entries()){
+      const [i,j]=schedule[k];
+      wins[g.winner]++;losses[g.winner===i?j:i]++;
+      const margin=Number(g.awayScore)-Number(g.homeScore);
+      if(Number.isFinite(margin)){diff[i]+=margin;diff[j]-=margin;}
+     }
+     const order=wins.map((_,i)=>i).sort((i,j)=>wins[j]-wins[i]||diff[j]-diff[i]||i-j);
+     add(table,'h2','STANDINGS • '+Math.min(n,l.games.length)+' / '+n);
+     add(table,'p','Seeds by wins, then point differential, then entry order. '+(order.length>=4?'Top four advance.':'Top two advance.'));
+
      for(const i of order){
       const t=l.clubs[i],row=add(table,'details'),summary=add(row,'summary');
       const y=Object.keys(t.logos).map(Number).filter(y=>y<=+year.value).sort((a,b)=>b-a)[0];
       if(y){const logo=add(summary,'img');logo.src=t.logos[y];logo.height=32;logo.style.maxWidth='65px';logo.alt=y+' logo';}
-      add(summary,'span',' '+t.name+' • '+wins[i]+' W');
+      add(summary,'span',' #'+(order.indexOf(i)+1)+'  '+t.name+' • '+wins[i]+'–'+losses[i]+'  ('+(diff[i]>0?'+':'')+diff[i]+')');
       if(t.field){const field=add(row,'img');field.src=t.field;field.style.width='100%';field.alt=t.name+' field';}
       upload(row,'Logo • '+year.value,data=>{const k=Number(year.value),old=t.logos[k];if(!year.checkValidity()||!k)throw Error();t.logos[k]=data;return ()=>{if(old)t.logos[k]=old;else delete t.logos[k];};});
       upload(row,'Home field',data=>{const old=t.field;t.field=data;return ()=>t.field=old;});
      }
-     const schedule=l.clubs.flatMap((_,i)=>l.clubs.slice(i+1).map((_,j)=>[i,i+j+1]));
-     const next=schedule[l.games.length];
+     const semis=order.length>=4;
+     const regular=l.games.length<n;
+     const title=!regular&&post.length===(semis?2:0);
+     const done=post.length>(semis?2:0);
+     const next=regular?schedule[l.games.length]:done?null:!semis?[order[1],order[0]]:
+      post.length===0?[order[3],order[0]]:post.length===1?[order[2],order[1]]:[post[1].winner,post[0].winner];
      if(next){
-      const [i,j]=next;
+      const [i,j]=next,away=l.clubs[i].name,home=l.clubs[j].name;
+      const round=regular?'GAME '+(l.games.length+1):title?'CHAMPIONSHIP':'SEMIFINAL '+(post.length+1);
+      add(table,'h2',round+' • '+away+' @ '+home);
       if(l.clubs[j].field){const image=add(table,'img');image.src=l.clubs[j].field;image.style.width='100%';image.alt='Home field';}
-      btn(table,'SIM • '+l.clubs[i].name+' @ '+l.clubs[j].name,()=>{
-       const points=()=>7*Math.floor(Math.random()*6)+3*Math.floor(Math.random()*4);
-       const a=points();let b=points();if(a===b)b+=3;
-       l.games.push({winner:a>b?i:j,label:l.clubs[i].name+' '+a+' – '+b+' '+l.clubs[j].name});
-       if(!save())l.games.pop();
+      const inputs=add(table,'div',null,'fh-row');
+      const scores=[away,home].map(name=>{
+       const label=add(inputs,'label',name),field=add(label,'input');
+       field.type='number';field.min=0;field.max=999;field.inputMode='numeric';field.placeholder='Score';
+       field.setAttribute('aria-label',name+' score');return field;
+      });
+      function result(a,b){
+       return {winner:a>b?i:j,awayScore:a,homeScore:b,label:round+' • '+away+' '+a+' – '+b+' '+home};
+      }
+      function record(game){
+       l.games.push(game);
+       if(!save())l.games.pop();else status.textContent='Result saved.';
+      }
+      btn(table,'SAVE FINAL SCORE',()=>{
+       const [a,b]=scores.map(f=>/^\d{1,3}$/.test(f.value)?Number(f.value):NaN);
+       if(!Number.isInteger(a)||!Number.isInteger(b)||a===b){status.textContent='Enter two different whole scores from 0 to 999.';return;}
+       record(result(a,b));
       },true);
-     }else add(table,'h2','Top record • '+order.filter(i=>wins[i]===wins[order[0]]).map(i=>l.clubs[i].name).join(' / '));
+      const points=()=>7*Math.floor(Math.random()*6)+3*Math.floor(Math.random()*4);
+      btn(table,'SIM • '+away+' @ '+home,()=>{const a=points(),b=points();record(result(a,a===b?b+3:b));});
+      if(regular&&n-l.games.length>1)btn(table,'SIM TO PLAYOFFS',()=>{
+       const start=l.games.length;
+       for(const [x,y] of schedule.slice(start)){
+        const a=points();let b=points();if(a===b)b+=3;
+        l.games.push({winner:a>b?x:y,awayScore:a,homeScore:b,label:l.clubs[x].name+' '+a+' – '+b+' '+l.clubs[y].name});
+       }
+       if(!save())l.games.length=start;
+      });
+     }else add(table,'h2','★ CHAMPION • '+l.clubs[post.at(-1).winner].name);
+     if(l.games.length)btn(table,'UNDO LAST RESULT',()=>{const last=l.games.pop();if(!save())l.games.push(last);else status.textContent='Result removed.';});
      for(const g of l.games.slice().reverse())add(table,'p',g.label);
     }
     year.onchange=standings;standings();
@@ -317,7 +356,7 @@ function recoverMoment(sc,decided,won,score){
  }
  const features=[
   ['PERFORMANCE','Simpler broadcast effects for older devices.','DISPLAY','light'],
-  ['CUSTOM LEAGUES','Build a local season, upload logos and fields, or try community colleges.','SEASON SIM','local'],
+  ['CUSTOM LEAGUES','Run a season, enter scores, seed the playoffs and crown a champion.','SEASON SIM','local'],
   ['COACH MODE','Run a college, high-school or NFL team. Choose a supported start year and coach role, then manage recruiting, team lineups, contracts and league rules.','DYNASTY / FRANCHISE',1],
   ['COLLEGE GAMEDAY','Animated weekly pregame show with host campus, analysts, predictions and headgear picks.','PREGAME SHOW','gameday'],
   ['MY CAREER','Create your player, climb from high school through college and the pros, and tune progression in Career Settings.','PLAYER CAREER',2],
