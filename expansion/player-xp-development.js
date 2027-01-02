@@ -531,6 +531,34 @@
 .rbuxp-empty{color:#9fb4d6;font-size:7px;padding:8px 3px}
 #rbuxp-dev-panel .rbuxp-row{flex-wrap:wrap}
 #rbuxp-dev-panel .rbuxp-xp{flex:1 1 100%;white-space:normal;line-height:1.5;color:#cfe2ff}
+#rbuxp-postgame-panel[data-week="yes"]{
+ inset:0;width:100%;height:100%;border:0;box-shadow:none;pointer-events:auto;
+ padding:clamp(10px,2.5vh,34px) 4vw max(12px,env(safe-area-inset-bottom));
+ background:linear-gradient(125deg,#382465,#161734 52%,#091929);font:clamp(12px,1.35vw,24px)/1.35 RBUBoot,monospace}
+[data-week=yes] .rbuxp-head{border-bottom:3px solid #ffda6a;padding:0 0 .6em;margin:0;flex:none}
+[data-week=yes] .rbuxp-title{font-size:1.64em;color:white;white-space:normal}
+[data-week=yes] .rbuxp-sub{font-size:.78em;color:#ffdb70;margin-right:105px}
+[data-week=yes] .rbuxp-body{overscroll-behavior:contain;touch-action:pan-y;scrollbar-color:#ffda6a #0c1430}
+[data-week=yes] .rbuxp-row{display:grid;grid-template-columns:30% 21% 1fr;font-size:1em;min-height:5.4vh;padding:.38em .6em;gap:1%;background:#0c142ae6}
+[data-week=yes] .rbuxp-row:nth-child(even){background:#213156ce}
+[data-week=yes] .rbuxp-name{white-space:normal;overflow-wrap:anywhere}
+[data-week=yes] .rbuxp-pos{font-size:.8em;color:#7cdcfe;margin-left:.7em}
+[data-week=yes] .rbuxp-badge{font-size:.83em;justify-self:start;padding:.25em .55em}
+[data-week=yes] .rbuxp-xp{font-size:.74em;white-space:normal;text-align:right}
+[data-week=yes] .rbuxp-xp b{font-size:1.34em}
+[data-week=yes] .rbuxp-foot{font-size:.91em;flex-wrap:wrap;border-top:2px solid #92b5df;margin:0;padding:.65em 0}
+.rbuxp-actions{display:flex;justify-content:space-between;gap:8px;padding-top:6px;flex:none}
+.rbuxp-actions button,#rbuxp-return{font:inherit;color:white;background:#302956;border:2px solid white;box-shadow:-3px 3px #13112d;padding:.5em 1em;cursor:pointer;min-height:36px}
+.rbuxp-actions button:last-child{background:#ffda6a;color:#111a32}
+.rbuxp-actions button:disabled{opacity:.65}
+#rbuxp-return{position:fixed;top:5px;left:20%;z-index:2147482985;font:13px RBUBoot,monospace}
+@media(max-width:680px){
+ [data-week=yes] .rbuxp-row{grid-template-columns:1fr auto;gap:4px}
+ [data-week=yes] .rbuxp-xp{grid-column:1/-1;text-align:left;font-size:1em}
+ [data-week=yes] .rbuxp-title{font-size:1.3em}
+ [data-week=yes] .rbuxp-sub{display:none}
+ [data-week=yes] .rbuxp-head{padding-right:110px}
+}
 @media (max-width:700px){.rbuxp-title{font-size:8px}.rbuxp-row{font-size:6px}.rbuxp-xp{font-size:6px}}
 `;
  function doc(){return root.document||null;}
@@ -587,19 +615,49 @@
   const key=JSON.stringify(sorted.map(r=>[r.playerId,r.traitId,r.multiplier,r.ageFactor,r.lastXp?.base,r.lastXp?.final,r.lastXp?.bonus,r.games,r.overall]));
   return {key,rows:sorted,summary:(()=>{let base=0,final=0,bonus=0,n=0;for(const r of sorted){if(r.lastXp&&r.lastXp.source==='match'){base+=r.lastXp.base;final+=r.lastXp.final;bonus+=r.lastXp.bonus;n++;}}return {base,final,bonus,count:n};})()};
  }
+ // Native XP room enables its Continue instance only after condition and GPA settle.
+ function weekButton(){try{return root.GetWithArray?.(100621)?.[0];}catch(_){return null;}}
+ let viewingStats=false;
+ function weekActions(panel,d){
+  const bar=d.createElement('div');bar.className='rbuxp-actions';
+  function action(label,handler){
+   const button=d.createElement('button');button.type='button';button.textContent=label;
+   button.onclick=handler;bar.appendChild(button);return button;
+  }
+  function stats(){
+   viewingStats=true;panel.classList.remove('rbuxp-open');
+   const back=d.createElement('button');back.id='rbuxp-return';back.textContent='SHOW XP';
+   back.onclick=()=>{viewingStats=false;back.remove();refreshUI();};d.body.appendChild(back);
+  }
+  action('WEEK STATS',stats);
+  panel.forward=action('CONTINUE',()=>{
+   const button=weekButton();
+   if(!button||typeof root.gml_Script_btn_click_XP_Continue!=='function')return stats();
+   if(!button.visible||roomName()!=='rm_xp'||masterOf()?.gmlstage!==7)return;
+   panel.forward.disabled=true;
+   root.gml_Script_btn_click_XP_Continue(button,button);
+  });
+  panel.appendChild(bar);
+ }
  function renderPostgamePanel(){
   const d=doc();if(!d||!d.body)return false;
   const room=roomName();const active=['rm_xp','rm_post_match','rm_qb_post_match'].includes(room);
   let panel=d.getElementById('rbuxp-postgame-panel');
-  if(!active){if(panel)panel.classList.remove('rbuxp-open');return false;}
+  const master=masterOf(),week=room==='rm_xp'&&(master?.gmlstage==null||master.gmlstage===7);
+  if(!week){viewingStats=false;d.getElementById('rbuxp-return')?.remove();}
+  if(viewingStats)return false;
+  if(!active||room==='rm_xp'&&!week){if(panel)panel.classList.remove('rbuxp-open');return false;}
   const data=buildPostgamePanel();if(!data){if(panel)panel.classList.remove('rbuxp-open');return false;}
   panel=ensurePanel('rbuxp-postgame-panel');
+  data.key=room+'-'+master?.gmlweek+'-'+data.key;
+  panel.setAttribute('data-week',week?'yes':'no');
   if(panel.getAttribute('data-key')!==data.key){
    panel.setAttribute('data-key',data.key);
    panel.replaceChildren();
+   panel.style.cssText='';
    const head=d.createElement('div');head.className='rbuxp-head';
-   const title=d.createElement('span');title.className='rbuxp-title';title.textContent='DEVELOPMENT XP BONUS';head.appendChild(title);
-   const sub=d.createElement('span');sub.className='rbuxp-sub';sub.textContent='TRAIT × AGE CURVE';head.appendChild(sub);
+   const title=d.createElement('span');title.className='rbuxp-title';title.textContent=week?'END OF WEEK '+(master?.gmlweek??''):'DEVELOPMENT XP BONUS';head.appendChild(title);
+   const sub=d.createElement('span');sub.className='rbuxp-sub';sub.textContent=week?'DEVELOPMENT XP BONUS':'TRAIT × AGE CURVE';head.appendChild(sub);
    panel.appendChild(head);
    const body=d.createElement('div');body.className='rbuxp-body';
    for(const r of data.rows){
@@ -625,8 +683,13 @@
     const left=d.createElement('span');left.textContent='ROSTER TOTAL: '+s.base+' BASE → +'+s.final;foot.appendChild(left);
     const right=d.createElement('span');right.textContent='TRAIT BONUS +'+s.bonus;foot.appendChild(right);panel.appendChild(foot);
    }
+   if(week)weekActions(panel,d);
   }
-  placePanel(panel,{preferBelow:true,maxHeight:300,heightRatio:0.4});
+  if(week){
+   const button=weekButton();
+   panel.forward.disabled=!!button&&!button.visible;
+   panel.forward.textContent=panel.forward.disabled?'UPDATING…':'CONTINUE';
+  }else placePanel(panel,{preferBelow:true,maxHeight:300,heightRatio:0.4});
   panel.classList.add('rbuxp-open');return true;
  }
  function buildDevPanel(){

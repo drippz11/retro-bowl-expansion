@@ -1,7 +1,7 @@
 /* Professional difficulty (above Heisman Realism).
  *
  * The fifth difficulty button lives in gameplay/difficulty.js (patched by
- * patch-professional.mjs). This layer is active only when setting() === 5 and
+ * patch-professional.mjs). Base coverage and pocket tuning scale across all levels. Additional features apply on Professional
  * offline, and turns Professional from a label into football:
  *   - CPU pass rush: rating-scaled line resistance + first-step acceleration.
  *   - Disguised pressure: called blitzers align as coverage before the snap.
@@ -23,7 +23,7 @@
   if (!root || root.RBC27Professional || !root.RBC27) return;
   var R = root.RBC27;
   var OWNER = 'gameplay/professional';
-  var VERSION = '1.1.0';
+  var VERSION = '1.2.0';
   var OFFENSE_ASSET = 0x6c, DEFENSE_ASSET = 0x6d;
   var CALLS = ['run', 'short', 'medium', 'long'];
   var DEEP_RE = /(post|streak|corner|seam|fade|wheel|deep|fly|vertical|go_?route|out_?and_?up)/i;
@@ -894,17 +894,26 @@
       return clamp(Number(value) * (1 - red), 0.01, 0.99);
     } catch (_) { return value; }
   }
+  // Scale reads, not catch outcomes. Only the CPU defending a human gets help.
+  function coverageRead(c,p) {
+    if (!isCpuDefense(c) || online() || bothHuman() || !p || p.gmldead || p.gmloffense ||
+        (root.RBDefense && root.RBDefense.selected===p && root.RBDefense.liveSnap)) return 0;
+    var scale=[0.07,0.13,0.22,0.34,0.54,1][setting()] || 0;
+    return scale*(0.76+0.024*clamp(num(p.gmlskill,5),1,10));
+  }
   function onBlockingResistance(value, ctx) {
     try {
       if (!Number.isFinite(Number(value))) return value;
       var c = (ctx && ctx.cont) || controller();
-      if (!active(c) || !ctx || ctx.run) return value;
+      if (!ctx || ctx.run || online() || bothHuman()) return value;
       var p = ctx.player;
       if (!p || !p.gmloffense || Number(p.gmlposition) !== 5) return value;
       var info = sideInfo(c);
       if (!info || !info.userOffense) return value;
       var dl = rushRating(c, info.human === 0 ? 1 : 0);
-      var f = passBlockFactor(dl, powerOf(p), fitness(p));
+      var level=setting();
+      var f = level===5 ? Math.max(0.64,passBlockFactor(dl,powerOf(p),fitness(p))*0.95)
+        : 1-([0.008,0.015,0.025,0.04,0.065][level]||0);
       return Number(value) * f;
     } catch (_) { return value; }
   }
@@ -1175,7 +1184,7 @@
   installFormationWrapper();
 
   root.RBC27Professional = {
-    version: VERSION, owner: OWNER,
+    version: VERSION, owner: OWNER, coverageRead: coverageRead,
     active: active, selected: selected, setting: setting,
     tendency: tendencyFor, defenseTendency: defenseTendencyFor,
     _debug: {

@@ -708,3 +708,48 @@ test('built Realism pace is separate for Professional and restores on exit',()=>
  assert.ok(api.lerp(pace,3.9)>api.lerp(base,3.9)*1.25);
  pro=false;assert.deepEqual(Array.from(api.buffTable()),base);
 });
+
+test('pass reads and line pressure scale by level without changing runs or multiplayer',()=>{
+ const {db,ol}=players(),m=mount(),cont=m.state.cont;
+ const protection=run=>m.mods('blocking.resistance').apply(100,{player:ol,cont,run});
+ let last=0,previous=100;
+ for(let level=1;level<=5;level++){
+  m.state.setting=level;
+  const read=m.api.coverageRead(cont,db),block=protection(false);
+  assert.ok(read>last && block<previous);
+  assert.equal(protection(true),100);
+  last=read;previous=block;
+ }
+ for(const key of ['online','both']){
+  m.state[key]=true;
+  assert.equal(m.api.coverageRead(cont,db),0);assert.equal(protection(false),100);
+  m.state[key]=false;
+ }
+ cont.gmlpossession=1;
+ assert.equal(m.api.coverageRead(cont,db),0);
+});
+
+test('built deep safety carries verticals earlier without biting on a checkdown; LB reads a throw',()=>{
+ const dir=process.env.RBU_GAME_DIR;if(!dir)return;
+ const file=join(dir,'js','p88ded8c1d4cc4b125e307eb8ea839bc47e3c89728784adfd35d5be0e5229aa05.js');
+ const m=mount(),c=m.state.cont;
+ const safety={x:1520,y:384,gmlinum:11,gmlposition:9,gmlskill:8};
+ const lb={x:1390,y:390,gmlinum:6,gmlposition:7,gmlskill:8};
+ const wr={x:1415,y:360,gmlposition:4,hspeed:2},rb={x:1330,y:390,gmlposition:2,hspeed:0};
+ Object.assign(c,{rbDefenseCoverage:2,gmlx_scrim:1300,gmldrivedir:1});
+ wr.gmloffense=rb.gmloffense=true;
+ const root={RBDefense:{},RBC27Professional:m.api,YYASSET_REF:x=>x,GetWithArray:id=>id===108?[rb,wr]:[]};
+ const src=readFileSync(file,'utf8').replace('  function breakOnPass(', '  root.read={breakOnPass,deepSafetyMove,zoneSpec,dbReactionFrames}; function breakOnPass(');
+ runInNewContext(src,{window:root});
+ const d=root.read;
+ const check=routes=>{d.deepSafetyMove(safety,c,routes,d.zoneSpec(safety,c));return safety.rbDefenseZoneMatch;};
+ assert.equal(check([rb]),null);
+ assert.equal(check([rb,wr]),wr);
+ assert.equal(d.breakOnPass(safety,c,{}, {x:1330,y:390,frames:3,age:38}),false);
+ const pro=d.dbReactionFrames(lb,c);
+ const throwAtSlot=age=>d.breakOnPass(lb,c,{}, {x:1425,y:360,frames:4,age});
+ assert.equal(throwAtSlot(pro-1),false);
+ assert.equal(throwAtSlot(pro),true);
+ m.state.setting=4;
+ assert.ok(pro<d.dbReactionFrames(lb,c));
+});

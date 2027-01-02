@@ -439,3 +439,17 @@ test('XP patch injections never reference an undefined root binding in unwrapped
  new Function('window','box',guarded.replace(/out=s/g,'box.value=s'))(window,box);
  assert.equal(box.value,24);
 });
+
+test('full week XP screen respects native Continue and leaves the roster screen alone',()=>{
+ const s=setup({room:'rm_xp'}),master={gmlstage:7,gmlyear:2027,gmlweek:6,gmlroster:[s.map('WR')]};
+ const native={visible:false};let calls=0;
+ s.setMaster(master);s.root.GetWithArray=id=>id===100621?[native]:[];
+ s.root.gml_Script_btn_click_XP_Continue=()=>{calls++;master.gmlstage=8;};
+ s.X.refreshUI();
+ const p=s.root.document.getElementById('rbuxp-postgame-panel');
+ assert.match(p.textContent,/END OF WEEK 6/);
+ assert.equal(p.forward.disabled,true);p.forward.onclick();assert.equal(calls,0);
+ native.visible=true;s.X.refreshUI();assert.equal(p.forward.disabled,false);
+ p.forward.onclick();s.X.refreshUI();assert.equal(calls,1);
+ assert.equal(p.classList.contains('rbuxp-open'),false);
+});
