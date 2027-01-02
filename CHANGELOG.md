@@ -1,3 +1,37 @@
+## V0.22.0 — Live officiating for CPU offense plays, including grounding
+
+NEW FEATURES
+- Live-ball flags and enforcement now work for CPU offense plays as well as human offense. Offensive holding, offensive pass interference, illegal forward pass and ineligible receiver downfield throw a flag and reach the human defense for accept or decline, and accepted fouls enforce against the CPU offense (yardage, loss of down, score nullification and replay down).
+- Intentional grounding now uses the same live-flag and decision path. A CPU offense grounding throws the on-field flag and lets the human defense accept or decline from either team side; accepting enforces 10 yards (or half distance) with loss of down, and on fourth down turns the ball over on downs at the enforcement spot. Declining keeps the play result.
+- Human offense grounding still enforces automatically because the CPU is the opponent, and it now keeps the on-field flag through the penalty card.
+- Human defense fouls on a CPU possession (defensive pass interference, roughing the passer, defensive holding, illegal contact) flag and are enforced for the CPU offense. The penalized human team gets only the challenge or let-stand choice and cannot accept or decline its own foul.
+
+GAMEPLAY IMPROVEMENTS
+- Grounding now enters through `registerEvent` and the shared dead-ball decision block, so it captures the pre-snap stats snapshot and uses the same score, clock, possession and reform path as every other live foul.
+- A grounding flag stays painted alongside the decision card instead of being created and removed in one tick; the flag clears after 1.1 seconds or when the decision resolves.
+- No changes to the native engine, saves or gameplay controls.
+
+MOBILE IMPROVEMENTS
+- No layout or control changes. The existing responsive flag and decision overlays and their touch-sized buttons are reused; no new assets or network requests.
+
+PRESENTATION IMPROVEMENTS
+- The Officiating settings note now explains that live flags apply to both teams, including CPU offense and grounding, and that flags against your own team can only be challenged.
+
+BUG FIXES
+- Fixed intentional grounding resolving silently on the dead-ball tick without throwing the live flag.
+- Fixed CPU offense grounding bypassing the team-opposite decision rule and being enforced without giving the human defense accept or decline.
+
+VERIFICATION
+- Local pre-deploy checks: `node --test expansion/penalty-enforcement.test.mjs` passed 59 tests and skipped 1 (60 tests, 0 fail), including CPU offense OPI/illegal-forward-pass/ineligible-downfield flags and decisions, human-defense fouls on CPU possessions (challenge-only, CPU accepts), and human-defense holding against CPU offense; `node --test expansion/rules-realism.test.mjs expansion/gameplay-integration.test.mjs` passed 28 tests and skipped 1 (29 tests, 0 fail), including CPU offense grounding accept/decline, fourth-down turnover on downs on both team sides and the painted flag assertion; changed sources passed `node --check`.
+- Audit: one independent audit found the grounding flag was still removed in the same tick as the decision prompt and that CPU-possession defensive fouls lacked coverage; both were fixed and rechecked.
+
+KNOWN ISSUES
+- A full native CPU offense play has not yet been driven in the live deployed browser; the CPU offense paths are verified by Node VM tests and source inspection.
+- Rare fouls without native animation evidence from V0.21.0 (face mask, horse collar, targeting, tripping, chop block, blindside block, leaping, fair catch interference, unsportsmanlike conduct and similar) remain manual only.
+
+NEXT UPDATE
+- Verify a real CPU offense possession and grounding flag in the live browser, then continue the native gameplay penalty checklist.
+
 ## V0.21.0 — Realistic, evidence-based penalties calibrated to real NFL and NCAA rates
 
 NEW FEATURES

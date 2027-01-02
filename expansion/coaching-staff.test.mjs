@@ -500,7 +500,7 @@ test('Pages and regression workflows ship and verify the coaching staff release'
  const pages=readFileSync(new URL('../.github/workflows/pages.yml',import.meta.url),'utf8');
  const regression=readFileSync(new URL('../.github/workflows/expansion-tests.yml',import.meta.url),'utf8');
  const host=readFileSync(new URL('./host.html',import.meta.url),'utf8');
- assert.ok(pages.includes("EXPANSION_RELEASE: '0.21.0'"));
+ assert.ok(pages.includes("EXPANSION_RELEASE: '0.22.0'"));
  assert.ok(pages.includes('node --check expansion/coaching-staff.js'));
  assert.ok(pages.includes('cp expansion/coaching-staff.js site/retro-bowl-ultimate/game/js/expansion-coaching-staff.js'));
  assert.ok(pages.includes('<script src="js/expansion-coaching-carousel.js"></script><script src="js/expansion-coaching-staff.js"></script>'));

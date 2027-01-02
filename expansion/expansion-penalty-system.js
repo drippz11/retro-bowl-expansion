@@ -93,7 +93,7 @@
   const boothRow=add(panel,'label','Booth review window','rbps-row'),boothMinutes=add(boothRow,'select');for(const n of [1,2,3,4]){const opt=add(boothMinutes,'option',n+(n===1?' minute':' minutes'));opt.value=String(n);}boothMinutes.onchange=()=>{const r=root.RBUReplayReview?.set?.({boothFinalMinutes:Number(boothMinutes.value)});msg.textContent=r?.ok?'Saved':'Review settings unavailable.';};
   const challengeRow=add(panel,'label','Coach challenges per game','rbps-row'),challenges=add(challengeRow,'select');for(const n of [0,1,2,3]){const opt=add(challenges,'option',n===0?'Off':String(n));opt.value=String(n);}challenges.onchange=()=>{const r=root.RBUReplayReview?.set?.({challengesPerGame:Number(challenges.value)});msg.textContent=r?.ok?'Saved':'Review settings unavailable.';};
   const fairRow=add(panel,'label','Fair catch on punt returns','rbps-row'),fairCatch=add(fairRow,'input');fairCatch.type='checkbox';fairCatch.onchange=()=>{const r=root.RBUFairCatch?.set?.({fairCatch:fairCatch.checked});msg.textContent=r?.ok?'Saved':'Fair catch settings unavailable.';};
-  add(panel,'p','All penalty types are on by default and default risk follows real rates: 2025 NFL 12.7 accepted penalties per game and 2024 NCAA 11.91. Turn off All penalty types to call delay of game only. Before the snap, flags only fire from real alignment or movement: false start, offside, neutral zone infraction, encroachment, illegal formation and too many players. Legal motion and shifts are never called automatically. Live-ball flags need observable evidence: beaten-block holding, active coverage restriction for defensive holding or illegal contact, real pass contact for interference and roughing the passer, and a late drive into the carrier after the whistle. Clean coverage, normal blocks, normal tackles and clean kicks are never called. Rare fouls the native animation cannot show (face mask, horse-collar, targeting, tripping, chop block, blindside block, leaping and unsportsmanlike conduct) stay in the catalog and manual enforcement but do not roll at random. A referee on the field throws a flag, then the penalty card shows the call. You accept or decline at the whistle; offsetting fouls replay the down automatically, and intentional grounding, illegal forward pass and illegal touching use loss of down. Accepted penalties restore pre-snap score and player statistics. League and era enforcement follows NFL, NCAA and high school rules from 2002-2026; UFL uses its current profile. CFL stays disabled until its field adapter is verified. Reviewable flags can be challenged, and booth reviews run automatically in the final minutes of a half and on scoring plays or turnovers. Delay of game is deterministic and ignores random frequency.','rbps-note');
+  add(panel,'p','All penalty types are on by default and default risk follows real rates: 2025 NFL 12.7 accepted penalties per game and 2024 NCAA 11.91. Turn off All penalty types to call delay of game only. Before the snap, flags only fire from real alignment or movement: false start, offside, neutral zone infraction, encroachment, illegal formation and too many players. Legal motion and shifts are never called automatically. Live-ball flags need observable evidence: beaten-block holding, active coverage restriction for defensive holding or illegal contact, real pass contact for interference and roughing the passer, and a late drive into the carrier after the whistle. Clean coverage, normal blocks, normal tackles and clean kicks are never called. Rare fouls the native animation cannot show (face mask, horse-collar, targeting, tripping, chop block, blindside block, leaping and unsportsmanlike conduct) stay in the catalog and manual enforcement but do not roll at random. A referee on the field throws a flag, then the penalty card shows the call. Live flags apply to both teams: you accept or decline at the whistle when the foul is against your opponent, including CPU offense and grounding; a flag against your own team can only be challenged. Offsetting fouls replay the down automatically, and intentional grounding, illegal forward pass and illegal touching use loss of down. Accepted penalties restore pre-snap score and player statistics. League and era enforcement follows NFL, NCAA and high school rules from 2002-2026; UFL uses its current profile. CFL stays disabled until its field adapter is verified. Reviewable flags can be challenged, and booth reviews run automatically in the final minutes of a half and on scoring plays or turnovers. Delay of game is deterministic and ignores random frequency.','rbps-note');
   const msg=add(panel,'p','','rbps-note');msg.setAttribute('role','status');controls={enabled,frequency,value,league,era,realistic,playClock,clock,refereeCloseup,grounding,reviews,boothMinutes,challenges,fairCatch,msg};
   function change(k,v){const result=set({[k]:v});msg.textContent=result.ok?'Saved':'Could not save settings.';refresh();}
   const back=add(panel,'button','CLOSE','rbps-btn');back.type='button';back.onclick=close;
@@ -739,12 +739,17 @@
  }
  function promptDecision(c,st,review){
   const d=root.document;if(!d?.body||!st?.event)return false;
-  promptCSS(d);removePrompt();removeLiveFlag();
-  const e=st.event,el=d.createElement('div');el.id='rbe-penalty-decision';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Penalty decision and review');
-  const card=d.createElement('div');card.className='card';el.appendChild(card);
-  const title=d.createElement('h2');title.textContent=review?'CALL CONFIRMED':'FLAG ON THE PLAY';card.appendChild(title);
   const decide=humanDecision(c,st);
   if(!decide&&!canReviewOwnFlag(c,st))return false;
+  promptCSS(d);removePrompt();
+  // Grounding is detected at the dead-ball tick, so let its on-field flag
+  // paint alongside the decision card instead of deleting it in the same tick.
+  const keepFlag=!!(liveFlag&&st.grounding);
+  if(!keepFlag)removeLiveFlag();
+  const e=st.event,el=d.createElement('div');el.id='rbe-penalty-decision';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Penalty decision and review');
+  if(keepFlag){el.style.background='rgba(4,8,16,.46)';root.clearTimeout?.(flagClearTimer);flagClearTimer=root.setTimeout?.(()=>{removeLiveFlag();},1100);}
+  const card=d.createElement('div');card.className='card';el.appendChild(card);
+  const title=d.createElement('h2');title.textContent=review?'CALL CONFIRMED':'FLAG ON THE PLAY';card.appendChild(title);
   const detail=d.createElement('p');
   detail.textContent=(decide?'Against your opponent. ':'Against your team. ')+announce({...e,accepted:true})+
    (decide?' Accept the penalty or decline it and keep the play result.':' The CPU accepts. Challenge the ruling or let it stand.');
@@ -980,7 +985,7 @@
  }
  function cpuEnforce(c,st){
   if(liveState.get(c)!==st||st.resolved||!st.awaiting)return;
-  const applied=resolveLive(c,true,{automatic:true,review:st.reviewKind});
+  const applied=resolveLive(c,true,{automatic:true,review:st.reviewKind,keepFlag:!!st.grounding});
   if(!applied?.accepted){liveState.delete(c);removePrompt();removeLiveFlag();}
  }
  function liveAllowed(c){return liveResolvable(c)&&Number(c.gmldown)>=1&&Number(c.gmldown)<=4;}
@@ -1500,13 +1505,11 @@
    if(deadNow&&!st.event&&!st.grounding&&st.throw&&cfg.grounding!==false&&Number(c.gmlkicking||0)===0){
     const event=detectGrounding(c,st,b);
     if(event){
-     st.event=event;st.grounding=true;st.phase='dead';st.awaiting=true;
-     const clock=clockState.get(c);if(clock)clock.last=null;
-     try{root.RBURefereePresentation?.announce?.(event.id,'',c.gmldown);}catch(_){}
-     const applied=resolveLive(c,true,{automatic:true});
-     if(applied&&applied.accepted)return applied.event;
-     liveState.delete(c);removeLiveFlag();
-     return event;
+     // Grounding uses the same live-flag and decision path as every other
+     // live foul. The CPU accepts an offensive foul against the human offense;
+     // the human defense can accept or decline a CPU offense grounding.
+     st.grounding=true;st.phase='dead';
+     registerEvent(c,st,event,random,at);
     }
    }
    // Post-play / tackle contact fouls. Only real tackles or scoring plays
@@ -1553,7 +1556,7 @@
   const st=c&&liveState.get(c);if(!st?.event)return null;
   if(st.resolved)return {accepted:st.lastAccepted===true,event:st.event,alreadyResolved:true,overturned:st.lastAccepted===false&&!!st.lastOverturned};
   if(!st.awaiting)return null;
-  st.resolved=true;st.awaiting=false;removePrompt();removeLiveFlag();
+  st.resolved=true;st.awaiting=false;removePrompt();if(!opts.keepFlag)removeLiveFlag();
   let e=st.event;
   if(accept&&!st.grounding){const refreshed=refreshDeadEvent(c,st);if(refreshed)e=refreshed;}
   if(accept){

@@ -1,6 +1,13 @@
 # Bug backlog
 
-Updated for the `0.21.0` realistic evidence-based penalties (building on `0.20.0` historical college rosters and `0.19.0` stadium-builder, memory/layout fix and the 2026-01-02 Project Perfection cleanup). Keep this list honest: mark an item fixed only when a test or live check proves it.
+Updated for the `0.22.0` CPU-offense live officiating and grounding work (building on `0.21.0` realistic evidence-based penalties, `0.20.0` historical college rosters and `0.19.0` stadium-builder, memory/layout fix and the 2026-01-02 Project Perfection cleanup). Keep this list honest: mark an item fixed only when a test or live check proves it.
+
+## V0.22.0 — live officiating for CPU offense plays, including grounding (local checks passed; deployment pending)
+
+- **Grounding was silent and bypassed opponent decisions.** Grounding resolved directly on the dead-ball tick without calling `throwFlag` and without consulting `humanDecision`. It now registers through `registerEvent` and the shared dead-ball decision block: the flag paints (kept alongside the grounding decision card), CPU offense grounding on either team side reaches the human defense for accept or decline, accepting enforces yards plus loss of down (fourth down turns over on downs at the enforcement spot), declining keeps the play, and human offense grounding still auto-enforces because the CPU is the opponent. Grounding uses the shared stats snapshot and score/clock restoration path.
+- **CPU offense live coverage.** CPU offense OPI, illegal forward pass and ineligible downfield throw flags and reach the human defense; human-defense DPI and roughing the passer on a CPU possession flag, offer only challenge or let-stand, and the CPU accepts. Human-defense holding against CPU offense (including touchdown nullification) remains covered.
+- **Local evidence:** `penalty-enforcement.test.mjs` 59 pass / 1 skip (60 tests); `rules-realism.test.mjs` + `gameplay-integration.test.mjs` 28 pass / 1 skip (29 tests); `node --check` passed. Regression tests cover both `human_team` sides, accept/decline, fourth-down turnover on downs, painted grounding flag and challenge-only own-team flags.
+- **Remaining:** native/deployed browser exercise of a real CPU offense play and a full-game penalty count are still pending; rare unobservable fouls remain manual.
 
 ## V0.21.0 — realistic, evidence-based penalties calibrated to real NFL and NCAA rates (deployed; live pre-snap check passed, full-game count pending)
 

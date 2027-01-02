@@ -168,6 +168,7 @@ test('intentional grounding is detected under pressure and enforced automaticall
  assert.equal(env.c.gmlpossession,0);assert.equal(env.reforms(),1);
  assert.equal(env.records.at(-1).kind,'penalty');assert.equal(env.records.at(-1).data.accepted,true);
  assert.equal(env.records.at(-1).data.automatic,true);assert.equal(env.records.at(-1).data.lossOfDown,true);
+ assert.ok(env.ids.get('rbe-live-flag'),'grounding must throw the live flag before the penalty card');
  const history=env.api.history(env.c);assert.equal(history.at(-1).id,'intentional-grounding');
  assert.match(env.api.announce(history.at(-1)),/Loss of down/);
 });
@@ -200,6 +201,44 @@ test('grounding is not called for a legal outside-pocket throw past the line, a 
  env=boot({players:pocketPlayers()});env.settings.set({grounding:false});
  assert.equal(throwPass(env),null);assert.equal(env.reforms(),0);
  assert.equal(env.settings.get().grounding,false);
+});
+
+test('CPU offense grounding draws a flag and lets the human defense accept or decline',()=>{
+ const env=boot({players:pocketPlayers(),controller:{gmlpossession:1,gmlhuman_team:0}});
+ const event=throwPass(env);
+ assert.ok(event);assert.equal(event.id,'intentional-grounding');
+ assert.equal(event.side,1);assert.equal(event.yards,10);assert.equal(event.lossOfDown,true);
+ // The foul is pending: the human defense owns the decision.
+ assert.equal(env.c.gmlscrimmage,-25);assert.equal(env.reforms(),0);
+ const prompt=env.ids.get('rbe-penalty-decision');assert.ok(prompt);
+ assert.equal(prompt.children[0].children[0].textContent,'FLAG ON THE PLAY');
+ assert.match(prompt.children[0].children[1].textContent,/Against your opponent/);
+ assert.match(prompt.children[0].children[1].textContent,/Intentional grounding/);
+ const flag=env.ids.get('rbe-live-flag');assert.ok(flag,'CPU offense grounding must paint the on-field flag');
+ assert.ok(flag.children.some(e=>e.className==='flag'));
+ assert.match(flag.children.find(e=>e.className==='call').children[1].textContent,/Intentional grounding/);
+ env.ids.get('rbe-penalty-accept').onclick();
+ assert.equal(env.ids.get('rbe-live-flag'),undefined);
+ assert.equal(env.c.gmlpossession,1);assert.equal(env.c.gmlscrimmage,-35);assert.equal(env.c.gmlyards,20);assert.equal(env.c.gmldown,3);
+ assert.equal(env.reforms(),1);assert.equal(env.api.history(env.c).at(-1).id,'intentional-grounding');
+ assert.equal(env.records.at(-1).data.automatic,false);assert.equal(env.records.at(-1).data.accepted,true);
+ assert.equal(env.ids.get('rbe-penalty-decision'),undefined);
+ // Declining keeps the native play result untouched.
+ const decline=boot({players:pocketPlayers(),controller:{gmlpossession:1,gmlhuman_team:0}});
+ assert.equal(throwPass(decline).id,'intentional-grounding');
+ decline.ids.get('rbe-penalty-decline').onclick();
+ assert.equal(decline.c.gmlpossession,1);assert.equal(decline.c.gmlscrimmage,-25);assert.equal(decline.c.gmlyards,10);assert.equal(decline.c.gmldown,2);
+ assert.equal(decline.reforms(),0);assert.equal(decline.records.at(-1).data.declined,true);assert.equal(decline.api.livePending(decline.c),false);
+});
+
+test('CPU offense fourth-down grounding on the other team side turns the ball over on downs',()=>{
+ const env=boot({players:pocketPlayers(),controller:{gmlpossession:0,gmlhuman_team:1,gmldown:4,gmlscrimmage:-25,gmlyards:8}});
+ const event=throwPass(env);
+ assert.ok(event);assert.equal(event.id,'intentional-grounding');assert.equal(event.side,0);assert.equal(event.turnoverOnDowns,true);
+ assert.ok(env.ids.get('rbe-penalty-decision'));
+ env.ids.get('rbe-penalty-accept').onclick();
+ assert.equal(env.c.gmlpossession,1);assert.equal(env.c.gmlscrimmage,35);assert.equal(env.c.gmldown,1);assert.equal(env.c.gmlyards,10);
+ assert.equal(env.reforms(),1);assert.match(env.api.announce(env.api.history(env.c).at(-1)),/Turnover on downs/);
 });
 
 test('penalty prompt offers a coach challenge and a successful challenge overturns the flag with real replay review state',()=>{

@@ -2,9 +2,16 @@
 
 Last updated: 2027-01-02
 Branch: main
-Release: 0.21.0
+Release: 0.22.0
 
-## Current task — V0.21.0 realistic, evidence-based penalties calibrated to real NFL and NCAA rates
+## Current task — V0.22.0 live officiating for CPU offense plays, including grounding
+
+- `expansion/expansion-penalty-system.js`: grounding detected at the dead ball now goes through `registerEvent` and the shared dead-ball decision block instead of resolving silently. CPU offense grounding throws the on-field flag and lets the human defense accept or decline on both `human_team` sides; accepting enforces 10 yards or half distance with loss of down, fourth down turns over on downs at the enforcement spot, and declining keeps the play. Human offense grounding still auto-enforces and keeps its flag through the penalty card (`keepFlag` in `cpuEnforce`/`resolveLive`). `promptDecision` keeps the grounding live flag painted beside the decision card for 1.1 seconds (lighter overlay) instead of deleting it in the same tick.
+- Shared live detectors cover CPU offense holding, OPI, illegal forward pass and ineligible downfield, with the human defense receiving accept/decline. Human-defense DPI and roughing the passer on a CPU possession are own-team flags (challenge-only; the CPU accepts). The Officiating settings note now explains that live flags apply to both teams, including grounding.
+- Tests added: CPU offense OPI/IFP/ineligible flags and decisions; human-defense DPI/RTP on CPU possessions (challenge-only, CPU accepts); CPU offense grounding flag paint and accept/decline; fourth-down CPU offense grounding turnover on downs on the other team side; human offense grounding painted flag assertion.
+- Local evidence: `penalty-enforcement.test.mjs` 59 pass / 1 skip (60 tests); `rules-realism.test.mjs` + `gameplay-integration.test.mjs` 28 pass / 1 skip (29 tests); `node --check` passed; version-guard tests updated for 0.22.0. One audit found synchronous grounding-flag removal and missing CPU-possession defensive-foul coverage; both were fixed and rechecked. Deployment and live CPU offense browser check pending.
+
+## Previous task — V0.21.0 realistic, evidence-based penalties calibrated to real NFL and NCAA rates
 
 - `expansion/expansion-penalty-system.js` is now evidence-gated and calibrated. Added `REAL_RATES` / `realRates('nfl'|'ncaa')` with 2025 NFL (12.7 accepted penalties, 102.5 yards per game; PFR) and 2024 NCAA FBS (11.91 accepted penalties per game, 1,478 games; RefMetrics; 14.3 fouls called including declined per Football Zebras). Fixed `currentYear` to use the real calendar year (`rbHistoricalStartYear + season - 1`, or current year) instead of clamping the franchise season index to 2002.
 - Pre-snap: false start only for a lineman moving clearly forward or an offensive player entering the neutral zone; offside/NZI/encroachment only when a defender actually crosses the line; legal motion and shifts are never auto-called; all non-count violations pass through the frequency/slider gate (`rollPreSnap` with evidence multipliers).

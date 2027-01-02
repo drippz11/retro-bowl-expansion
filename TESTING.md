@@ -69,6 +69,13 @@ Use desktop, 844×390 landscape phone and 390×844 portrait at minimum. Check to
 
 ## Latest batch evidence
 
+### 2026-01-02 — V0.22.0 live officiating for CPU offense plays, including grounding
+
+- Pre-deploy local checks: `node --test expansion/penalty-enforcement.test.mjs` passed 59 tests and skipped 1 (60 tests, 0 fail), including CPU offense OPI/illegal-forward-pass/ineligible-downfield live flags and human-defense decisions, human-defense DPI/roughing-the-passer on a CPU possession (challenge-only; CPU accepts), human-defense holding against CPU offense, and the existing team-opposite decision matrix; `node --test expansion/rules-realism.test.mjs expansion/gameplay-integration.test.mjs` passed 28 tests and skipped 1 (29 tests, 0 fail), including CPU offense grounding accept/decline, fourth-down turnover on downs on both `human_team` sides, the painted `#rbe-live-flag` assertion, and human-offense grounding auto-enforcement; changed sources passed `node --check`.
+- Root fixes: grounding now goes through `registerEvent` and the shared dead-ball decision block; a CPU offense grounding flag paints alongside the human defense decision card (kept for 1.1 seconds or until resolution); human offense grounding auto-enforces and keeps its flag through the penalty card.
+- Audit: one independent audit identified synchronous grounding-flag removal and missing CPU-possession defensive-foul coverage; both were fixed and rechecked.
+- Remaining: native/deployed browser exercise of a real CPU offense play, full-game penalty count, mobile viewports (no layout change) and physical-device checks. Deployment and live browser evidence will be recorded after the production workflow.
+
 ### 2026-01-02 — V0.21.0 realistic, evidence-based penalties
 
 - Pre-deploy local checks: `node --test expansion/penalty-enforcement.test.mjs` passed 57 tests and skipped 1 (0 fail), including real-rate comparison (`realRates('nfl'|'ncaa')`), calendar-year auto era, legal motion/shift no-call, clean blocking/tackle/coverage no-call, clean special teams with zero random calls, default-frequency special-teams probability bounds with nonzero draws, NCAA/high-school downfield defensive holding, latched pre-snap misses staying false start/neutral-zone infraction, clean return evidence ignoring distant receivers, and a real-rate ordering check in `gameplay-integration.test.mjs`; `node --test expansion/gameplay-integration.test.mjs expansion/rules-realism.test.mjs` passed 26 tests and skipped 1 (0 fail); changed modules passed `node --check`.

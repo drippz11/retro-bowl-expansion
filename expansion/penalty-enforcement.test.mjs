@@ -294,6 +294,11 @@ function withIntelligent(env){
  vm.runInNewContext(readFileSync(new URL('./expansion-intelligent-penalties.js',import.meta.url),'utf8'),{window:env.root});
  return env;
 }
+function withReplay(env){
+ // Load the real review engine so own-team reviewable flags offer the challenge prompt.
+ vm.runInNewContext(readFileSync(new URL('./expansion-replay-review.js',import.meta.url),'utf8'),{window:env.root});
+ return env;
+}
 function primeKickerContact(env){
  // Let liveTick observe the kick and a defender within a yard of the kicker.
  env.qb.x=790;env.qb.y=300;env.dl[0].x=800;env.dl[0].y=300;
@@ -946,6 +951,78 @@ test('special-teams resolver checks support before rolling or native cleanup',()
  specialConfig(b.api,b.settings,'roughing-the-kicker');delete b.root.gml_Script_s_set_up_play;
  res=b.api.resolveSpecialTeams(b.c,{kind:'field-goal',previous:{spot:-25,down:4,distance:5,possession:0},key:'no-setup',random:()=>{calls++;return 0;},beforeApply(){cleaned++;}});
  assert.equal(res.handled,false);assert.equal(res.rolled,false);assert.equal(calls,0);assert.equal(cleaned,0);assert.equal(b.c.gmlscrimmage,-25);
+});
+
+test('CPU offense live flags reach the human defense for OPI, illegal forward pass and ineligible downfield',()=>{
+ // Offensive pass interference on the CPU offense (human defense, human_team 0).
+ const opi=eventBoot({controller:{gmlpossession:1,gmlhuman_team:0,gmlsnaps:8}});
+ only(opi.api,opi.settings,['offensive-pass-interference']);
+ opi.wr.x=1090;opi.wr.y=200;opi.db.x=1100;opi.db.y=200;setFlight(opi.ball,{x:980,y:239});
+ assert.equal(opi.api.liveTick(opi.c,()=>0,100),null); // flight tick records receiver/defender marks
+ opi.wr.x=1098;opi.db.x=1110;
+ const opiEv=opi.api.liveTick(opi.c,()=>0,130);
+ assert.ok(opiEv);assert.equal(opiEv.id,'offensive-pass-interference');assert.equal(opiEv.side,1);
+ assert.ok(opi.ids.get('rbe-live-flag'));
+ opi.ball.gmlstate=4;opi.ball.gmlholder=-4;
+ assert.equal(opi.api.liveTick(opi.c,()=>0.99,200).id,'offensive-pass-interference');
+ const opiPrompt=opi.ids.get('rbe-penalty-decision');assert.ok(opiPrompt);
+ assert.match(opiPrompt.children[0].children[1].textContent,/Against your opponent/);
+ assert.match(opiPrompt.children[0].children[1].textContent,/Offensive pass interference/);
+ opi.ids.get('rbe-penalty-accept').onclick();
+ assert.equal(opi.c.gmlscrimmage,-35);assert.equal(opi.c.gmlyards,20);assert.equal(opi.c.gmldown,2);assert.equal(opi.c.gmlpossession,1);
+ assert.equal(opi.reforms(),1);assert.equal(opi.records.at(-1).data.accepted,true);assert.equal(opi.records.at(-1).data.automatic,false);
+ // Illegal forward pass beyond the line, accepted by the human defense.
+ const pass=eventBoot({controller:{gmlpossession:1,gmlhuman_team:0,gmlsnaps:8}});
+ only(pass.api,pass.settings,['illegal-forward-pass']);setFlight(pass.ball,{gmlxthrow:850});
+ const passEv=pass.api.liveTick(pass.c,()=>0,100);
+ assert.ok(passEv);assert.equal(passEv.id,'illegal-forward-pass');assert.equal(passEv.lossOfDown,true);assert.ok(pass.ids.get('rbe-live-flag'));
+ pass.ball.gmlstate=4;pass.ball.gmlholder=-4;
+ assert.equal(pass.api.liveTick(pass.c,()=>0.99,200).id,'illegal-forward-pass');
+ assert.ok(pass.ids.get('rbe-penalty-decision'));
+ pass.ids.get('rbe-penalty-accept').onclick();
+ assert.equal(pass.c.gmlscrimmage,-30);assert.equal(pass.c.gmlyards,15);assert.equal(pass.c.gmldown,3);assert.equal(pass.c.gmlpossession,1);assert.equal(pass.reforms(),1);
+ // Ineligible receiver downfield on the other team side (human_team 1); the
+ // human defense can decline and keep the play result.
+ const inel=eventBoot({controller:{gmlpossession:0,gmlhuman_team:1,gmlsnaps:8}});
+ only(inel.api,inel.settings,['ineligible-receiver-downfield']);inel.ol[0].x=920;setFlight(inel.ball);
+ const inEv=inel.api.liveTick(inel.c,()=>0,100);
+ assert.ok(inEv);assert.equal(inEv.id,'ineligible-receiver-downfield');assert.equal(inEv.side,0);assert.ok(inel.ids.get('rbe-live-flag'));
+ inel.ball.gmlstate=4;inel.ball.gmlholder=-4;
+ assert.equal(inel.api.liveTick(inel.c,()=>0.99,200).id,'ineligible-receiver-downfield');
+ assert.ok(inel.ids.get('rbe-penalty-decision'));
+ inel.ids.get('rbe-penalty-decline').onclick();
+ assert.equal(inel.c.gmlscrimmage,-25);assert.equal(inel.c.gmlyards,10);assert.equal(inel.c.gmldown,2);assert.equal(inel.c.gmlpossession,0);
+ assert.equal(inel.reforms(),0);assert.equal(inel.records.at(-1).data.declined,true);
+});
+
+test('human defense fouls on a CPU possession flag, offer only a challenge, and let the CPU accept',()=>{
+ // Defensive pass interference by the human defense against CPU offense.
+ const dpi=withReplay(eventBoot({controller:{gmlpossession:1,gmlhuman_team:0,gmlsnaps:8,gmltimeouts:3}}));
+ only(dpi.api,dpi.settings,['defensive-pass-interference']);
+ setFlight(dpi.ball);
+ const dpiEv=dpi.api.liveTick(dpi.c,()=>0,100);
+ assert.ok(dpiEv);assert.equal(dpiEv.id,'defensive-pass-interference');assert.equal(dpiEv.side,0);assert.equal(dpiEv.offensive,false);
+ assert.ok(dpi.ids.get('rbe-live-flag'));
+ dpi.ball.gmlstate=4;dpi.ball.gmlholder=-4;
+ assert.equal(dpi.api.liveTick(dpi.c,()=>0.99,200).id,'defensive-pass-interference');
+ assert.ok(dpi.ids.get('rbe-penalty-challenge'));assert.ok(dpi.ids.get('rbe-penalty-continue'));
+ assert.equal(dpi.ids.get('rbe-penalty-accept'),undefined);assert.equal(dpi.ids.get('rbe-penalty-decline'),undefined);
+ dpi.ids.get('rbe-penalty-continue').onclick();
+ assert.equal(dpi.c.gmlpossession,1);assert.equal(dpi.c.gmldown,1);assert.equal(dpi.reforms(),1);
+ assert.equal(dpi.records.at(-1).data.automatic,true);assert.equal(dpi.records.at(-1).data.accepted,true);
+ // Roughing the passer by the human defense on the other team side.
+ const rtp=withReplay(eventBoot({controller:{gmlpossession:0,gmlhuman_team:1,gmlsnaps:8,gmltimeouts_p2:3}}));
+ only(rtp.api,rtp.settings,['roughing-the-passer']);
+ rtp.dl[0].x=800;rtp.dl[0].y=300;setFlight(rtp.ball);
+ const rtpEv=rtp.api.liveTick(rtp.c,()=>0,100);
+ assert.ok(rtpEv);assert.equal(rtpEv.id,'roughing-the-passer');assert.equal(rtpEv.side,1);assert.equal(rtpEv.offensive,false);
+ assert.ok(rtp.ids.get('rbe-live-flag'));
+ rtp.ball.gmlstate=4;rtp.ball.gmlholder=-4;
+ assert.equal(rtp.api.liveTick(rtp.c,()=>0.99,200).id,'roughing-the-passer');
+ assert.ok(rtp.ids.get('rbe-penalty-challenge'));assert.equal(rtp.ids.get('rbe-penalty-accept'),undefined);
+ rtp.ids.get('rbe-penalty-continue').onclick();
+ assert.equal(rtp.c.gmlpossession,0);assert.equal(rtp.c.gmlscrimmage,-10);assert.equal(rtp.c.gmldown,1);assert.equal(rtp.c.gmlyards,10);assert.equal(rtp.reforms(),1);
+ assert.equal(rtp.records.at(-1).data.automatic,true);
 });
 
 test('CPU live reform failure clears pending state so the next snap can flag once again',()=>{
