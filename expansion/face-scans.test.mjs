@@ -124,3 +124,14 @@ test('patch script rewires the upstream face-scan hook and stays idempotent in s
  assert.ok(patch.includes('spriteFor(nativeId(map),generic,map)'));
  assert.ok(!src('face-scans.js').includes('RBC27FaceScans={'));
 });
+
+test('roster portraits preserve the same head with visible arms and team color masks',()=>{
+ const fs=load().RBUFaceScans;
+ for(const skin of [0,1,2]){
+  const id='test:starter'+skin,face=fs.pixelsFor(id,{skin}),card=fs.rosterPixels(id,{skin});
+  assert.equal(card.length,35*37*4);
+  for(let y=0;y<17;y++)assert.deepEqual(card.slice(4*(y*35+4),4*(y*35+31)),face.slice(y*108,y*108+108));
+  assert.equal(card[(31*35+4)*4+3],255);
+  assert.ok(paletteOf(fs,card).has('0,255,0'));
+ }
+});

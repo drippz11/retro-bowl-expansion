@@ -407,7 +407,36 @@
  }
  function stats(){return {registered:registry.size,cachedSprites:sprites.size,width:WIDTH,height:HEIGHT};}
  function clearCache(){for(const k of [...sprites.keys()])release(k);}
- const api={width:WIDTH,height:HEIGHT,validId,register,metaFor,pixelsFor,render:pixelsFor,spriteFor,reference,coverage,stats,clearCache,registry:()=>new Map(registry)};
+ // Card portraits share the player's face, with a wider shoulder silhouette
+ // and exposed arms. Leave the native in-game sprite dimensions untouched.
+ function rosterPixels(id,meta){
+  const src=pixelsFor(id,meta),w=35,h=37,out=new Uint8ClampedArray(w*h*4);
+  const skin=src.slice((17*27+13)*4,(17*27+13)*4+3);
+  const shade=skin.map(v=>Math.round(v*.78));
+  const put=(x,y,c)=>{const i=4*(y*w+x);out.set(c,i);out[i+3]=255;};
+  for(let y=18;y<h;y++){
+   const t=y-18,half=[9,12,14,15,15,15,14,14,13][t]??(t<13?9:8);
+   for(const sign of [-1,1]){
+    if(t>=6){
+     const arm=12+Math.floor((t-6)/4);
+     for(let x=arm-2;x<=arm+2;x++)put(17+sign*x,y,x===arm-2||t===6?shade:skin);
+    }
+    for(let x=0;x<=half;x++){
+     let c=PRIMARY;
+     if(t<3&&x<=4-t)c=skin;
+     else if(t<4&&x===5-t||t===5&&x>=10)c=SECONDARY;
+     else if(t===6&&x>=10)c=ACCENT;
+     else if(t>8&&x===half)c=BODY_LINE;
+     put(17+sign*x,y,c);
+    }
+   }
+  }
+  for(let y=0;y<19;y++)for(let x=0;x<27;x++){
+   const i=(y*27+x)*4;if(src[i+3])put(x+4,y,src.subarray(i,i+3));
+  }
+  return out;
+ }
+ const api={rosterPixels,width:WIDTH,height:HEIGHT,validId,register,metaFor,pixelsFor,render:pixelsFor,spriteFor,reference,coverage,stats,clearCache,registry:()=>new Map(registry)};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  if(root)root.RBUFaceScans=api;
 })(typeof window!=='undefined'?window:null);

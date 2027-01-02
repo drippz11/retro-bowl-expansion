@@ -1350,9 +1350,9 @@
   let url=null;
   try{
    const FS=root.RBUFaceScans,d=doc();if(!FS?.pixelsFor||!d?.createElement)return null;
-   const pid=ctx.kind==='college'?p.id:('pro:'+String(ctx.club)+':'+slug(p.name));
-   const px=FS.pixelsFor(pid,{skin:p.skin,age:num(p.age,20),name:p.name,position:ctx.kind==='college'?collegeGroup(p.posNum):p.pos});
-   if(!px)return null;const w=27,h=33,c=d.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');const im=g.createImageData(w,h);im.data.set(px);
+   const pid=p.abilityId||root.RBUPlayerAbilities?.nativePlayerId?.({gmlpmap:p.raw})||p.id;
+   const px=(FS.rosterPixels||FS.pixelsFor)(pid,{skin:p.skin,age:num(p.age,20),name:p.name,position:ctx.kind==='college'?collegeGroup(p.posNum):p.pos});
+   if(!px)return null;const w=FS.rosterPixels?35:27,h=FS.rosterPixels?37:33,c=d.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');const im=g.createImageData(w,h);im.data.set(px);
    // Resolve native jersey masks on our copy, keeping the cached face reusable.
    const info=teamInfo(ctx),d8=im.data;
    const palette=[info.primary,info.secondary,info.accent].map(hex=>parseInt(hex.slice(1),16));
@@ -1495,11 +1495,13 @@
  function cardHtml(ctx,lab,p,opts){
   opts=opts||{};const prof=profileFor(ctx,p),tr=traitInfo(ctx,p,prof),ab=topAbility(ctx,p,prof),url=portraitUrl(ctx,p);
   const num=numberFor(ctx,p),inj=p.injured,editable=canEdit();
+  const signature=prof.abilities?.find(a=>root.RBUAbilityRegistry?.get?.(a.ability)?.signature);
+  const mark=signature?'<span class="skill-mark" title="'+esc(abilityName(signature.ability))+'">◆</span>':'';
   const legal=opts.slot?slotFit(ctx,opts.slot,p)>=0:true;
   const face=url?'<img src="'+esc(url)+'" alt="" draggable="false">':'<span class="rbu-lineup-face-fallback">'+esc(String(p.name||'?').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase()||'?')+'</span>';
   return '<div class="rbu-lineup-card pos-'+posColor(displayPosFor(ctx,p))+' trait-'+tr.id+(inj?' is-injured':'')+(legal?'':' is-outofpos')+'" role="button" tabindex="0" data-act="profile" data-player="'+esc(p.id)+'" data-drag-player="'+esc(p.id)+'" draggable="'+(editable?'true':'false')+'"'+(opts.formId?' data-drag-form="'+esc(opts.formId)+'"':'')+(opts.slot?' data-drag-slot="'+esc(opts.slot.id)+'"':'')+' aria-label="'+esc(p.name+', '+playerPosLabel(ctx,p)+', '+p.ovr+' overall, '+tr.name)+'">'+
-   '<div class="rbu-lineup-card-head"><span class="lineup-rating '+(p.ovr>=90?'ovr-elite':p.ovr>=80?'ovr-good':'ovr-base')+'" aria-label="Overall '+p.ovr+'">'+p.ovr+'</span><span class="rbu-lineup-face">'+face+'</span><span class="rbu-lineup-jersey">#'+num+'</span><span class="rbu-lineup-pos">'+esc(playerPosLabel(ctx,p))+'</span></div>'+
-   '<div class="rbu-lineup-card-name" title="'+esc(p.name)+'">'+esc(p.name)+'</div>'+
+   '<div class="rbu-lineup-card-head"><span class="lineup-rating '+(p.ovr>=90?'ovr-elite':p.ovr>=80?'ovr-good':'ovr-base')+'" aria-label="Overall '+p.ovr+'">'+p.ovr+'</span><span class="rbu-lineup-face">'+face+'</span>'+mark+'<span class="rbu-lineup-jersey">#'+num+'</span><span class="rbu-lineup-pos">'+esc(playerPosLabel(ctx,p))+'</span></div>'+
+   '<div class="rbu-lineup-card-name" title="'+esc(p.name)+'">'+esc(jerseyName(p.name))+'</div>'+
    '<div class="rbu-lineup-card-ovr"><b>'+p.ovr+'</b> OVR <span class="rbu-lineup-nat">'+esc(ctx.kind==='college'?playerPosLabel(ctx,p):p.pos)+'</span></div>'+
    '<div class="rbu-lineup-card-tags">'+traitBadgeHtml(tr)+'<span class="rbu-xp">XP ×'+tr.mult.toFixed(1)+'</span></div>'+
    (ab?'<div class="rbu-lineup-ability'+(ab.kind==='xfactor'?' is-xf':'')+'" title="'+esc(ab.text)+'">'+esc(ab.text)+'</div>':'<div class="rbu-lineup-ability is-none">NO ABILITY</div>')+
@@ -1509,31 +1511,62 @@
  function backupRowHtml(ctx,lab,p,opts){
   const prof=profileFor(ctx,p),tr=traitInfo(ctx,p,prof),editable=canEdit();
   return '<div class="rbu-lineup-backup-row'+(p.injured?' is-injured':'')+'" role="button" tabindex="0" data-act="profile" data-player="'+esc(p.id)+'" data-drag-player="'+esc(p.id)+'" data-drag-form="'+esc(opts.formId)+'" data-drag-slot="'+esc(opts.slotId)+'" data-drag-depth="'+opts.depthIndex+'" data-backup-row data-drop-form="'+esc(opts.formId)+'" data-drop-slot="'+esc(opts.slotId)+'" data-depth-index="'+opts.depthIndex+'" draggable="'+(editable?'true':'false')+'">'+
-   '<span class="bk-depth">'+opts.depthIndex+'</span><span class="bk-pos">'+esc(playerPosLabel(ctx,p))+'</span><b class="bk-name">'+esc(p.name)+'</b><span class="bk-ovr">'+p.ovr+'</span>'+
+   '<span class="bk-depth">'+opts.depthIndex+'</span><span class="bk-pos">'+esc(playerPosLabel(ctx,p))+'</span><b class="bk-name" title="'+esc(p.name)+'">'+esc(jerseyName(p.name))+'</b><span class="bk-ovr">'+p.ovr+'</span>'+
    (tr.id!=='normal'?'<span class="bk-trait rbu-bk-'+tr.id+'" title="'+esc(tr.name)+'">'+tr.icon+'</span>':'')+
    (p.injured?'<span class="bk-inj">INJ</span>':'')+
    (editable?'<span class="bk-btns"><button type="button" data-act="depth-up" data-player="'+esc(p.id)+'" data-form="'+esc(opts.formId)+'" data-slot="'+esc(opts.slotId)+'" title="Move up in depth">▲</button><button type="button" data-act="depth-down" data-player="'+esc(p.id)+'" data-form="'+esc(opts.formId)+'" data-slot="'+esc(opts.slotId)+'" title="Move down in depth">▼</button></span>':'')+
    '</div>';
  }
- function boardPos(slot,side){
-  const x=clamp(slot.x,0,100),sp=slot.slotPos,id=slot.id;let y=slot.y;
+ // Coordinates are presentation only. Each row is a depth band from the line.
+ function boardPos(slot,fid){
+  const id=slot.id,side=FORMATIONS[fid].side;
+  const columns=(ids,xs)=>xs[ids.indexOf(id)];
+  const row=(x,y,mx=x,my=y)=>({x,y,mx,my});
   if(side==='offense'){
-   if(id==='QB')y=53.5;else if(sp==='RB')y=76.5;else if(sp==='OL')y=29.5;
-   else if(sp==='TE'&&Number(slot.y)>=50)y=29.5;else y=4;
-  }else if(side==='defense'){
-   if(sp==='S')y=76.5;else if(sp==='LB')y=53.5;else if(sp==='DL')y=29.5;else y=4;
-  }else{
-   if(id==='K'||id==='P')y=4;else if(id==='LS')y=29.5;else y=53.5;
+   const line=columns(['LT','LG','C','RG','RT'],[-2,-1,0,1,2]);
+   if(line!=null)return row(50+line*11,0,50+line*19.5,1);
+   if(id==='QB')return row(50,1,50,2);
+   if(id==='RB')return row(fid==='off_third'?37:63,1.16,fid==='off_third'?24:76,2.16);
+   if(id==='RB1')return row(50,2,25,2.28);
+   if(id==='RB2')return row(63,1.48,75,2.28);
+   if(id==='WR1')return row(6,0,11,0);
+   if(id==='WR2')return row(94,.14,89,0);
+   if(id==='TE'||id==='TE1')return row(83,0,70,0);
+   if(id==='TE2')return row(17,fid==='off_power'?0:.16,30,0);
+   if(fid==='off_empty'){
+    if(id==='WR3')return row(28,1.05,50,0);
+    return id==='SLOT1'?row(17,.16,30,0):row(83,.16,70,0);
+   }
+   return row(17,.16,30,0);
   }
-  return {x,y};
+  if(side==='defense'){
+   const front=FORMATIONS[fid].slots.filter(s=>s.slotPos==='DL');
+   if(front.includes(slot)){
+    const offset=front.indexOf(slot)-(front.length-1)/2;
+    return row(50+offset*(front.length===3?17:13),0,50+offset*19,0);
+   }
+   if(id==='FS'||id==='SS')return row(fid==='def_goal'?50:id==='FS'?32:68,2,fid==='def_goal'?50:id==='FS'?29:71,2.2);
+   if(id==='CB1'||id==='CB2')return row(id==='CB1'?7:93,.32,id==='CB1'?11:89,fid==='def_34'?0:1.12);
+   if(id==='CB3'||id==='CB4')return row(id==='CB3'?22:78,1.06,id==='CB3'?30:70,1.12);
+   const lbs=FORMATIONS[fid].slots.filter(s=>s.slotPos==='LB');
+   const off=lbs.indexOf(slot)-(lbs.length-1)/2;
+   return row(50+off*16,1,fid==='def_34'?50+off*25:fid==='def_nickel'?(id==='WLB'?50:70):50+off*19,1.12);
+  }
+  return row(...({K:[31,1],P:[69,1],LS:[50,0],GUNNER:[12,0],KR:[33,2],PR:[67,2]})[id]);
+ }
+ function jerseyName(name){
+  const parts=String(name).trim().split(/\s+/);
+  if(parts.length<2)return name;
+  const last=parts.pop();
+  return parts[0][0]+'. '+(/^(jr\.?|sr\.?|II|III|IV)$/i.test(last)?parts.at(-1)+' ':'')+last;
  }
  function slotHtml(ctx,lab,formId,slot){
   const form=lab.formations?.[formId]||{};const arr=Array.isArray(form[slot.id])?form[slot.id]:[];
   const starter=starterForSlot(ctx,form,slot);const backups=arr.filter(id=>!starter||String(id)!==String(starter.id)).map(id=>playerById(ctx,id)).filter(Boolean);
   const specKey=SLOT_SPECIALIST[formId]?.[slot.id];const forced=specKey&&starter&&lab.specialists?.[specKey]===starter.id;
-  const moving=S&&S.moving,pos=boardPos(slot,FORMATIONS[formId]?.side||'offense');
-  const specShort=forced?(SPEC_BY_KEY[specKey]?.short||''):'',ord=pos.y<10?1:pos.y<45?2:pos.y<70?3:4;
-  return '<div class="rbu-lineup-slot'+(moving?' is-moving':'')+(specKey?' has-specialty':'')+'" style="--sx:'+pos.x+'%;--sy:'+pos.y+'%;--ord:'+ord+'" data-form="'+esc(formId)+'" data-slot="'+esc(slot.id)+'" data-drop-form="'+esc(formId)+'" data-drop-slot="'+esc(slot.id)+'">'+
+  const moving=S&&S.moving,pos=boardPos(slot,formId);
+  const specShort=forced?(SPEC_BY_KEY[specKey]?.short||''):'',ord=Math.round(pos.y)+1;
+  return '<div class="rbu-lineup-slot'+(moving?' is-moving':'')+(specKey?' has-specialty':'')+'" style="--sx:'+pos.x+'%;--sy:'+pos.y+';--mx:'+pos.mx+'%;--my:'+pos.my+';--ord:'+ord+'" data-form="'+esc(formId)+'" data-slot="'+esc(slot.id)+'" data-drop-form="'+esc(formId)+'" data-drop-slot="'+esc(slot.id)+'">'+
    '<div class="rbu-lineup-slot-label">'+esc(slot.label)+(specShort&&specShort.toUpperCase()!==String(slot.label).toUpperCase()?' <i>'+esc(specShort)+'</i>':'')+'</div>'+
    (starter?cardHtml(ctx,lab,starter,{formId,slot}):'<div class="rbu-lineup-empty" data-act="empty-slot" data-form="'+esc(formId)+'" data-slot="'+esc(slot.id)+'"><b>EMPTY</b><span>DROP / TAP</span></div>')+
    '<div class="rbu-lineup-backups">'+backups.map((p,i)=>backupRowHtml(ctx,lab,p,{formId,slotId:slot.id,depthIndex:i+1})).join('')+'</div>'+
@@ -1547,7 +1580,7 @@
   if(def.side==='offense')slots.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));
   const info=teamInfo(ctx),short=esc(String(info.short||'TEAM').slice(0,4));
   const marks=[];
-  for(let i=1;i<=9;i++){const yard=i<=5?50-i*5:(i-5)*5;marks.push('<div class="rbu-lineup-yard" style="top:'+(i*10)+'%"><span>'+(yard===50?'50':yard)+'</span></div>');}
+  for(let i=1;i<=9;i++){const yard=50-Math.abs(i-5)*5;marks.push('<div class="rbu-lineup-yard" style="top:'+(i*10)+'%"><span>'+(yard===50?'50':yard)+'</span></div>');}
   return '<div class="rbu-lineup-field-wrap"><div class="rbu-lineup-field lineup-board field-'+esc(def.side)+'" data-field="'+esc(fid)+'" aria-label="'+esc(def.label+' formation')+'">'+
    '<div class="rbu-lineup-endzone ez-top">'+esc(def.label)+'</div>'+marks.join('')+
    slots.map(slot=>slotHtml(ctx,lab,fid,slot)).join('')+
@@ -1758,7 +1791,7 @@
   if(act==='close'){closeSession();return;}
   if(act==='equip'){
    const p=playerById(ctx,S.selected);
-   if(p)root.RBUAbilityEditor?.show?.({id:ctx.kind==='pro'?p.abilityId:root.RBUPlayerAbilities?.nativePlayerId({gmlpmap:p.raw}),roster:abilityRoster(ctx),onClose:()=>{if(S)render();}});
+   if(p)root.RBUAbilityEditor?.show?.({id:ctx.kind==='pro'?p.abilityId:root.RBUPlayerAbilities?.nativePlayerId({gmlpmap:p.raw}),roster:abilityRoster(ctx),onClose:()=>{for(const row of ctx.players||[])delete row._prof;if(S)render();}});
    return;
   }
   if(act==='close-profile'){S.selected=null;render();return;}
@@ -1860,10 +1893,11 @@
  }
  function abilityRoster(ctx=liveCtx()||candidateContext()){
   if(!ctx)return [];
-  return collectPlayers(ctx).map(p=>ctx.kind==='pro'?{id:p.abilityId,name:p.name,pos:p.pos,ovr:p.ovr,number:p.number,skin:p.skin,age:p.age}:{map:p.raw});
+  const colors=teamInfo(ctx);
+  return collectPlayers(ctx).map(p=>ctx.kind==='pro'?{colors,id:p.abilityId,name:p.name,pos:p.pos,ovr:p.ovr,number:p.number,skin:p.skin,age:p.age}:{colors,map:p.raw});
  }
  const api={
-  abilityRoster,
+  boardPos,abilityRoster,
   VERSION,FORMATIONS,SPECIALIST_DEFS,SPECIALIST_SLOTS,TRAITS,DEV_TO_TIER,TIER_MULT,
   PRO_POSITIONS,COLLEGE_POSITIONS,
   open,close:closeSession,renderInto,canOpen,isOpen,context:function(){return S?liveCtx():null;},ensure:ensurePublic,
@@ -2353,6 +2387,47 @@
   .rbu-lineup-shell .rbu-lineup-tabs{padding:0 6px}
   .rbu-lineup-tabs .rbu-lineup-tab{padding:6px 8px;font-size:9px}
   .rbu-lineup-shell .rbu-lineup-body{padding:6px 8px 50px}
+ }
+ .rbu-lineup-field-wrap .lineup-board{--portrait:clamp(64px,6.4cqw,89px);--step:calc(var(--portrait) + 92px);--bands:3;display:block;padding:0;height:calc(64px + var(--step)*var(--bands));background:radial-gradient(ellipse at top,#1b886e55,transparent 68%),repeating-linear-gradient(0deg,#0e4239 0 5%,#10493c 5% 10%);box-shadow:inset 0 0 60px #031522a6,0 8px 30px #0006}
+ .lineup-board:is([data-field="off_11"],[data-field="off_third"],[data-field="off_empty"]){--bands:2.2}
+ .lineup-board .rbu-lineup-slot{left:var(--sx);top:calc(34px + var(--sy)*var(--step));width:10%;position:absolute;transform:translateX(-50%);gap:0}
+ .lineup-board .rbu-lineup-endzone{display:flex;background:#081d2bee;color:#b4efdb}
+ .lineup-board .rbu-lineup-yard{display:block;opacity:.56}
+ .lineup-board .rbu-lineup-yard span{left:1%;font-style:italic}
+ .lineup-board .rbu-lineup-slot-label{background:#07141d;color:#fff;border:0;letter-spacing:.8px;padding:2px 5px;font:900 10px/14px Arial;margin:0 auto 3px}
+ .lineup-board .rbu-lineup-slot-label i{display:none}
+ .lineup-board .rbu-lineup-card-head{height:var(--portrait);background:linear-gradient(130deg,#ffffff20,transparent 56%),repeating-linear-gradient(130deg,#ffffff0d 0 9px,transparent 9px 19px),linear-gradient(135deg,#6bc2f3,#2d83bd)}
+ .lineup-board .rbu-lineup-face img,.rbu-lineup-face img{image-rendering:pixelated}
+ .lineup-board .rbu-lineup-face img{height:96%;width:100%;align-self:flex-end;object-fit:contain}
+ .lineup-board .rbu-lineup-card-head .lineup-rating{font:900 clamp(11px,1.15cqw,16px)/1 Arial;min-width:0;padding:3px;top:3px;right:3px}
+ .lineup-board .rbu-lineup-card-head .rbu-lineup-pos{display:none}
+ .lineup-board .rbu-lineup-card-head .rbu-lineup-jersey{top:4px;left:3px;bottom:auto;padding:0 2px}
+ .lineup-board .rbu-lineup-card-name{font:800 clamp(9px,.91cqw,12px)/20px Arial;text-align:center;text-transform:uppercase;padding:0 2px}
+ .lineup-board .rbu-lineup-backup-row:nth-child(2){display:flex}
+ .lineup-board .rbu-lineup-backup-row{height:19px;min-height:0;flex-wrap:nowrap;gap:2px;padding:1px 4px;font:700 10px/16px Arial;cursor:pointer}
+ .lineup-board .rbu-lineup-backup-row .bk-btns{display:none}
+ .lineup-board .rbu-lineup-backup-row:hover{background:#23547d}
+ .lineup-board .rbu-lineup-empty{min-height:calc(var(--portrait) + 22px)}
+ .lineup-board .rbu-lineup-slot:focus-within .rbu-lineup-card{outline:2px solid #ffe46b}
+ .rbu-lineup-shell .rbu-lineup-top{padding-top:10px;padding-bottom:10px}
+ @container (max-width:760px){
+  .rbu-lineup-field-wrap .lineup-board{--bands:3.35;--portrait:clamp(52px,13cqw,80px);--step:calc(var(--portrait) + 86px)}
+  .lineup-board .rbu-lineup-slot{left:var(--mx);top:calc(32px + var(--my)*var(--step));width:18.4%}
+  .lineup-board .rbu-lineup-card-head .rbu-lineup-jersey,.lineup-board .bk-depth{display:none}
+  .lineup-board .rbu-lineup-backup-row{font-size:9px;padding:1px 2px}
+  .lineup-board .rbu-lineup-card-head .lineup-rating{font-size:10px;padding:2px;top:1px;right:1px}
+  .lineup-board .rbu-lineup-slot-label{letter-spacing:0;font-size:9px;padding:2px}
+ }
+
+ .rbu-lineup-profile-face img{object-fit:contain;object-position:center bottom}
+ .lineup-board .skill-mark{position:absolute;left:3px;bottom:3px;color:#ffdc56;background:#161628;font:900 12px/16px Arial;width:16px;text-align:center;border-radius:3px}
+ .lineup-board .rbu-lineup-backup-row:is(:hover,:focus-within) .bk-btns{display:flex}
+ .lineup-board .rbu-lineup-backup-row:is(:hover,:focus-within) .bk-depth{display:none}
+ @container(max-width:660px){
+  .rbu-lineup-shell .rbu-lineup-tabs,.rbu-lineup-shell .rbu-lineup-chips-row{flex-wrap:nowrap;overflow-x:auto}
+  .rbu-lineup-shell .rbu-lineup-tabs button{flex:none}
+  .rbu-lineup-body:has(.lineup-board) .rbu-lineup-formdesc{display:none}
+  .lineup-board .rbu-lineup-backup-row:is(:hover,:focus-within) .bk-btns{display:none}
  }
  `;
  function ensureCss(){

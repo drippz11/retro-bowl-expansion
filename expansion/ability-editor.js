@@ -287,19 +287,19 @@
    el('p',null,skill.description,row);
   }
   if(!gb&&!profile.abilities?.length)el('p',null,'No abilities assigned yet.',info);
-  const club=teamIndex>=0&&root.RBC27Franchise?.club?.(teamIndex);
-  const color=value=>/^[a-f0-9]{6}$/i.test(value)?value:null;
+  const club=teamIndex>=0?root.RBC27Franchise?.club?.(teamIndex):current.row.colors;
+  const color=value=>/^#?[a-f0-9]{6}$/i.test(value)?value.replace(/^#/,''):null;
   const primary=color(club?.primary),accent=color(club?.secondary);
   if(primary&&accent)stage.style.background='linear-gradient(116deg,#100e21 24%,transparent 75%),linear-gradient(25deg,#'+primary+' 34%,#'+accent+' 34% 43%,#'+primary+' 43% 68%,#'+accent+' 68% 84%,#'+primary+' 84%)';
   const art=el('div','xf-art',null,stage,{'aria-hidden':'true'});
   try{
-   const px=root.RBUFaceScans?.pixelsFor(id,{name,position:ident.position,age:read('age'),skin:read('skin')});
+   const fs=root.RBUFaceScans,px=(fs?.rosterPixels||fs?.pixelsFor)?.(id,{name,position:ident.position,age:read('age'),skin:read('skin')});
    if(px){
-    const canvas=el('canvas',null,null,art);canvas.width=27;canvas.height=33;
-    const ctx=canvas.getContext('2d'),img=ctx.createImageData(27,33);img.data.set(px);
+    const canvas=el('canvas',null,null,art);canvas.width=fs.rosterPixels?35:27;canvas.height=fs.rosterPixels?37:33;
+    const ctx=canvas.getContext('2d'),img=ctx.createImageData(canvas.width,canvas.height);img.data.set(px);
     const colors={65280:[14,76,161],16711935:[255,213,66],16711680:[232,245,255]};
     const rgb=hex=>hex.match(/../g).map(v=>parseInt(v,16));
-    if(primary&&accent){colors[65280]=rgb(primary);colors[16711935]=rgb(accent);}
+    if(primary&&accent){colors[65280]=rgb(primary);colors[16711935]=rgb(accent);colors[16711680]=rgb(color(club.accent)||accent);}
     for(let i=0;i<img.data.length;i+=4){
      const d=img.data,color=colors[(d[i]<<16)|(d[i+1]<<8)|d[i+2]];
      if(color)d.set(color,i);

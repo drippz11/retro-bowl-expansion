@@ -212,3 +212,17 @@ test('entry points embed Lineup Lab and retain the native list fallback',()=>{
  const cfl=readFileSync(new URL('./cfl-mode.js',import.meta.url),'utf8');
  assert.ok(cfl.includes("btn('LINEUP ▶', 'lineup', 178, 227, 96, 26, 8)")&&cfl.includes('save: save'));
 });
+
+test('formation cards keep their spacing on wide and narrow fields',()=>{
+ const {api}=loadPro();
+ for(const f of Object.values(api.FORMATIONS)){
+  const pts=f.slots.map(slot=>api.boardPos(slot,f.id));
+  assert.equal(pts.length,f.side==='special'?6:11);
+  for(const [x,y,width] of [['x','y',10],['mx','my',18.4]]){
+   for(const [i,a] of pts.entries()){
+    assert.ok(a[x]>=width/2&&a[x]<=100-width/2&&a[y]>=0,f.id);
+    for(const b of pts.slice(i+1))assert.ok(Math.abs(a[x]-b[x])>=width||Math.abs(a[y]-b[y])>=.98,f.id);
+   }
+  }
+ }
+});
