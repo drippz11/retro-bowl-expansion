@@ -3,15 +3,16 @@
  * historical franchise. Native IDs and saved roster progression remain authoritative.
  */
 (function(root){
+ const MIN_TEAMS=16;
  function counts(){
   const result=new Map();
-  const add=(uid,y)=>{if(Number(uid)<900000&&Number.isInteger(y)&&y>=2009&&y<2026){if(!result.has(y))result.set(y,new Set());result.get(y).add(Number(uid));}};
+  const add=(uid,y)=>{if(Number(uid)<900000&&Number.isInteger(y)&&y>=1998&&y<2026){if(!result.has(y))result.set(y,new Set());result.get(y).add(Number(uid));}};
   for(const [uid,rows] of Object.entries(root.RBUImportedRosterIndex||{}))for(const row of rows)add(uid,row[0]);
   for(const p of root.RBUHistoricalPacks||[])add(p.teamUid,p.year);
   return result;
  }
  function count(y){return counts().get(y)?.size||0;}
- function years(){return [...counts()].filter(([_,uids])=>uids.size>=100).map(([y])=>y).sort((a,b)=>a-b);}
+ function years(){return [...counts()].filter(([_,uids])=>uids.size>=MIN_TEAMS).map(([y])=>y).sort((a,b)=>a-b);}
  function opening(uid,year){
   if(!years().includes(year))return null;
   const curated=(root.RBUHistoricalPacks||[]).find(p=>p.teamUid===uid&&p.year===year&&p.coverage==='historical');

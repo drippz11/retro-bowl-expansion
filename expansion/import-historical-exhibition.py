@@ -100,25 +100,34 @@ def official_pool(season):
 def slug(s):
     return re.sub(r"[^a-z0-9]+","",unicodedata.normalize("NFKD",str(s or "")).lower())
 
-FULL_POSITIONS=[("OUTSIDE LINEBACKER","OLB"),("INSIDE LINEBACKER","ILB"),("MIDDLE LINEBACKER","MLB"),("DEFENSIVE TACKLE","DL"),("DEFENSIVE END","DL"),("DEFENSIVE LINEMAN","DL"),("DEFENSIVE LINE","DL"),("NOSE TACKLE","DL"),("OFFENSIVE TACKLE","OL"),("OFFENSIVE GUARD","OL"),("OFFENSIVE LINEMAN","OL"),("OFFENSIVE LINE","OL"),("RUNNING BACK","RB"),("WIDE RECEIVER","WR"),("TIGHT END","TE"),("QUARTERBACK","QB"),("FULLBACK","RB"),("HALFBACK","RB"),("CORNERBACK","DB"),("DEFENSIVE BACK","DB"),("FREE SAFETY","S"),("STRONG SAFETY","S"),("SAFETY","S"),("LINEBACKER","OLB"),("PLACEKICKER","K"),("PUNTER","P"),("KICKER","K"),("CENTER","OL"),("GUARD","OL"),("TACKLE","OL")]
+FULL_POSITIONS=[("OUTSIDE LINEBACKER","OLB"),("INSIDE LINEBACKER","ILB"),("MIDDLE LINEBACKER","MLB"),("DEFENSIVE TACKLE","DL"),("DEFENSIVE END","DL"),("DEFENSIVE LINEMAN","DL"),("DEFENSIVE LINE","DL"),("NOSE TACKLE","DL"),("RUSH END","DL"),("ROVER","S"),("OFFENSIVE TACKLE","OL"),("OFFENSIVE GUARD","OL"),("OFFENSIVE LINEMAN","OL"),("OFFENSIVE LINE","OL"),("RUNNING BACK","RB"),("SPLIT END","WR"),("FLANKER","WR"),("WIDE RECEIVER","WR"),("TIGHT END","TE"),("QUARTERBACK","QB"),("FULLBACK","RB"),("HALFBACK","RB"),("I BACK","RB"),("WINGBACK","RB"),("TAILBACK","RB"),("CORNERBACK","DB"),("DEFENSIVE BACK","DB"),("FREE SAFETY","S"),("STRONG SAFETY","S"),("SAFETY","S"),("LINEBACKER","OLB"),("PLACEKICKER","K"),("PUNTER","P"),("KICKER","K"),("CENTER","OL"),("GUARD","OL"),("TACKLE","OL")]
+RAW_POS_ALIASES={"PNT":"P","PUNT":"P","P/TE":"P","OL/DL":"DL","OL/LS":"OL","LE":"DL","RE":"DL","NG":"DL","NT":"DL","LC":"DB","RC":"DB","FC":"DB","LF":"OLB","RF":"OLB","SLB":"OLB","WLB":"OLB","SAM":"OLB","WILL":"OLB","MIKE":"MLB","TED":"MLB","JACK":"OLB","BUCK":"OLB","PK":"K","P/PK":"P/K","K/P":"K/P"}
+PRO_POS={"QB":"QB","RB":"RB","HB":"RB","FB":"RB","TB":"RB","WR":"WR","TE":"TE","OL":"OL","OT":"OL","OG":"OL","C":"OL","G":"OL","T":"OL","LT":"OL","RT":"OL","LG":"OL","RG":"OL","OC":"OL","DL":"DL","DE":"DL","DT":"DL","NT":"DL","EDGE":"DL","OLB":"OLB","LB":"OLB","ILB":"MLB","MLB":"MLB","DB":"DB","CB":"DB","S":"S","FS":"S","SS":"S","K":"K","PK":"K","P":"P"}
 def pos(raw,group=""):
     raw=str(raw or "").upper().strip()
+    if raw in RAW_POS_ALIASES:return RAW_POS_ALIASES[raw]
     raw={"PK/P":"K/P","P/PK":"P/K","K/P":"K/P","P/K":"P/K"}.get(raw,raw)
     if raw in POSITIONS:return raw
     for name,code in FULL_POSITIONS:
         if name in raw:return code
     for t in reversed(re.findall(r"[A-Z]+(?:/[A-Z]+)?",raw)):
         if t in POSITIONS:return t
+        if t in RAW_POS_ALIASES:return RAW_POS_ALIASES[t]
     return group if group in POSITIONS else ""
 def age(cl):
-    try:n=int(cl)
-    except (ValueError,TypeError):
-        key=re.sub(r"[^A-Z]","",str(cl).upper())
-        key={"FRESHMAN":"FR","SOPHOMORE":"SO","JUNIOR":"JR","SENIOR":"SR","GRADUATE":"GR","GRADUATESTUDENT":"GR"}.get(key,key)
-        key=re.sub(r"^R(FR|SO|JR|SR|GR)$",r"\1",key)
-        n={"FR":1,"SO":2,"JR":3,"SR":4,"GR":5}.get(key,3)
+    raw=str(cl or "").strip()
+    if raw.isdigit():n=int(raw)
+    else:
+        m=re.match(r"^(\d)",raw)
+        if m:n=int(m.group(1))
+        else:
+            key=re.sub(r"[^A-Z]","",raw.upper())
+            if key.startswith("REDSHIRT"):key=key[8:]
+            key={"FRESHMAN":"FR","SOPHOMORE":"SO","JUNIOR":"JR","SENIOR":"SR","GRADUATE":"GR","GRADUATESTUDENT":"GR","FIFTHYEAR":"GR","FIFTH":"GR","SIXTHYEAR":"GR","SIXTH":"GR"}.get(key,key)
+            key=re.sub(r"^R(FR|SO|JR|SR|GR)$",r"\1",key)
+            n={"FR":1,"SO":2,"JR":3,"SR":4,"GR":5}.get(key,3)
     return 17+max(1,min(7,n)) if 1<=n<=8 else 20
-def extract(rows,year,kind):
+def extract(rows,year,kind,classes=None):
     out=defaultdict(dict)
     for r in rows:
         if str(r.get("season",""))!=str(year):continue
@@ -127,7 +136,13 @@ def extract(rows,year,kind):
         first=r.get("first_name","").strip();last=r.get("last_name","").strip()
         p=pos(r.get("position") if kind=="cfbd" else r.get("position_raw"),r.get("position_group",""))
         if not school or not ident or ident=="NA" or not first or not last or first=="NA" or last=="NA" or len(first)>40 or len(last)>40 or not p:continue
-        cl=age(r.get("year") if kind=="cfbd" else r.get("class_standing"))
+        raw_cls=str(r.get("year") if kind=="cfbd" else r.get("class_standing") or "").strip()
+        # CFBD's early roster files often put the season year in "year" instead
+        # of a class (1-8). Keep display age=20 there, but record whether a real
+        # class label exists so draft classes do not treat freshmen as juniors.
+        explicit=raw_cls.isdigit() and 1<=int(raw_cls)<=8
+        if classes is not None and kind=="cfbd":classes[kind+":"+ident]=age(raw_cls) if explicit else None
+        cl=age(raw_cls)
         out[school_key(school)].setdefault(ident,[kind+":"+ident,first,last,p,cl])
     return out
 def lineup(pool, preferred=(), preferred_slots=None):
@@ -195,18 +210,97 @@ def put_lineup(index,counts,uid,record):
     if not any(r[0]==year for r in index[uid]):counts[year]+=1
     index[uid]=[r for r in index[uid] if r[0]!=year]+[record]
 
+def draft_level(divisions,uid):
+    return {"FBS":"p4","FCS":"fcs","D2":"d2","D3":"d2"}.get(divisions.get(int(uid),"Other"),"g5")
+
+def add_draft_class(draft,uid,year,source,pool,rank):
+    # Draft-class source priority: NCAA history (1, real class standing), official
+    # school archive (2, real class labels), CFBD (3, explicit or appearance-inferred
+    # class). A source with no eligible upperclassmen never replaces another.
+    # Upperclassmen (age 20+) only; positions are normalized to pro-league slots.
+    if not isinstance(source,str) or not source.startswith("https://"):return
+    eligible={}
+    for row in pool.values():
+        if len(row)<5:continue
+        pid,first,last,position,age_value=row[:5]
+        pro=PRO_POS.get(position)
+        if not pid or not first or not last or not pro:continue
+        if not isinstance(age_value,int) or not 20<=age_value<=24:continue
+        if any(str(x).strip().lower() in ("","na","nan","unknown","none","null") for x in (pid,first,last)):continue
+        eligible[pid]=[pid,first,last,pro,age_value]
+    if not eligible:return
+    key=(uid,year);cur=draft.get(key)
+    if cur is None or rank<cur["rank"] or (rank==cur["rank"] and len(eligible)>len(cur["players"])):
+        draft[key]={"rank":rank,"source":source,"players":eligible}
+
+def cfbd_draft_pools(rosters_by_year,classes_by_year,teams):
+    # CFBD earlier seasons lack class labels on most rows. Infer class from the
+    # athlete's first appearance in the fetched CFBD seasons (2004 onward): first
+    # seen this year = freshman, 3rd year = junior (draft eligible), etc.
+    first_seen={}
+    for year in sorted(rosters_by_year):
+        for pool in rosters_by_year[year].values():
+            for pid in pool:first_seen.setdefault(pid,year)
+    out=defaultdict(list)
+    for year in sorted(rosters_by_year):
+        classes=classes_by_year.get(year,{})
+        for key,pool in rosters_by_year[year].items():
+            if key not in teams:continue
+            uid,name=teams[key];draft_pool={}
+            for ident,row in pool.items():
+                pid=row[0]
+                explicit=classes.get(pid)
+                if explicit is not None:age_value=explicit
+                else:
+                    cls=year-first_seen.get(ident,year)+1
+                    if cls<1:continue
+                    age_value=17+max(1,min(5,cls))
+                draft_pool[pid]=[pid,row[1],row[2],row[3],age_value]
+            if draft_pool:out[year].append((uid,draft_pool))
+    return out
+
+def write_draft_classes(output,draft,team_names,divisions):
+    folder=output/"historical-draft-cfb";folder.mkdir(parents=True,exist_ok=True)
+    for old in folder.glob("cfb-class-*.json"):old.unlink()
+    by_year=defaultdict(dict)
+    for (uid,year),cur in draft.items():
+        if cur["players"]:by_year[year][uid]=cur
+    years={}
+    for year in sorted(by_year):
+        schools=[];total=0
+        for uid,cur in sorted(by_year[year].items()):
+            players=sorted(cur["players"].values(),key=lambda r:(r[3],r[2].casefold(),r[1].casefold(),r[4],r[0]))
+            if not players:continue
+            schools.append({"uid":uid,"name":team_names.get(uid,"Team "+str(uid)),"level":draft_level(divisions,uid),
+                "source":cur["source"],"players":[[p[1],p[2],p[3],p[4]] for p in players]})
+            total+=len(players)
+        if not schools:continue
+        years[str(year)]={"schools":len(schools),"players":total}
+        (folder/("cfb-class-%d.json"%year)).write_text(json.dumps({"version":1,"year":year,"schools":schools},
+            ensure_ascii=True,separators=(",",":")),encoding="utf-8")
+    (folder/"index.json").write_text(json.dumps({"version":1,"years":years},ensure_ascii=True,separators=(",",":")),encoding="utf-8")
+    return years
+
 def main():
-    p=argparse.ArgumentParser();p.add_argument("--game",required=True,type=Path);p.add_argument("--output",required=True,type=Path);p.add_argument("--start",type=int,default=2025);p.add_argument("--end",type=int,default=2004);a=p.parse_args()
-    if not 2004<=a.end<=a.start<=2025:p.error("Supported source years: 2004–2025")
-    teams=native_teams(a.game);divisions=native_divisions(a.game);index=defaultdict(list);counts=Counter();errors=[];alltime=defaultdict(dict)
+    p=argparse.ArgumentParser();p.add_argument("--game",required=True,type=Path);p.add_argument("--output",required=True,type=Path);p.add_argument("--start",type=int,default=2025);p.add_argument("--end",type=int,default=1998);a=p.parse_args()
+    if not 1998<=a.end<=a.start<=2025:p.error("Supported source years: 1998–2025")
+    teams=native_teams(a.game);divisions=native_divisions(a.game);index=defaultdict(list);counts=Counter();errors=[];alltime=defaultdict(dict);draft={}
+    uid_names={uid:name for uid,name in teams.values()}
     years=list(range(a.end,a.start+1))
-    def load(y):return y,extract(fetch(CFBD+str(y)+".csv"),y,"cfbd")
+    def load(y):
+        classes={}
+        return y,extract(fetch(CFBD+str(y)+".csv"),y,"cfbd",classes),classes
+    cfbd_rosters={};cfbd_classes={}
     with ThreadPoolExecutor(max_workers=4) as executor:
-        for year,rosters in executor.map(load,years):
+        for year,rosters,classes in executor.map(load,[y for y in years if y>=2004]):
+            cfbd_rosters[year]=rosters;cfbd_classes[year]=classes
             for key,pool in rosters.items():
                 if key not in teams:continue
-                uid,name=teams[key];add_alltime_pool(alltime,uid,year,CFBD+str(year)+".csv",pool);players=lineup(pool)
+                uid,name=teams[key];source=CFBD+str(year)+".csv"
+                add_alltime_pool(alltime,uid,year,source,pool);players=lineup(pool)
                 if players:index[uid].append([year,name,"cfbd",players]);counts[year]+=1
+    for year,rows in cfbd_draft_pools(cfbd_rosters,cfbd_classes,teams).items():
+        for uid,draft_pool in rows:add_draft_class(draft,uid,year,CFBD+str(year)+".csv",draft_pool,3)
     # Supplement years for which the NCAA published its roster archives.
     # Keep the pinned CFBD source usable even if a supplemental asset is absent.
     def load_history(y):
@@ -220,14 +314,15 @@ def main():
                 if key not in teams:continue
                 uid,name=teams[key]
                 source=NCAA_HISTORY+"ncaa_mfb_rosters/ncaa_mfb_rosters_"+str(year)+".csv.gz"
+                add_draft_class(draft,uid,year,source,pool,1)
                 players=lineup(pool)
                 if players:
                     replace_pool(alltime,uid,year,source,pool)
                     put_lineup(index,counts,uid,[year,name,"ncaa-history",players,source])
                 else:
                     add_alltime_pool(alltime,uid,year,source,pool)
-    # Official school athletic roster archives (Division II and lower). The
-    # compact cache is refreshed separately by import-college-official.py.
+    # Official school athletic roster archives (FBS 1998-2003 and Division II
+    # and lower). The compact cache is refreshed separately by import-college-official.py.
     official_details=[]
     for season in official_college_rows():
         year=season.get("year");team=season.get("team");source=season.get("source")
@@ -240,6 +335,7 @@ def main():
         uid,name=teams[key]
         pool,raw,missing=official_pool(season)
         add_alltime_pool(alltime,uid,year,source,pool)
+        add_draft_class(draft,uid,year,source,pool,2)
         entry["players"]=raw;entry["validPositions"]=len(pool);entry["missingPositions"]=missing
         existing=next((r for r in index[uid] if r[0]==year),None)
         players=lineup(pool)
@@ -259,6 +355,7 @@ def main():
             if key not in teams:continue
             uid,name=teams[key]
             add_alltime_pool(alltime,uid,2025,NCAA+"all.csv",pool)
+            add_draft_class(draft,uid,2025,NCAA+"all.csv",pool,1)
             if any(r[0]==2025 for r in index[uid]):continue
             players=lineup(pool)
             if players:index[uid].append([2025,name,"ncaa",players]);counts[2025]+=1
@@ -285,8 +382,10 @@ def main():
     for entry in official_details:
         row=official_summary.setdefault(str(entry["year"]),{"seasons":0,"complete":0,"incomplete":0,"missingPositions":0})
         row["seasons"]+=1;row["complete" if entry["complete"] else "incomplete"]+=1;row["missingPositions"]+=entry["missingPositions"]
+    draft_index=write_draft_classes(a.output.parent,draft,uid_names,divisions)
     manifest={"requestedYears":years,"nativeDivisionCounts":coverage,"nativeTeams":dict(Counter(divisions.values())),"supplementErrors":errors,
-        "officialMomentRosters":moment_coverage,"officialCollegeSources":{"description":"Official school athletic roster archives (Sidearm pages) with verified season titles. Complete means a full 24-slot native lineup was imported or the season was already covered.","summary":official_summary,"seasons":official_details}}
+        "collegeDraftClasses":draft_index,
+        "officialMomentRosters":moment_coverage,"officialCollegeSources":{"description":"Official school athletic roster archives (Sidearm pages, FBS 1998-2003 and D2 2006-2025) with verified season titles. Complete means a full 24-slot native lineup was imported or the season was already covered.","summary":official_summary,"seasons":official_details}}
     a.output.parent.mkdir(parents=True,exist_ok=True)
     a.output.with_name("historical-roster-coverage.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
     print("Historical roster division coverage (native alignment):",json.dumps(coverage,sort_keys=True))
@@ -296,4 +395,5 @@ def main():
     a.output.with_name("expansion-college-moment-variants.js").write_text("window.RBUCollegeMomentVariants="+json.dumps(moment_variants,ensure_ascii=True,separators=(",",":"))+";\n",encoding="utf-8")
     write_alltime_pools(a.output.parent,alltime)
     print("Historical exhibition import:",sum(counts.values()),"lineups across",len(index),"native teams;",dict(sorted(counts.items())))
+    print("Historical college draft classes:",len(draft_index),"years;",sum(v["players"] for v in draft_index.values()),"upperclassmen")
 if __name__=="__main__":main()

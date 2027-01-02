@@ -2,9 +2,19 @@
 
 Last updated: 2027-01-02
 Branch: main
-Release: 0.19.0
+Release: 0.20.0
 
-## Current task — 2026-01-02 Project Perfection register and dead-shell cleanup
+## Current task — V0.20.0 historical college rosters and year-correct Coach Mode draft classes
+
+- Added official school archive seasons for FBS 1998–2008 to `expansion/import-college-official.py` and `expansion/official-college-rosters.json` (30 schools, 293 school-seasons, 29,413 players; cache total 629 school-seasons, 67,206 players). Legacy position and class labels now map to native/pro slots.
+- `expansion/coach-roster-preview.js` supports Coach Mode start years 1998–2025 with a 16-complete-team threshold (previously blocked below 2009 and required 100 teams). 1998–2008 covering 16–27 schools per year; 2009–2025 cover 103–378. Other schools keep native defaults and keep the preview labeled partial.
+- `expansion/import-historical-exhibition.py` now runs `--start 2025 --end 1998`, builds sourced draft classes and writes `js/historical-draft-cfb/cfb-class-YYYY.json` plus `index.json`. Coverage: 28 years, 4,789 school-seasons, 185,665 upperclassmen; every year has at least 16 schools and 807 players (2002: 28 schools/1,285 players including Rex Grossman; 2004: 27/1,154 including Braylon Edwards; 2025: 411/18,732). Sources: official school archives 1998–2008 and D2, NCAA history 2013–2025 with real class standing, CFBD 2009–2012 with class inferred from first roster appearance where CFBD stores the season year. Ratings/ages are estimates.
+- New `expansion/historical-college-draft.js` loads the class for calendar year `startYear + gmlyear - 1`, converts upperclassmen via `RBC27ProLeagueCore.prospect`, flags them `openingRoster`/`historical`, uses stable `histcfb:<uid>:<slug>` refs, dedupes native players by school UID + normalized name, caches failed loads and dispatches `rbu-historical-college-class`. `expansion/patch-historical-college-draft.mjs` wires preload, `collegeClass` merge, board cache invalidation/redraw, `COLLEGE YEAR YYYY CLASS` board title and `YYYY CLASS` header chip into the pro-league script. `expansion/verify-historical-draft-classes.mjs` validates generated output, script injection and the patched pro-league anchor.
+- Build: `.github/workflows/pages.yml` copies/tests the new runtime, applies the patch after `patch-historical-nfl.mjs`, changes the importer to `--end 1998`, runs the verifier and the `RBU_GAME_DIR` runtime suite after HTML injection, and bumps `EXPANSION_RELEASE` to `0.20.0`. `.github/workflows/expansion-tests.yml` runs the new runtime suite.
+- Local evidence: `historical-college-draft.test.mjs` 6/6 in a simulated patched game tree; `coach-roster-preview.test.mjs` unit 2/2; Python historical/official tests passed; verifier passed on a simulated tree; patched pro-league and runtime passed `node --check`. Live deployment, live browser 2002 Coach Mode draft board check, 2003 advance and save reload are pending.
+- Not yet verified: live deployment/build stamp/script hashes; played 2002 Coach Mode season and save reload; mobile viewports for the board labels; physical-device checks.
+
+## Previous task — 2026-01-02 Project Perfection register and dead-shell cleanup
 
 - Created `PROJECT_PERFECTION_STATUS.md`, the persistent 35-phase checklist for the Project Perfection master request. 34 phases are `In progress`; Phase 33 (execution protocol) is `Implemented`. No phase is certified complete.
 - Audited the uploaded files. `century-of-college-football-main.zip` (MIT, SHA-256 `56049185…`) has 68,313 rows and 68,312 unique observed matchups across 101 seasons (1924–2024), with only timestamp, teams and conferences. It has no scores or rosters and cannot certify a complete season. It was already integrated through `import-cfb-century.py` and the lazy `COLLEGE FOOTBALL HISTORY` archive panel. `logos (2).js` was an unreferenced duplicate of the old logo loader and was removed; `expansion/logos.js` and `logos/` remain.

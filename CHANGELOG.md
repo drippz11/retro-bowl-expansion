@@ -1,3 +1,41 @@
+## V0.20.0 — Historical college rosters from 1998 and year-correct Coach Mode draft classes
+
+NEW FEATURES
+- Added historical college opening rosters for 1998–2025. The 1998–2008 seasons come from official school athletic roster archives (30 FBS schools, 293 school-seasons, 29,413 players) combined with the existing Division II archive cache (629 total school-seasons, 67,206 players).
+- Coach Mode can now use real opening rosters for early start years: 16–27 complete school lineups per year for 1998–2008 (2002 has 27), and 103–378 for 2009–2025. Schools without a complete historical lineup keep native generated defaults; the preview remains labeled partial.
+- Added historical college draft classes for every year 1998–2025 in `js/historical-draft-cfb/cfb-class-YYYY.json` with an `index.json` coverage manifest. Each class is built from sourced rosters only: official school archives (1998–2008, plus D2), NCAA roster history with real class standing (2013–2025), and CFBD rosters (2009–2012 with class inferred from first roster appearance where CFBD stores the season year instead of a class).
+- Coverage: 28 classes, 4,789 school-seasons and 185,665 upperclassmen. The smallest class is 1998 with 807 players from 20 schools; the 2002 class has 1,285 players from 28 schools (including Florida QB Rex Grossman); 2004 has 1,154 players from 27 schools (including Michigan WR Braylon Edwards); 2025 has 18,732 players from 411 schools. Classes are 24–596 KB each, 5.8 MB total, loaded one year at a time.
+- New `expansion/historical-college-draft.js` loads the class for calendar year `startYear + gmlyear - 1`, converts upperclassmen into pro-league prospects with stable `histcfb:<uid>:<slug>` refs, and merges them into the NFL draft board ahead of generated fillers. Native players with the same school UID and normalized name are de-duplicated; same-name players at other schools remain.
+- The pro-league screen preloads the current class on league creation, weekly advance, draft-ready checks and board open; the board redraws when a class finishes loading.
+
+GAMEPLAY IMPROVEMENTS
+- Starting a new Coach Mode in 2002 (or any supported year 1998–2025) now runs college alongside the NFL with that calendar year's class on the draft board. The board title and header chip show the calendar class year (for example `COLLEGE YEAR 2002 CLASS` and `2002 CLASS`).
+- Player ratings are estimated from position, class year and a stable hash; names, schools, positions, ages and source URLs come from the roster archives. Drafted prospects get stable refs so the same player is not drafted again in later seasons.
+- Missing seasons never block play: a failed or missing class request leaves the native draft board in place and caches the miss for the session.
+
+MOBILE IMPROVEMENTS
+- No layout or control changes. Draft class JSON loads on demand for the current class year only, so the 5.8 MB total archive is never downloaded at once on any device.
+
+PRESENTATION IMPROVEMENTS
+- DRAFT BOARD header and chip show the historical calendar year instead of the engine year during 1998–2025 Coach Mode seasons and drafts. The title falls back to the native college year when a class has no historical file (2026 and later).
+
+BUG FIXES
+- Coach roster preview blocked every start year before 2009 with a hardcoded floor and a 100-team requirement. It now supports 1998–2025 and uses a 16-complete-team coverage threshold, so 1998–2008 starts use real rosters where available and native defaults elsewhere.
+- Legacy roster position and class labels used by early official archives now map correctly (`LC`/`RC` to DB, `PNT` to P, `NT`/`LE`/`RE` to DL, `LF`/`RF` to OLB, full class names and `5th`/`6th` years).
+- CFBD roster files for early seasons often put the season year in the class field, which previously made every player appear to be a sophomore. Historical draft classes now use an explicit class label when present and otherwise infer class from the athlete's first appearance in the fetched CFBD seasons, keeping freshmen and sophomores off the board.
+- Draft board cache keys include class-loaded state and clear on the class-ready event, preventing a cached generated board from hiding a loaded historical class.
+
+VERIFICATION
+- Local pre-deploy checks: `node --test expansion/historical-college-draft.test.mjs` passed 6/6 in a simulated patched game tree; `node --test expansion/coach-roster-preview.test.mjs` unit checks passed 2/2 (integration skips without `RBU_GAME_DIR`); `python3 expansion/test-historical-exhibition.py` and `python3 expansion/test-college-official.py` passed; `node expansion/verify-historical-draft-classes.mjs` verified all 28 generated classes and real 2002/2004 players; patch script and all changed modules passed `node --check`.
+- Live deployment and live browser checks are recorded in `PROJECT_PERFECTION_STATUS.md` and `TESTING.md` after the production workflow.
+
+KNOWN ISSUES
+- Historical coverage is partial: 1998–2008 opening rosters cover 16–27 schools per year; the other schools use native generated rosters. The 2009–2012 class years are inferred from roster appearances because the pinned CFBD files lack class labels there (for example, a first-year FBS transfer such as Cam Newton in 2010 is not included). Class standings from 2013–2025 come from NCAA history; 1998–2008 classes use official school class labels. No season is certified as a complete historical roster.
+- Ratings and ages are estimates, not official ratings. No live played Coach Mode 2002 season or physical-device test was run before this entry.
+
+NEXT UPDATE
+- Verify the deployed 0.20.0 build in a live browser: start a 2002 Coach Mode, confirm the opening rosters, open the NFL draft board and confirm the 2002 class labels and real players, then test a later season (2003) and reload the save.
+
 ## V0.19.0 — Stadium Builder, save/memory cleanup and hub layout fix
 
 NEW FEATURES

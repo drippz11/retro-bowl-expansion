@@ -24,6 +24,24 @@ test('preview only uses supported source year and native first-season roster gen
  assert.equal(native.id,'native-1');assert.equal(native.name,'Player Number0');assert.equal(native.xp,7);
  assert.equal(native.rb_historical_source_id,'real:0');
 });
+test('historical Coach Mode opening rosters support early start years with partial real coverage',()=>{
+ const root=context(),a=root.RBUCoachRosterPreview;
+ const rows=root.RBUHistoricalExhibition.slots.map((_,i)=>['real:'+i,'Player','Number'+i,20]);
+ const index={};
+ for(let i=0;i<16;i++)index[1000+i]=[[1998,'School '+i,'official-school',rows]];
+ for(let i=0;i<27;i++)index[2000+i]=[[2002,'School '+i,'official-school',rows]];
+ for(let i=0;i<15;i++)index[3000+i]=[[2004,'School '+i,'official-school',rows]];
+ root.RBUImportedRosterIndex=index;root.RBUHistoricalPacks=[];root.RBC27CoachMode.historicalYear=()=>1998;
+ assert.deepEqual(Array.from(a.years()),[1998,2002]);
+ assert.equal(a.count(1998),16);assert.equal(a.count(2002),27);assert.equal(a.count(2004),15);
+ assert.equal(a.rosterFor({}, {uid:1000},1).length,24);
+ root.RBC27CoachMode.historicalYear=()=>2004;
+ assert.equal(a.rosterFor({}, {uid:3000},1),null,'below coverage threshold uses native defaults');
+ root.RBC27CoachMode.historicalYear=()=>2002;
+ assert.equal(a.rosterFor({}, {uid:2000},1).length,24);
+ root.RBC27CoachMode.historicalYear=()=>2007;
+ assert.deepEqual(Array.from(a.years()),[1998,2002],'years above source support stay excluded');
+});
 test('patched native dynasty generator persists real opening names without replacing saved rosters',{skip:!dir},()=>{
  const root=context();
  const native=readFileSync(join(dir,'js','pe0e54eff250a5d42da8022798f1ddd9adffde582fcc2f844d3fb23cce2d2032d.js'),'utf8');

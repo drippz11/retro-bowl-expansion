@@ -59,6 +59,7 @@ jobs:
       - run: node --test expansion/cfp-rankings.test.mjs
       - run: node --test expansion/challenges.test.mjs
       - run: node --test expansion/coach-roster-preview.test.mjs
+      - run: node --test expansion/historical-college-draft.test.mjs
       - run: node --test expansion/coach-tools.test.mjs
       - run: node --test expansion/creation-metadata.test.mjs
       - run: node --test expansion/historical-loader.test.mjs

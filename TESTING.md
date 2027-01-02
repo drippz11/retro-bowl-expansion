@@ -41,6 +41,18 @@ Layout / hub regression:
 node --test expansion/feature-hub.test.mjs expansion/coach-dashboard.test.mjs
 ```
 
+Historical college rosters and Coach Mode draft classes:
+
+```bash
+python3 expansion/test-historical-exhibition.py
+python3 expansion/test-college-official.py
+node --test expansion/historical-college-draft.test.mjs
+node --test expansion/coach-roster-preview.test.mjs
+# After the build generates js/historical-draft-cfb/:
+node expansion/verify-historical-draft-classes.mjs site/retro-bowl-ultimate/game
+RBU_GAME_DIR=site/retro-bowl-ultimate/game node --test expansion/historical-college-draft.test.mjs
+```
+
 Tests that need the built game directory skip unless `RBU_GAME_DIR` points to a built `site/retro-bowl-ultimate/game`. The official `Build Retro Bowl Expansion` workflow runs the full patch/build chain and syntax checks; `Expansion regression tests` runs the Node and Python suites.
 
 ## Release verification
@@ -56,6 +68,13 @@ Tests that need the built game directory skip unless `RBU_GAME_DIR` points to a 
 Use desktop, 844×390 landscape phone and 390×844 portrait at minimum. Check touch input, safe areas, no overlaps and no horizontal overflow. Browser emulation is not a physical-device test.
 
 ## Latest batch evidence
+
+### 2026-01-02 — V0.20.0 historical college rosters and year-correct Coach Mode draft classes
+
+- Pre-deploy local checks: `node --test expansion/historical-college-draft.test.mjs` in a simulated patched game tree passed 6/6 (class-year math, sourced-data cleanup, dedupe, loader caching/error handling, all 28 generated classes, patched pro-league anchors and script injection); plain `node --test expansion/coach-roster-preview.test.mjs` unit checks passed 2/2 (native integration tests skip without `RBU_GAME_DIR`); `python3 expansion/test-historical-exhibition.py` (91 school matching checks plus draft collector and cache checks) and `python3 expansion/test-college-official.py` (629 school-seasons) passed.
+- Generated data check: `node expansion/verify-historical-draft-classes.mjs` verified 28 classes (1998–2025), 4,789 school-seasons and 185,665 upperclassmen; every year has at least 260 players and at least 16 schools, every source is HTTPS, and 2002 Florida QB Rex Grossman and 2004 Michigan WR Braylon Edwards are present. 2002 has 28 schools and 1,285 players; 1998 has 20 schools and 807 players.
+- Patch check: `node expansion/patch-historical-college-draft.mjs` applied to a local upstream copy after `patch-historical-nfl.mjs`; the patched pro-league file and runtime module passed `node --check`.
+- Not yet verified at this entry: live deployment and a played Coach Mode 2002 season / real save reload in a browser. Live verification is recorded after the production workflow.
 
 ### 2026-01-02 — Project Perfection register and dead-shell cleanup
 

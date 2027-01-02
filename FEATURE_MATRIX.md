@@ -24,7 +24,8 @@ Status labels: `Fully implemented and verified`, `Implemented but unverified`, `
 | Practice Mode | Partially implemented | Exhibition-based sandbox and controls exist; indoor facility and full scenario checks incomplete. |
 | Historic Moments auto-injection | Partially implemented | 14 curated moments inject teams/state where data exists; some roster and exact-state gaps remain. |
 | Historical NFL seasons 2002–2026 | Partially implemented | nflverse/fbgm pipeline exists; completeness and franchise playthroughs not fully verified. |
-| Historical college seasons and conferences | Partially implemented | 1998 research and 2009+ previews/archive data exist; no season certified complete. |
+| Historical college seasons and conferences | Partially implemented | 1998–2025 opening roster previews now cover 1998–2008 (16–27 complete schools per year) plus 2009+ archive data; no season certified complete. |
+| Historical Coach Mode draft classes (1998–2025) | Partially implemented | 28 sourced classes (185,665 upperclassmen) built from official school archives, NCAA history and CFBD; runtime overlay, dedupe, board labels and preload tested in Node/Python; class years for 2009–2012 are appearance-inferred. Local pre-deploy checks pass; live Coach Mode playthrough and save reload pending. |
 | Coach Mode / dynasty / staff | Partially implemented | Multiple subsystems and tests exist; connected full-season playthrough incomplete. |
 | Coach Mode Stadium Builder (college + NFL) | Implemented but unverified | Save-backed builder, real CC wallets, field tile patch, dome roof hook, 7 Node tests and live 0.19.0 synthetic browser checks (dialog, pricing, painted tile, mock save); real played home game and save reload pending. |
 | Old-save compaction and weak-device memory bounds | Implemented but unverified | Lineup/stadium compaction, duplicate localStorage cleanup, badge cap and tile cache bounds tested in Node; live page loaded 0.19.0; no physical-device memory trace or FPS measurement. |
@@ -58,6 +59,7 @@ Use `✅ PASS`, `❌ FAIL`, `🟡 PARTIAL`, `⚠️ UNVERIFIED`. Browser emulati
 | Hub menu portrait layout / header title | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (live 0.19.0 browser check at 5 viewports: no menu overlap/clipping) |
 | Practice Mode | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (source/unit checks) |
 | Historical seasons / Historic Moments | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (unit/data checks; live flows incomplete) |
+| Historical college draft classes / 2002 Coach Mode board | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (pre-deploy Node/Python/data checks; live browser playthrough pending) |
 
 
 Update these cells only with new evidence and name the platform/browser/engine used.

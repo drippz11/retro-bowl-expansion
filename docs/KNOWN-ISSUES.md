@@ -1,6 +1,6 @@
 # Known issues
 
-Updated: 2026-12-31
+Updated: 2027-01-02
 
 ## P2 — Moderate
 
@@ -25,6 +25,7 @@ Updated: 2026-12-31
 
 ## Fixed in this batch
 
+- V0.20.0: historical college opening rosters now support Coach Mode start years 1998–2025 (1998–2008 official school archives, 16–27 complete schools per year; 2009–2025 existing previews), and every year 1998–2025 has a sourced historical college draft class (28 classes, 185,665 upperclassmen, minimum 807 players) merged into the NFL draft board by calendar class year with `COLLEGE YEAR YYYY CLASS` / `YYYY CLASS` labels. Local Node/Python/data checks pass; live Coach Mode 2002 playthrough, 2003 class advance and save reload are still pending. 2009–2012 class years are appearance-inferred; ratings and ages are estimates; no season is certified complete.
 - V0.19.0: Stadium Builder is now save-backed and connected to Coach Mode wallets and the real field switcher; native stadium picker restored; old stadium polling removed. Live 0.19.0 build `BA42AE6F` verified the dialog, pricing, preview paint, mock save and tile canvas; real played game/save reload still pending.
 - V0.19.0: old-save compaction, duplicate localStorage cleanup, bounded badge canvases and bounded/clearable stadium tile cache. Node tests cover the bounds; physical-device memory/FPS remains unmeasured.
 - V0.19.0: portrait main-menu clipping and Coach Mode header/title overlap fix. Live 0.19.0 browser checks passed for the main menu at five viewports; Coach header on a real save still pending.
