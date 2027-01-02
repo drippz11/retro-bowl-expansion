@@ -56,7 +56,7 @@
   'chop-block':{base:0.02,attrs:['blocking','technique'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true},
   'blindside-block':{base:0.08,attrs:['discipline','technique'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true},
   'leaping':{base:0.02,attrs:['discipline','awareness'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true},
-  'delay-of-game':{base:1.0,attrs:['awareness'],opponentAttrs:[],fatigue:false,crowd:true,coaching:true},
+  'delay-of-game':{base:0.65,attrs:['awareness'],opponentAttrs:[],fatigue:false,crowd:true,coaching:true},
   'intentional-grounding':{base:0.21,attrs:['awareness'],opponentAttrs:[],fatigue:true,crowd:false,coaching:true}
  };
 

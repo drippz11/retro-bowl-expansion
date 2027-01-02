@@ -289,6 +289,11 @@ function returnEvidence(env){
  env.ol[0].x=790;env.ol[0].y=300;env.dl[0].x=780;env.dl[0].y=300;
  Object.assign(env.ball,{gmlstate:4,x:740,y:300,gmlxdead:740,gmlydead:300,gmlholder:env.rb.id});
 }
+function withIntelligent(env){
+ // Load the real risk library into this test root so default rates match production.
+ vm.runInNewContext(readFileSync(new URL('./expansion-intelligent-penalties.js',import.meta.url),'utf8'),{window:env.root});
+ return env;
+}
 function primeKickerContact(env){
  // Let liveTick observe the kick and a defender within a yard of the kicker.
  env.qb.x=790;env.qb.y=300;env.dl[0].x=800;env.dl[0].y=300;
@@ -830,6 +835,28 @@ test('leaping on a field goal is not auto-called without evidence but stays enfo
  assert.equal(manual.id,'leaping');assert.equal(manual.yards,15);assert.equal(manual.firstDown,true);assert.equal(manual.specialTeams,true);
 });
 
+test('special-teams evidence multiplier makes contact calls reachable at default frequency',()=>{
+ const config={enabled:true,frequency:15,league:'nfl',realisticRules:true};
+ // Default frequency: roughing the kicker after observed contact is about 18%, not 1 in 6,667.
+ let env=withIntelligent(eventBoot({controller:{gmlpossession:0,gmlhuman_team:0,gmldown:4,gmlscrimmage:-25,gmlsnaps:12}}));
+ env.settings.set(config);env.c.rbLivePunt={started:301};env.c.gmldown=99;primeKickerContact(env);
+ let calls=0;
+ let res=env.api.resolveSpecialTeams(env.c,{kind:'punt',previous:{spot:-25,down:4,distance:10,possession:0},key:'punt:prob-hit',random:()=>{calls++;return 0.1;}});
+ assert.equal(res.handled,true);assert.equal(res.event.id,'roughing-the-kicker');assert.equal(calls,2);
+ // A draw above the weighted evidence probability still misses cleanly.
+ env=withIntelligent(eventBoot({controller:{gmlpossession:0,gmlhuman_team:0,gmldown:4,gmlscrimmage:-25,gmlsnaps:12}}));
+ env.settings.set(config);env.c.rbLivePunt={started:302};env.c.gmldown=99;primeKickerContact(env);
+ calls=0;
+ res=env.api.resolveSpecialTeams(env.c,{kind:'punt',previous:{spot:-25,down:4,distance:10,possession:0},key:'punt:prob-miss',random:()=>{calls++;return 0.5;}});
+ assert.equal(res.handled,false);assert.equal(res.rolled,true);assert.equal(res.event,null);assert.equal(calls,2);
+ // Frequency 0 still disables the special-teams evidence gate.
+ env=withIntelligent(eventBoot({controller:{gmlpossession:0,gmlhuman_team:0,gmldown:4,gmlscrimmage:-25,gmlsnaps:12}}));
+ env.settings.set({...config,frequency:0});env.c.rbLivePunt={started:303};env.c.gmldown=99;primeKickerContact(env);
+ calls=0;
+ res=env.api.resolveSpecialTeams(env.c,{kind:'punt',previous:{spot:-25,down:4,distance:10,possession:0},key:'punt:prob-zero',random:()=>{calls++;return 0;}});
+ assert.equal(res.handled,false);assert.equal(res.event,null);assert.ok(calls<=2);
+});
+
 test('kick-return special-teams draw enforces holding from the return spot once',()=>{
  const env=eventBoot({controller:{gmlpossession:1,gmlhuman_team:0,gmldown:1,gmlscrimmage:-20,gmlyards:10,gmlsnaps:15,gmlkicking:0}});
  const {api,c,settings,records,reforms,ids}=env;
@@ -1064,6 +1091,14 @@ test('pre-snap audit: alignment, movement and player-count fouls come from real 
  // A lineman moving clearly forward is still a false start.
  env=setup();assert.equal(settlePreSnap(env),null);env.ol[0].x+=8;
  ev=env.api.liveTick(env.c,()=>0,900);assert.ok(ev);assert.equal(ev.id,'false-start');assert.equal(ev.spot,-30);
+ // A missed draw does not waive the violation while the illegal geometry remains.
+ env=setup();assert.equal(settlePreSnap(env),null);env.ol[0].x+=8;
+ assert.equal(env.api.liveTick(env.c,()=>0.99,900),null);
+ ev=env.api.liveTick(env.c,()=>0,1100);assert.ok(ev);assert.equal(ev.id,'false-start');
+ // A missed neutral-zone draw stays a neutral zone infraction, never offside.
+ env=setup();env.dl[0].x=820;assert.equal(settlePreSnap(env),null);env.dl[0].x=796;
+ assert.equal(env.api.liveTick(env.c,()=>0.99,900),null);
+ ev=env.api.liveTick(env.c,()=>0,1100);assert.ok(ev);assert.equal(ev.id,'neutral-zone-infractions');
  // Too many players: 12 on offense or 12 on defense.
  env=setup();env.off.push({id:90,gmlposition:4,x:760,y:300,gmloffense:true,gmlpmap:{}});
  ev=settlePreSnap(env);assert.ok(ev);assert.equal(ev.id,'too-many-players');assert.equal(ev.offensive,true);assert.equal(ev.spot,-30);
@@ -1104,6 +1139,18 @@ test('live penalty audit: holding, illegal contact, roughing the passer and post
  assert.equal(env.api.liveTick(env.c,()=>0,0),null);
  coverageContact(env,true,200);
  ev=env.api.liveTick(env.c,()=>0,200);assert.ok(ev);assert.equal(ev.id,'illegal-contact');assert.equal(ev.spot,-20);assert.equal(ev.firstDown,true);
+ // NCAA has no illegal-contact foul; downfield restriction is 10-yard defensive holding with an automatic first down.
+ env=eventBoot({controller:{gmlyards:20}});only(env.api,env.settings,['defensive-holding'],{league:'ncaa',eraYear:2024});
+ coverageContact(env,true,0);
+ assert.equal(env.api.liveTick(env.c,()=>0,0),null);
+ coverageContact(env,true,200);
+ ev=env.api.liveTick(env.c,()=>0,200);assert.ok(ev);assert.equal(ev.id,'defensive-holding');assert.equal(ev.spot,-15);assert.equal(ev.yards,10);assert.equal(ev.firstDown,true);assert.equal(ev.automaticFirstDown,true);
+ // High school downfield restriction is 10-yard defensive holding without an automatic first down.
+ env=eventBoot({controller:{gmlyards:20}});only(env.api,env.settings,['defensive-holding'],{league:'highschool',eraYear:2024});
+ coverageContact(env,true,0);
+ assert.equal(env.api.liveTick(env.c,()=>0,0),null);
+ coverageContact(env,true,200);
+ ev=env.api.liveTick(env.c,()=>0,200);assert.ok(ev);assert.equal(ev.id,'defensive-holding');assert.equal(ev.spot,-15);assert.equal(ev.yards,10);assert.equal(ev.firstDown,false);assert.equal(ev.automaticFirstDown,false);assert.equal(ev.down,2);
  // No contact (defender well off the receiver) -> no defensive holding or illegal contact.
  env=eventBoot();only(env.api,env.settings,['defensive-holding','illegal-contact']);
  env.db.x=1350;env.db.y=420;
