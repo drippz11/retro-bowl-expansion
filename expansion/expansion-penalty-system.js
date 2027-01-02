@@ -681,7 +681,7 @@
    '#rbe-penalty-decision p{font-size:12px;line-height:1.6;margin:0 0 16px;color:#dbe6f5}'+
    '#rbe-penalty-decision .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}'+
    '#rbe-penalty-decision button{font:11px RBUBoot,monospace;padding:12px 16px;min-height:44px;border:2px solid #fff0c5;cursor:pointer}'+
-   '#rbe-penalty-accept{background:#ffda34;color:#102033}#rbe-penalty-decline{background:#24344d;color:#fff;border-color:#9db2ca}#rbe-penalty-challenge{background:#24344d;color:#ffda34;border-color:#ffda34}';
+   '#rbe-penalty-continue,#rbe-penalty-accept{background:#ffda34;color:#102033}#rbe-penalty-decline{background:#24344d;color:#fff;border-color:#9db2ca}#rbe-penalty-challenge{background:#24344d;color:#ffda34;border-color:#ffda34}';
   d.head.appendChild(st);
  }
  function promptDecision(c,st,review){
@@ -690,15 +690,29 @@
   const e=st.event,el=d.createElement('div');el.id='rbe-penalty-decision';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Penalty decision and review');
   const card=d.createElement('div');card.className='card';el.appendChild(card);
   const title=d.createElement('h2');title.textContent=review?'CALL CONFIRMED':'FLAG ON THE PLAY';card.appendChild(title);
-  const detail=d.createElement('p');detail.textContent=(review?'Review ruling: '+review.ruling+'. ':'')+announce({...e,accepted:true})+' Accept the penalty or decline it and keep the play result.';card.appendChild(detail);
+  const decide=humanDecision(c,st);
+  if(!decide&&!canReviewOwnFlag(c,st))return false;
+  const detail=d.createElement('p');
+  detail.textContent=(decide?'Against your opponent. ':'Against your team. ')+announce({...e,accepted:true})+
+   (decide?' Accept the penalty or decline it and keep the play result.':' The CPU accepts. Challenge the ruling or let it stand.');
+  card.appendChild(detail);
   const row=d.createElement('div');row.className='row';card.appendChild(row);
-  const canChallenge=!!(root.RBUReplayReview?.canChallenge?.(c,e));
-  if(canChallenge&&!e.offsetting){const challenge=d.createElement('button');challenge.id='rbe-penalty-challenge';challenge.textContent='CHALLENGE';challenge.onclick=()=>challengeLive(c);row.appendChild(challenge);}
-  const accept=d.createElement('button');accept.id='rbe-penalty-accept';accept.textContent='ACCEPT PENALTY';accept.onclick=()=>resolveLive(c,true);row.appendChild(accept);
-  const decline=d.createElement('button');decline.id='rbe-penalty-decline';decline.textContent='DECLINE';decline.onclick=()=>resolveLive(c,false);row.appendChild(decline);
+  const current=()=>liveState.get(c)===st&&!st.resolved&&st.awaiting;
+  function button(id,text,action){
+   const b=d.createElement('button');b.id='rbe-penalty-'+id;b.textContent=text;
+   b.onclick=()=>{if(current())action();};row.appendChild(b);return b;
+  }
+  let primary;
+  if(decide){
+   primary=button('accept','ACCEPT PENALTY',()=>resolveLive(c,true));
+   button('decline','DECLINE',()=>resolveLive(c,false));
+  }else{
+   button('challenge','CHALLENGE',()=>challengeLive(c));
+   primary=button('continue','LET CALL STAND',()=>cpuEnforce(c,st));
+  }
   d.body.appendChild(el);promptEl=el;st.promptEl=el;
-  try{accept.focus?.();}catch(_){}
-  promptTimer=root.setTimeout?.(()=>{if(!st.resolved&&st.awaiting)resolveLive(c,false);},10000);
+  try{primary.focus?.();}catch(_){}
+  promptTimer=root.setTimeout?.(()=>{if(current()){if(decide)resolveLive(c,false);else cpuEnforce(c,st);}},10000);
   return true;
  }
  let reviewNotice=null,reviewTimer=null;
@@ -745,7 +759,7 @@
   if(review.overturned){st.awaiting=true;const result=resolveLive(c,false,{overturned:true,review:'challenge'});return {ok:true,accepted:false,overturned:true,event:st.event,review,result};}
   st.awaiting=true;const applied=resolveLive(c,true,{automatic:true,review:'challenge'});
   if(applied&&applied.accepted)return {ok:true,accepted:true,overturned:false,event:st.event,review};
-  st.resolved=false;st.awaiting=true;try{promptDecision(c,st,review);}catch(_){}
+  liveState.delete(c);removeLiveFlag();
   return {ok:true,accepted:false,overturned:false,error:applied?.error||'reform-unavailable',event:st.event,review};
  }
  function snap(c){
@@ -902,7 +916,20 @@
    [0,1].includes(Number(c.gmlpossession))&&[0,1].includes(Number(c.gmlhuman_team))&&
    (allowKick||Number(c.gmlkicking||0)===0)&&!c.rbCFL&&!c.rbCfl&&!g?.gmlcfl;
  }
- function cpuPossession(c,st){const snap=Number(st?.previous?.possession);const p=Number.isFinite(snap)?snap:Number(c?.gmlpossession);return p!==Number(c?.gmlhuman_team);}
+ // The event side is the team that committed the foul, even after a turnover.
+ function humanDecision(c,st){
+  const e=st?.event;
+  return !!e&&!e.offsetting&&(e.side===0||e.side===1)&&1-e.side===Number(c.gmlhuman_team);
+ }
+ function canReviewOwnFlag(c,st){
+  return !st.reviewed&&!st.event.offsetting&&st.event.side===Number(c.gmlhuman_team)&&
+   !!root.RBUReplayReview?.canChallenge?.(c,st.event);
+ }
+ function cpuEnforce(c,st){
+  if(liveState.get(c)!==st||st.resolved||!st.awaiting)return;
+  const applied=resolveLive(c,true,{automatic:true,review:st.reviewKind});
+  if(!applied?.accepted){liveState.delete(c);removePrompt();removeLiveFlag();}
+ }
  function liveAllowed(c){return liveResolvable(c)&&Number(c.gmldown)>=1&&Number(c.gmldown)<=4;}
 
  // ---- Event-driven detection -------------------------------------------
@@ -1400,8 +1427,7 @@
      try{root.RBURefereePresentation?.announce?.(event.id,'',c.gmldown);}catch(_){}
      const applied=resolveLive(c,true,{automatic:true});
      if(applied&&applied.accepted)return applied.event;
-     if(cpuPossession(c,st)){liveState.delete(c);removeLiveFlag();return event;}
-     try{promptDecision(c,st);}catch(e){root.console?.warn?.('[Expansion grounding decision]',e);}
+     liveState.delete(c);removeLiveFlag();
      return event;
     }
    }
@@ -1418,8 +1444,7 @@
      const applied=resolveLive(c,true,{automatic:true,offsetting:true});
      if(applied&&applied.accepted)return applied.event;
      st.resolved=false;st.awaiting=true;
-     if(cpuPossession(c,st)){liveState.delete(c);removeLiveFlag();return st.event;}
-     try{promptDecision(c,st);}catch(_){}
+     liveState.delete(c);removeLiveFlag();
      return st.event;
     }
     refreshDeadEvent(c,st);
@@ -1435,16 +1460,11 @@
       }
      }
     }catch(e){root.console?.warn?.('[Expansion booth review]',e);}
-    // CPU possession has no human decision prompt: one automatic acceptance
-    // enforces the already-drawn foul atomically, with no second roll.
-    if(cpuPossession(c,st)){
-     const applied=resolveLive(c,true,{automatic:true});
-     if(applied&&applied.accepted)return applied.event;
-     // Do not wedge this CPU snap or suppress the next one when reform fails.
-     liveState.delete(c);removeLiveFlag();
-     return st.event;
-    }
-    try{promptDecision(c,st);}catch(e){root.console?.warn?.('[Expansion live penalty prompt]',e);}
+    // A challenge disputes a ruling. It never transfers the opponent's choice.
+    try{
+     if((humanDecision(c,st)||canReviewOwnFlag(c,st))&&promptDecision(c,st))return st.event;
+    }catch(e){root.console?.warn?.('[Expansion live penalty prompt]',e);}
+    cpuEnforce(c,st);
     return st.event;
    }
    if(deadNow)st.dead=true;
@@ -1684,7 +1704,7 @@
   }catch(_){return false;}
  }
  root.RBULivePenalties={enforce,enforceLive,chance,select,selectLive,selectLiveSide:selectLiveSideDraw,rollLive,beforeSnap,install,announce,
-  liveTick,resolveLive,resolveSpecialTeams,resetSpecialTeams,challengeLive,startReview,groundingEvent,detectGrounding,refreshDeadEvent,recordSpecialTeamsFoul,
+  liveTick,resolveLive:(c,accept=true)=>humanDecision(c,liveState.get(c))?resolveLive(c,accept):null,resolveSpecialTeams,resetSpecialTeams,challengeLive,startReview,groundingEvent,detectGrounding,refreshDeadEvent,recordSpecialTeamsFoul,
   ruleFor:(id,config,table)=>{const cfg=config||root.RBUPenaltySystem?.get?.()||{};const lg=leagueOf(cfg),year=eraYear(cfg,lg);const base=table==='pre'?RULES:LIVE_RULES;return effectiveRule(id,base,cfg,year)||(id==='intentional-grounding'?effectiveRule(id,GROUNDING_RULES,cfg,year):null);},
   reviewStatus:c=>{const s=c&&liveState.get(c);return s?.lastReview||null;},
   liveRules:()=>Object.keys(LIVE_RULES).map(id=>({id,...LIVE_RULES[id]})),

@@ -326,7 +326,7 @@ test('live-ball flags require a real event, frequency gates them and an event is
  assert.equal(miss.api.liveTick(miss.c,()=>0,400),null);
 });
 
-test('live holding flag appears during the play, then accept applies enforcement and reforms once',()=>{
+test('holding by the human offense is enforced by the CPU at the whistle',()=>{
  const env=eventBoot();const {api,c,ball,ids,records,reforms}=env;
  only(api,env.settings,['offensive-holding']);
  env.dl[0].x=env.ol[0].x+16;env.dl[0].y=env.ol[0].y;
@@ -341,9 +341,9 @@ test('live holding flag appears during the play, then accept applies enforcement
  assert.equal(ids.get('rbe-penalty-decision'),undefined);
  ball.gmlstate=4; // play ends at the whistle
  assert.equal(api.liveTick(c,()=>0.99,300).id,event.id);
- const prompt=ids.get('rbe-penalty-decision');assert.ok(prompt);
- const accept=ids.get('rbe-penalty-accept');assert.equal(accept.textContent,'ACCEPT PENALTY');
- accept.onclick();
+ assert.equal(ids.get('rbe-penalty-decision'),undefined);
+ assert.equal(ids.get('rbe-penalty-decline'),undefined);
+ assert.equal(records.at(-1).data.automatic,true);
  assert.equal(c.gmlscrimmage,-35);assert.equal(c.gmlyards,20);assert.equal(c.gmldown,2);
  assert.equal(reforms(),1);assert.equal(ids.get('rbe-penalty-decision'),undefined);
  assert.equal(records.at(-1).kind,'penalty');assert.equal(records.at(-1).data.accepted,true);
@@ -538,8 +538,7 @@ test('accepted live penalty nullifies a touchdown, restores clock and player sta
  wr.gmlpmap.stat_attempts=5;wr.gmlpmap.stat_complete=4;wr.gmlpmap.stat_yards=140;wr.gmlpmap.stat_touchdowns=2;db.gmlpmap.stat_tackles=6;db.gmlpmap.stat_int=1;
  ball.gmlstate=4;
  assert.equal(api.liveTick(c,()=>0.99,300).id,'offensive-holding');
- assert.ok(ids.get('rbe-penalty-accept'));
- ids.get('rbe-penalty-accept').onclick();
+ assert.equal(ids.get('rbe-penalty-accept'),undefined);
  assert.deepEqual(c.gmlteam_score,[7,3]);assert.equal(c.gmlminutes,4);assert.equal(c.gmlseconds,30);assert.equal(c.gmlquarter,1);
  assert.equal(c.gmlscrimmage,-35);assert.equal(c.gmlyards,20);assert.equal(c.gmldown,2);assert.equal(c.gmlpossession,0);
  assert.equal(qb.gmlpmap.stat_attempts,10);assert.equal(qb.gmlpmap.stat_complete,7);assert.equal(qb.gmlpmap.stat_yards,100);assert.equal(qb.gmlpmap.stat_touchdowns,2);
@@ -665,7 +664,7 @@ test('CPU possession pre-snap snaps enforce once from real movement and never st
  assert.equal(api.liveTick(c,()=>0,1000),null);assert.equal(c.gmlscrimmage,-30);assert.equal(records.length,1);
 });
 
-test('CPU possession live fouls auto-accept atomically without a prompt or a second roll',()=>{
+test('human defense can accept holding against CPU offense and erase a touchdown',()=>{
  const env=eventBoot({controller:{gmlpossession:1,gmlhuman_team:0,gmlteam_score:[7,10],gmldown:2,gmlyards:10,gmlscrimmage:-25,gmlsnaps:8}});
  const {api,c,ball,ids,records,reforms}=env;only(api,env.settings,['offensive-holding']);
  env.dl[0].x=env.ol[0].x+16;env.dl[0].y=env.ol[0].y;
@@ -678,10 +677,11 @@ test('CPU possession live fouls auto-accept atomically without a prompt or a sec
  const flagEl=ids.get('rbe-live-flag');assert.ok(flagEl);
  const resolved=api.liveTick(c,()=>0.99,300);
  assert.ok(resolved);assert.equal(resolved.id,'offensive-holding');
+ assert.equal(reforms(),0);ids.get('rbe-penalty-accept').onclick();
  assert.equal(reforms(),1);assert.equal(c.gmlscrimmage,-35);assert.equal(c.gmlyards,20);assert.equal(c.gmldown,2);assert.equal(c.gmlpossession,1);
  assert.deepEqual(c.gmlteam_score,[7,10]);assert.equal(c.gmlminutes,4);assert.equal(c.gmlseconds,30);
  assert.equal(ids.get('rbe-penalty-decision'),undefined);assert.equal(api.livePending(c),false);
- const rec=records.at(-1);assert.equal(rec.kind,'penalty');assert.equal(rec.data.accepted,true);assert.equal(rec.data.automatic,true);assert.equal(rec.data.nullifiedScore,true);
+ const rec=records.at(-1);assert.equal(rec.kind,'penalty');assert.equal(rec.data.accepted,true);assert.equal(rec.data.automatic,false);assert.equal(rec.data.nullifiedScore,true);
  const count=records.length;
  assert.equal(api.liveTick(c,()=>0.99,400),null);assert.equal(api.resolveLive(c,true),null);
  assert.equal(reforms(),1);assert.equal(records.length,count);
@@ -844,7 +844,7 @@ test('special-teams resolver checks support before rolling or native cleanup',()
 });
 
 test('CPU live reform failure clears pending state so the next snap can flag once again',()=>{
- const env=eventBoot({controller:{gmlpossession:1,gmlhuman_team:0,gmlsnaps:30}});
+ const env=eventBoot({controller:{gmlpossession:1,gmlhuman_team:1,gmlsnaps:30}});
  const {api,c,root,ball,ids,records}=env;only(api,env.settings,['offensive-holding']);
  env.dl[0].x=env.ol[0].x+16;env.dl[0].y=env.ol[0].y;
  assert.equal(api.liveTick(c,()=>0,0),null);
@@ -1096,4 +1096,25 @@ test('drive-left mirror: pre-snap and DPI geometry follow gmldrivedir=-1',()=>{
  assert.ok(Math.abs(ev.foulSpot-(-10.6))<0.01,'foul spot must be the mirrored contact spot, got '+ev.foulSpot);
  assert.ok(Math.abs(ev.spot-(-10.6))<0.05,'enforced spot must move toward the defense goal line, got '+ev.spot);
  assert.ok(ev.yards>13&&ev.yards<16,'spot foul distance follows the contact spot, got '+ev.yards);
+});
+
+test('only the opposing team gets a choice for holding or illegal contact, even after a turnover',()=>{
+ for(const human of [0,1])for(const possession of [0,1])for(const foul of ['offensive-holding','illegal-contact']){
+  const env=eventBoot({controller:{gmlpossession:possession,gmlhuman_team:human}});
+  const {api,settings,c,ball,ids,reforms}=env;
+  only(api,settings,[foul]);
+  if(foul==='offensive-holding'){env.dl[0].x=env.ol[0].x+16;env.dl[0].y=env.ol[0].y;}
+  api.liveTick(c,()=>0,0);
+  const flag=api.liveTick(c,()=>0,200);
+  assert.equal(flag.id,foul);
+  c.gmlpossession=1-possession;ball.gmlstate=4;
+  api.liveTick(c,()=>.99,300);
+  const mine=(foul==='offensive-holding'?possession:1-possession)===human;
+  assert.equal(ids.has('rbe-penalty-accept'),!mine);
+  assert.equal(ids.has('rbe-penalty-decline'),!mine);
+  if(!mine)ids.get('rbe-penalty-decline').onclick();
+  assert.equal(api.history(c).at(-1).declined,!mine);
+  assert.equal(reforms(),mine?1:0);
+  assert.equal(api.livePending(c),false);
+ }
 });

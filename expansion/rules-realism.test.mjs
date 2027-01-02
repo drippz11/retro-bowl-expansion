@@ -316,3 +316,22 @@ test('live punt patch is applied in the built game',{skip:!process.env.RBU_GAME_
  const block=s.slice(at,at+650);
  assert.match(block,/b\.gmlxdead=rbFcReturner\.x/);assert.match(block,/spot\(cont,null,tx\)/);
 });
+
+test('a coach can challenge a flag against their own player but cannot accept or decline it',()=>{
+ for(const timeout of [true,false]){
+  const env=boot();let expire;
+  env.root.setTimeout=(fn,ms)=>{if(ms===10000)expire=fn;return 1;};
+  flagPlay(env);env.api.liveTick(env.c,()=>.99);
+  assert.ok(env.ids.has('rbe-penalty-challenge'));
+  assert.equal(env.ids.has('rbe-penalty-accept'),false);
+  assert.equal(env.ids.has('rbe-penalty-decline'),false);
+  assert.equal(env.api.resolveLive(env.c,false),null);
+  assert.equal(env.api.resolveLive(env.c,true),null);
+  assert.equal(env.api.livePending(env.c),true);
+  if(timeout)expire();else env.ids.get('rbe-penalty-continue').onclick();
+  expire();
+  assert.equal(env.reforms(),1);assert.equal(env.c.gmlscrimmage,-35);
+  assert.equal(env.records.at(-1).data.automatic,true);
+  assert.equal(env.replay.remaining(env.c).challenges,2);
+ }
+});
