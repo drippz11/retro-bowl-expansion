@@ -56,7 +56,7 @@ test('trophy room exposes the uploaded save backup and restore controls',()=>{
 
 test('Pages build ships the integrated tools and moved logo source',()=>{
  const pages=readFileSync(new URL('../.github/workflows/pages.yml',import.meta.url),'utf8');
- assert.ok(pages.includes("EXPANSION_RELEASE: '0.19.0'"));
+ assert.ok(pages.includes("EXPANSION_RELEASE: '0.20.0'"));
  assert.ok(pages.includes('node --check expansion/logos.js'));
  assert.ok(pages.includes('cp expansion/logos.js site/retro-bowl-ultimate/game/js/expansion-logos.js'));
  assert.ok(!pages.includes('cp logos.js site/'));
