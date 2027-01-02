@@ -1,6 +1,8 @@
 # Master Feature Registry
 
-Updated: 2026-12-31
+Updated: 2026-01-02
+
+> Current execution status: see `PROJECT_PERFECTION_STATUS.md`. This registry keeps the broad feature inventory. Where wording conflicts, the 35-phase checklist and `FEATURE_MATRIX.md` are newer.
 
 ## Core Modes
 - Exhibition: Partially Functional
@@ -41,7 +43,7 @@ Updated: 2026-12-31
 ## Customization
 - TeamBuilder: Not Started
 - Uniform Designer: Implemented (local saved presets, live preview, Creamsicle and Midnight Blackout presets; opened from Explore Features)
-- StadiumBuilder: Not Started
+- StadiumBuilder: Implemented in V0.19.0 for Coach Mode college and NFL (live synthetic browser checks; real played-game field and save reload pending)
 - Roster Editor: Not Started
 - League Creator: Not Started
 - Rules Editor: Partially Functional

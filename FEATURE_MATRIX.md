@@ -39,6 +39,7 @@ Status labels: `Fully implemented and verified`, `Implemented but unverified`, `
 | Save management and release stamping | Fully implemented and verified | Saves preserved; hashed assets/version stamping in workflow; release verification recorded after deploy. |
 | Physical-device acceptance matrix | Missing | No physical iPhone/Android/tablet/Chromebook pass recorded for latest build. |
 | Automated browser/device parity CI | Missing | Next step: Playwright/Chromium/WebKit/Firefox smoke tests for viewports, touch, saves and core gameplay. |
+| Dead local-only feature shells | Partially implemented | 2026-01-02: removed 43 unreferenced `Data only` shells (1,445 lines) from the repo and build; `tools/check-expansion-runtime.mjs` guard added. Larger zero-caller modules (finances, draft war room, development, etc.) still need dependency review or wiring. |
 
 ## Platform verification matrix
 

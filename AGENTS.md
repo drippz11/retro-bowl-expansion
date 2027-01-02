@@ -42,7 +42,7 @@ Use `document.getElementById`, DOM nodes and the existing `root` namespace. Avoi
 
 ## Start-of-task checklist
 
-1. Read `AGENTS.md`, `FEATURE_MATRIX.md`, `MOBILE_PARITY.md`, `BUG_BACKLOG.md`, `TESTING.md` and `docs/KNOWN-ISSUES.md`.
+1. Read `AGENTS.md`, `PROJECT_PERFECTION_STATUS.md`, `FEATURE_MATRIX.md`, `MOBILE_PARITY.md`, `BUG_BACKLOG.md`, `TESTING.md` and `docs/KNOWN-ISSUES.md`.
 2. Check `git status` and `git log -5 --oneline` before editing.
 3. Find the active code path and confirm whether a module is actually loaded by the build. Search for the script name in `.github/workflows/pages.yml`.
 4. Identify the narrowest fix that also works on small touchscreens and cached sessions.
@@ -90,4 +90,4 @@ Announce `DEPLOYED, GO TEST UPDATE✅` only after the production workflow succee
 8. Permanent automated browser/device parity tests and release protection.
 9. Comprehensive gameplay testing, optimization and production verification.
 
-See `FEATURE_MATRIX.md` for the current status and `BUG_BACKLOG.md` for open gaps. Do not invent completion percentages.
+See `PROJECT_PERFECTION_STATUS.md` for the 35-phase master checklist, `FEATURE_MATRIX.md` for platform status and `BUG_BACKLOG.md` for open gaps. Do not invent completion percentages.

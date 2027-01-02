@@ -1,12 +1,19 @@
 # CURRENT_TASK.md
 
-Last updated: 2027-01-01
+Last updated: 2027-01-02
 Branch: main
 Release: 0.19.0
 
-## Current task
+## Current task — 2026-01-02 Project Perfection register and dead-shell cleanup
 
-V0.19.0 Stadium Builder, save/memory cleanup and hub layout fix.
+- Created `PROJECT_PERFECTION_STATUS.md`, the persistent 35-phase checklist for the Project Perfection master request. 34 phases are `In progress`; Phase 33 (execution protocol) is `Implemented`. No phase is certified complete.
+- Audited the uploaded files. `century-of-college-football-main.zip` (MIT, SHA-256 `56049185…`) has 68,313 rows and 68,312 unique observed matchups across 101 seasons (1924–2024), with only timestamp, teams and conferences. It has no scores or rosters and cannot certify a complete season. It was already integrated through `import-cfb-century.py` and the lazy `COLLEGE FOOTBALL HISTORY` archive panel. `logos (2).js` was an unreferenced duplicate of the old logo loader and was removed; `expansion/logos.js` and `logos/` remain.
+- Removed 43 unreferenced `Data only; no engine mutation` shells (1,445 lines, 210,710 bytes) from `expansion/`, 86 check and copy lines from `.github/workflows/pages.yml`, and 43 injected script tags. Added `tools/check-expansion-runtime.mjs` to block new unreferenced data-only shells and wired it with `tools/check-project-perfection.mjs` into `.github/workflows/expansion-tests.yml`.
+- Updated `PROJECT_PERFECTION.md`, `MASTER_FEATURE_REGISTRY.md`, `TESTING.md`, `BUG_BACKLOG.md` and `FEATURE_MATRIX.md` to stop citing shells as working modules.
+- Local checks: checklist guard (35 phases checked), runtime guard (141 JS files scanned, 0 unreferenced shells; negative probe rejected), syntax check on 141 modules and both tools, Python Century test, and 61 focused Node tests all passed. Workflow YAML parsing was unavailable locally; the official workflow runs are the check.
+- Live verification of the final commit is recorded in the final report and `PROJECT_PERFECTION_STATUS.md` baseline. Still open: full played-game checks, larger zero-caller module review, and physical-device tests.
+
+## Previous task — V0.19.0 Stadium Builder, save/memory cleanup and hub layout fix
 
 ### What changed
 - `expansion/expansion-stadium-creator.js` is now the real Stadium Builder (`RBC27StadiumBuilder`, with `RBUStadiumCreator` kept as an alias). It saves per team in `RBC27.saveFields` (`rb_stadium_builder_v1`), charges the real college coaching credits or NFL office credits, charges only the increase over the stadium's already-paid amount, and never refunds downgrades.

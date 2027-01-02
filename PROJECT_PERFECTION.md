@@ -1,6 +1,8 @@
 # Project Perfection Checklist
 
-Updated: 2026-12-31
+Updated: 2026-01-02
+
+Current 35-phase status register, upload audit and next slices: [PROJECT_PERFECTION_STATUS.md](PROJECT_PERFECTION_STATUS.md). This file keeps the milestone history below.
 
 V0.18.0 adds Football IQ: 10 offensive and 15 defensive schemes with team identities, CPU play-call and defensive adjustments through real native modifier hooks, weather and crowd models wired to passing, kicking, QB comfort and false-start risk, opponent scouting and game plans, live sideline tools, and a Film Room built from native stats and officiating history. Unit tests pass (19 football tests; full suite: 471 passed, 17 skipped, 0 failed). Review fixes cover numeric native team handles and exact team aliases (Georgia vs Georgia Tech), non-compounding QB comfort throws, preserved situational fronts and prevent weight, enforced-penalty accounting, overtime Film Room saves, and tempo/discipline/roster-talent effects. Local built-site browser checks confirmed the hub card, live conditions banner, IQ button, native pause/resume, scouting and game plan tabs, real defensive-priority and weather modifier outputs, CPU call logging, live Film Room/Sideline/Schemes rendering, and after fixes distinct Georgia/Georgia Tech identities with correct scouting and no module console errors. A full human-offense drive for the sideline call and timeout buttons was not clicked; production Pages verification is pending. Blockers for substitutions, manual replay, true Coach Mode simulation, CPU fourth-down overrides, full individual box scores/records links and recruiting scheme fit are listed in the release notes and UI.
 
@@ -57,12 +59,13 @@ Each milestone ships only when its acceptance evidence is real: functional code 
 - Referee flags/announcements/reviews: Tested in VM tests; native browser verification pending
 
 ## Customization
-- TeamBuilder: Not Started
-- Uniform Designer: Not Started
-- StadiumBuilder: Not Started
-- Roster Editor: Not Started
-- League Creator: Not Started
-- Save Management: Implemented but Untested (foundation module added)
+- Team Builder: Not started. The unreferenced local-only shell was removed on 2026-01-02.
+- Uniform Designer: Implemented (local saved presets, live preview, opened from Explore Features and team dashboards; mobile live visual check pending).
+- Stadium Builder: Implemented in V0.19.0 for Coach Mode college and NFL dynasties (live synthetic browser checks pass; real played-game field and save reload pending).
+- Roster Editor: Not started. The unreferenced local-only roster shell was removed on 2026-01-02.
+- League Creator: Partially implemented and unit-tested for local custom leagues with logos and fields; broader creation and sharing are pending.
+- Save Management: Unit-tested with named slots, validation and local backup export/restore; backup controls are in Trophy Room. Full live restore check pending.
+- Other unreferenced creator shells were removed on 2026-01-02. See `PROJECT_PERFECTION_STATUS.md` for the current register.
 
 ## Save & Deployment
 - Save protection: Partially Functional (multiple slots foundation)

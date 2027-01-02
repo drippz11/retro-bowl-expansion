@@ -57,6 +57,16 @@ Use desktop, 844×390 landscape phone and 390×844 portrait at minimum. Check to
 
 ## Latest batch evidence
 
+### 2026-01-02 — Project Perfection register and dead-shell cleanup
+
+- `node tools/check-project-perfection.mjs`: 35 phases checked, 34 `In progress`, 1 `Implemented`; canonical phase titles and summary counts match.
+- `node tools/check-expansion-runtime.mjs`: 141 top-level expansion JS files scanned; 4 data-only modules, 0 unreferenced shells. A temporary probe shell was correctly rejected with exit code 1, then removed.
+- Removed 43 top-level `Data only; no engine mutation` shell files with zero runtime, test, tool, style or host references (1,445 lines, 210,710 bytes). Removed 86 `pages.yml` check and copy lines and 43 injected script tags. Removed unreferenced root duplicate `logos (2).js`.
+- `node --check` passed on all 141 remaining top-level expansion JS files and both tools.
+- Python `expansion/test-cfb-century.py` passed. The Century ZIP re-import still yields 68,313 rows, 68,312 unique games, 101 seasons and 12 SEC schools in 2009 without Texas or Oklahoma.
+- Focused Node suites passed: 61 tests, 61 passed, 0 failed (`cfb-century`, `feature-hub`, `memory`, `tests/long-game`, `practice-settings`, `save-management`, `uploads-integration`, `community-update`, `community-fixes`).
+- Workflow YAML was not parsed locally (PyYAML and Ruby YAML were unavailable). The official workflows are the check for the edited `pages.yml` and `expansion-tests.yml`.
+
 - **V0.19.0 Node tests:** focused suites `stadium-builder`, `memory`, `feature-hub`, `coach-dashboard`, `lineup-lab`, `world-view`, `nfl-franchise`, `startup-polling`, `uploads-integration`, `coaching-staff`, `recruiting-central` — 80 tests, 79 passed, 1 skipped (`RBU_GAME_DIR` is not set locally).
 - **V0.19.0 syntax:** `node --check` passed on all changed modules and patch scripts. A temp-tree run of `patch-league-art.mjs` applied the new field anchors and the patched native script passed `node --check`.
 - **V0.19.0 browser emulation:** injected the new portrait menu CSS into the live 0.18.1 page; at 390×844, 320×568, 768×1024, 844×390 and 1366×768 there were no menu overlaps or clipping. This was a pre-deploy style check, not a physical-device test.

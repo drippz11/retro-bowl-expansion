@@ -1,8 +1,15 @@
 # Bug backlog
 
-Updated for the `0.19.0` stadium-builder and memory/layout fix. Keep this list honest: mark an item fixed only when a test or live check proves it.
+Updated for the `0.19.0` stadium-builder, memory/layout fix and the 2026-01-02 Project Perfection cleanup. Keep this list honest: mark an item fixed only when a test or live check proves it.
 
-## Fixed in this batch
+## Fixed in this batch — Project Perfection register and dead-shell cleanup (2026-01-02)
+
+- **Unreferenced local-only feature shells loaded into the game.** 43 top-level `expansion/*.js` files with the `Data only; no engine mutation` header had zero callers in runtime code, tests, tools, styles or `host.html`, yet `.github/workflows/pages.yml` checked, copied and script-tagged every one. Removed all 43 files (1,445 lines, 210,710 bytes), 86 workflow lines and 43 script tags. A new `tools/check-expansion-runtime.mjs` guard rejects any new unreferenced data-only shell; a temporary probe proved the guard fails when it should. `expansion/` now has 141 top-level JS sources. These shells had no working feature behind them; none is cited as connected now.
+- **Duplicate logo loader source.** Removed the unreferenced root file `logos (2).js`. The active loader is `expansion/logos.js`, and all packaged art in `logos/` remains. Dependency check found no references.
+- **Stale "Project Perfection" completion docs.** Added `PROJECT_PERFECTION_STATUS.md` with all 35 phases, honest statuses, upload audit and next slices; linked it from `AGENTS.md` and `PROJECT_PERFECTION.md`; corrected stale Customization and Stadium Builder lines that contradicted the real code.
+- **Larger zero-caller modules remain open.** `finances-facilities.js`, `team-identities.js`, `nfl-draft-war-room.js`, `offseason-calendar.js`, `long-term-simulation.js`, `player-development.js`, `player-creation.js`, `expansion-film-room.js`, `expansion-box-score.js`, `expansion-analytics-center.js` and similar files are still copied and loaded without runtime callers or tests. They are not counted as connected features. Do not describe them as complete until they are wired with tests or removed after a dependency review.
+
+## Fixed in earlier batches
 
 - **Hub buttons overlapping the title / clipped on portrait phones.** The 480 px main menu overflowed 390×844 and 320×568 viewports. `feature-hub.js` now fits `#rbe-main` to the visible 16:9 area in portrait, and `coach-dashboard.js` uses zero-min header columns with ellipsis so buttons cannot overlap the title. Browser-emulation CSS check on 0.18.1 and live 0.19.0 browser checks at 390×844, 320×568, 768×1024, 844×390 and 1366×768 passed with no menu overlap or clipping.
 - **Old saves carrying stale duplicate and unused expansion data.** Lineup Lab now trims to 8 newest college team labs and removes its stale localStorage duplicate after save-field load; Stadium Builder trims to 64 valid team records; World View and NFL franchise setup write through `saveFields.writeNow` and remove stale localStorage duplicates. Focused Node tests verify compaction and write-through.

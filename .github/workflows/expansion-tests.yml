@@ -18,6 +18,10 @@ jobs:
       - name: Syntax check every expansion JavaScript source
         run: |
           find expansion -type f \( -name '*.js' -o -name '*.mjs' \) -print0 | xargs -0 -r -n1 node --check
+      - name: Check Project Perfection checklist and dead expansion shells
+        run: |
+          node tools/check-project-perfection.mjs
+          node tools/check-expansion-runtime.mjs
       - run: node --test expansion/expansion.test.mjs
       - run: node --test expansion/startup-polling.test.mjs
       - run: node --test expansion/asset-packs.test.mjs
