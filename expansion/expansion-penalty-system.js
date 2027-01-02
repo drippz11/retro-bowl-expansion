@@ -93,7 +93,7 @@
   const boothRow=add(panel,'label','Booth review window','rbps-row'),boothMinutes=add(boothRow,'select');for(const n of [1,2,3,4]){const opt=add(boothMinutes,'option',n+(n===1?' minute':' minutes'));opt.value=String(n);}boothMinutes.onchange=()=>{const r=root.RBUReplayReview?.set?.({boothFinalMinutes:Number(boothMinutes.value)});msg.textContent=r?.ok?'Saved':'Review settings unavailable.';};
   const challengeRow=add(panel,'label','Coach challenges per game','rbps-row'),challenges=add(challengeRow,'select');for(const n of [0,1,2,3]){const opt=add(challenges,'option',n===0?'Off':String(n));opt.value=String(n);}challenges.onchange=()=>{const r=root.RBUReplayReview?.set?.({challengesPerGame:Number(challenges.value)});msg.textContent=r?.ok?'Saved':'Review settings unavailable.';};
   const fairRow=add(panel,'label','Fair catch on punt returns','rbps-row'),fairCatch=add(fairRow,'input');fairCatch.type='checkbox';fairCatch.onchange=()=>{const r=root.RBUFairCatch?.set?.({fairCatch:fairCatch.checked});msg.textContent=r?.ok?'Saved':'Fair catch settings unavailable.';};
-  add(panel,'p','All penalty types are on by default. The play clock starts at 25 seconds. Turn off All penalty types to call delay of game only. Before the snap, flags cover false start, offside, neutral zone infraction, encroachment, illegal formation, motion, shift and too many players. Live-ball flags cover offensive and defensive holding, pass interference, illegal block in the back, illegal contact, illegal hands to the face, roughing the passer and kicker, running into the kicker, leaping, face mask, horse-collar, targeting, unnecessary roughness, tripping, chop block, blindside block, illegal use of hands, ineligible receiver downfield, illegal touching, illegal forward pass, unsportsmanlike conduct, intentional grounding and special-teams rules. A referee on the field throws a flag, then the penalty card shows the call. You accept or decline at the whistle; offsetting fouls replay the down automatically, and intentional grounding, illegal forward pass and illegal touching use loss of down. Accepted penalties restore pre-snap score and player statistics. League and era enforcement follows NFL, NCAA and high school rules from 2002-2026; UFL uses its current profile. CFL stays disabled until its field adapter is verified. Reviewable flags can be challenged, and booth reviews run automatically in the final minutes of a half and on scoring plays or turnovers. Delay of game is deterministic and ignores random frequency.','rbps-note');
+  add(panel,'p','All penalty types are on by default and default risk follows real rates: 2025 NFL 12.7 accepted penalties per game and 2024 NCAA 11.91. Turn off All penalty types to call delay of game only. Before the snap, flags only fire from real alignment or movement: false start, offside, neutral zone infraction, encroachment, illegal formation and too many players. Legal motion and shifts are never called automatically. Live-ball flags need observable evidence: beaten-block holding, active coverage restriction for defensive holding or illegal contact, real pass contact for interference and roughing the passer, and a late drive into the carrier after the whistle. Clean coverage, normal blocks, normal tackles and clean kicks are never called. Rare fouls the native animation cannot show (face mask, horse-collar, targeting, tripping, chop block, blindside block, leaping and unsportsmanlike conduct) stay in the catalog and manual enforcement but do not roll at random. A referee on the field throws a flag, then the penalty card shows the call. You accept or decline at the whistle; offsetting fouls replay the down automatically, and intentional grounding, illegal forward pass and illegal touching use loss of down. Accepted penalties restore pre-snap score and player statistics. League and era enforcement follows NFL, NCAA and high school rules from 2002-2026; UFL uses its current profile. CFL stays disabled until its field adapter is verified. Reviewable flags can be challenged, and booth reviews run automatically in the final minutes of a half and on scoring plays or turnovers. Delay of game is deterministic and ignores random frequency.','rbps-note');
   const msg=add(panel,'p','','rbps-note');msg.setAttribute('role','status');controls={enabled,frequency,value,league,era,realistic,playClock,clock,refereeCloseup,grounding,reviews,boothMinutes,challenges,fairCatch,msg};
   function change(k,v){const result=set({[k]:v});msg.textContent=result.ok?'Saved':'Could not save settings.';refresh();}
   const back=add(panel,'button','CLOSE','rbps-btn');back.type='button';back.onclick=close;
@@ -124,16 +124,39 @@
  const realisticOn=cfg=>cfg&&cfg.realisticRules!==false;
  function validDraw(v){return Number.isFinite(v)&&v>=0&&v<1;}
  const YEAR_MIN=2002,YEAR_MAX=2026;
+ // Real-game calibration used to tune the risk weights, evidence gates and
+ // default 15 frequency. Sources: Pro-Football-Reference 2025 NFL penalty
+ // table (12.7 accepted penalties and 102.5 yards per game; false start 2.42,
+ // offensive holding 2.27, DPI 1.03, defensive holding .86, delay of game
+ // .65, defensive offside .52, illegal formation .40, illegal contact .35,
+ // roughing the passer .33, face mask .27, OPI .26); RefMetrics 2024 NCAA
+ // (11.91 accepted penalties per game over 1,478 games); Football Zebras
+ // 2024 NCAA coordinator review (14.3 fouls called including declined; top
+ // shares: offensive holding 17.4%, false start 16.2%, DPI 8.5%, defensive
+ // offside 7.7%). NFL and FBS are similar overall; college has no illegal
+ // contact, 10-yard defensive holding with automatic first down from 2022,
+ // and a 15-yard DPI cap.
+ const REAL_RATES={
+  nfl:{label:'NFL',season:2025,games:272,penaltiesPerGame:12.7,yardsPerGame:102.5,
+   perGame:{'false-start':2.42,'offensive-holding':2.27,'defensive-pass-interference':1.03,'defensive-holding':0.86,
+    'delay-of-game':0.65,'offside':0.52,'unnecessary-roughness':0.60,'illegal-formation':0.40,'illegal-contact':0.35,
+    'roughing-the-passer':0.33,'neutral-zone-infractions':0.28,'face-mask':0.27,'offensive-pass-interference':0.26,
+    'intentional-grounding':0.21,'illegal-shift':0.18,'illegal-use-of-hands':0.18,'ineligible-receiver-downfield':0.17,
+    'encroachment':0.13,'too-many-players':0.11,'horse-collar':0.06}},
+  ncaa:{label:'NCAA FBS',season:2024,games:1478,penaltiesPerGame:11.91,yardsPerGame:null,foulsCalledPerGame:14.3,
+   shares:{'offensive-holding':0.174,'false-start':0.162,'defensive-pass-interference':0.085,'offside':0.077}}
+ };
+ function realRates(league){const l=REAL_RATES[league]?league:'nfl';return JSON.parse(JSON.stringify(REAL_RATES[l]));}
 
  // Pre-snap dead-ball rules. Order is significant for deterministic draws:
  // false start is first, encroachment second.
  const RULES={
   'false-start':{label:'False start',side:'offense',yards:5,risk:'false-start'},
-  'encroachment':{label:'Encroachment',side:'defense',yards:5,risk:'offside'},
+  'encroachment':{label:'Encroachment',side:'defense',yards:5,risk:'encroachment'},
   'delay-of-game':{label:'Delay of game',side:'offense',yards:5,manual:true},
   'offside':{label:'Offside',side:'defense',yards:5,risk:'offside'},
-  'neutral-zone-infractions':{label:'Neutral zone infraction',side:'defense',yards:5,risk:'offside'},
-  'illegal-formation':{label:'Illegal formation',side:'offense',yards:5,risk:'false-start'},
+  'neutral-zone-infractions':{label:'Neutral zone infraction',side:'defense',yards:5,risk:'neutral-zone-infractions'},
+  'illegal-formation':{label:'Illegal formation',side:'offense',yards:5,risk:'illegal-formation'},
   'illegal-motion':{label:'Illegal motion',side:'offense',yards:5,risk:'illegal-motion'},
   'illegal-shift':{label:'Illegal shift',side:'offense',yards:5,risk:'illegal-shift'},
   'too-many-players':{label:'Too many players on the field',side:'defense',yards:5,risk:'too-many-players',autoFirst:true}
@@ -257,9 +280,17 @@
  function leagueOf(cfg){const l=cfg&&cfg.league;return LEAGUES.includes(l)?l:'nfl';}
  function configuredYear(cfg){if(cfg&&cfg.eraYear!=null){const n=Number(cfg.eraYear);if(Number.isFinite(n))return clamp(Math.round(n),YEAR_MIN,YEAR_MAX);}return null;}
  function currentYear(league){
-  try{const y=Number(root.RBUDynastyRules?.year?.(league==='ncaa'||league==='highschool'?'college':'nfl'));if(Number.isFinite(y)&&y>0)return clamp(Math.round(y),YEAR_MIN,YEAR_MAX);}catch(_){}
-  try{const s=root.RBC27ProLeague?.state?.();const y=Number(s?.year);if(Number.isFinite(y)&&y>0)return clamp(Math.round(y),YEAR_MIN,YEAR_MAX);}catch(_){}
-  try{const m=root.RBC27?.master?.();const y=Number(m?.gmlyear);if(Number.isFinite(y)&&y>0)return clamp(Math.round(y),YEAR_MIN,YEAR_MAX);}catch(_){}
+  // Never treat a franchise season index (1, 2, 3) as a calendar year: doing so
+  // clamped every game to 2002 and disabled later NFL rules. Prefer a real
+  // historical start year plus elapsed seasons, then the current calendar year.
+  try{
+   const s=root.RBC27ProLeague?.state?.();
+   const start=Number(s?.rbHistoricalStartYear??root.RBC27CoachMode?.historicalYear?.());
+   const season=Number(s?.year??1)||1;
+   if(Number.isFinite(start)&&start>=1998)return clamp(Math.round(start+Math.max(0,season-1)),YEAR_MIN,YEAR_MAX);
+  }catch(_){}
+  try{const y=Number(root.RBUDynastyRules?.year?.(league==='ncaa'||league==='highschool'?'college':'nfl'));if(Number.isFinite(y)&&y>=1990)return clamp(Math.round(y),YEAR_MIN,YEAR_MAX);}catch(_){}
+  try{const y=new Date().getFullYear();if(Number.isFinite(y)&&y>=2002)return clamp(y,YEAR_MIN,YEAR_MAX);}catch(_){}
   return YEAR_MAX;
  }
  function eraYear(cfg,league){const y=configuredYear(cfg);return y!=null?y:currentYear(leagueOf(cfg));}
@@ -306,6 +337,19 @@
   return clamp(Math.max(0,risk)/100*(rating(config.frequency)/50)*
     (rating(config.sliders?.[id])/50)*(rating(context.globalFrequency)/50)*
     (rating(intelligence.baseFrequency)/50)*(Number.isFinite(context.crew)?context.crew:1),0,0.20);
+ }
+ // Pre-snap violations are objective, so once the geometry shows one the
+ // default 15 setting should call it most of the time; the frequency and
+ // per-foul sliders still scale it like every other penalty.
+ const PRE_SNAP_MULT={'false-start':100,'illegal-formation':100,'illegal-motion':60,'illegal-shift':60,'offside':250,'neutral-zone-infractions':250,'encroachment':250};
+ function rollPreSnap(id,cfg,c,random=Math.random){
+  if(!cfg?.enabled||!realisticOn(cfg))return null;
+  let p=0;try{p=chance(id,cfg,contexts(RULES,c)[id]||{});}catch(_){p=0;}
+  if(!(p>0))return null;
+  p=Math.min(0.95,p*(PRE_SNAP_MULT[id]||1));
+  let draw;try{draw=random();}catch(_){draw=0;}
+  if(!(Number.isFinite(draw)&&draw>=0&&draw<p))return null;
+  return enforce(id,situation(c),{config:cfg});
  }
  function select(situation,config,context,random=Math.random){
   if(!config?.enabled||!realisticOn(config))return null;
@@ -987,7 +1031,7 @@
    return null;
   }
   const prevPos=watch.positions;
-  // Too many players on either side.
+  // Too many players on either side: an objective player count.
   if(off.length>11){
    const ev=enforce('too-many-players',situation(c),{config:cfg,side:'offense'});
    if(ev)return applyPreSnap(c,ev,cfg,pk,at);
@@ -998,63 +1042,44 @@
   }
   // Illegal formation: at least seven offensive players on the line of
   // scrimmage (linemen plus attached ends/wide receivers at the line).
-  if(off.length>=11){
+  if(off.length===11){
    const onLine=off.filter(p=>{const d=fieldDist(p,lineX);return d>=-36&&d<=6&&![1,2].includes(Number(p.gmlposition));}).length;
    if(onLine<7){
-    const ev=enforce('illegal-formation',situation(c),{config:cfg});
+    const ev=rollPreSnap('illegal-formation',cfg,c,random);
     if(ev)return applyPreSnap(c,ev,cfg,pk,at);
    }
   }
-  // False start / illegal motion / illegal shift from actual movement.
-  let forwardMover=null;const lateralMovers=[];const defMoves=[];
+  // False start: a lineman moving clearly forward, or any offensive player
+  // moving into the neutral zone. Legal lateral motion and shifts are allowed.
+  let falseStart=null;
   for(const p of off){
    const cur=snapshot.get(p),base=watch.baseline.get(p),prior=prevPos?.get(p)||base;
    if(!cur||!base||!prior)continue;
-   const tickFwd=(cur.x-prior.x)*dir,tickLat=cur.y-prior.y;
+   const tickFwd=(cur.x-prior.x)*dir;
    if(Math.hypot(cur.x-prior.x,cur.y-prior.y)<0.8)continue;
    const advanced=fieldDist(cur,lineX)-fieldDist(base,lineX);
-   if(advanced>9&&tickFwd>0.8){forwardMover={p,advanced};break;}
-   if(Math.abs(cur.y-base.y)>13||Math.abs(tickLat)>2.2){lateralMovers.push({p,advanced,tickFwd});}
-  }
-  for(const p of def){
-   const cur=snapshot.get(p),prior=prevPos?.get(p);if(!cur||!prior)continue;
-   const tickFwd=(cur.x-prior.x)*dir;if(Math.abs(tickFwd)>1)defMoves.push({p,tickFwd,cur});
+   if(Number(p.gmlposition)===5&&advanced>6&&tickFwd>0.8){falseStart={p,advanced};break;}
+   if(fieldDist(cur,lineX)>0&&tickFwd>0.8){falseStart={p,advanced};break;}
   }
   watch.positions=snapshot;
-  if(forwardMover){
-   // One back moving laterally is legal motion; two moving backs is an
-   // illegal shift, and a lineman moving forward is a false start.
-   const lineman=Number(forwardMover.p.gmlposition)===5;
-   if(!lineman&&lateralMovers.length>=2&&forwardMover.advanced<=14){
-    const ev=enforce('illegal-shift',situation(c),{config:cfg});
-    if(ev)return applyPreSnap(c,ev,cfg,pk,at);
-   }else if(lineman||lateralMovers.length<2){
-    const ev=enforce('false-start',situation(c),{config:cfg});
-    if(ev)return applyPreSnap(c,ev,cfg,pk,at);
-   }
-  }
-  if(lateralMovers.length>=2){
-   const ev=enforce('illegal-shift',situation(c),{config:cfg});
+  if(falseStart){
+   const ev=rollPreSnap('false-start',cfg,c,random);
    if(ev)return applyPreSnap(c,ev,cfg,pk,at);
   }
-  if(lateralMovers.length===1&&lateralMovers[0].advanced>4&&lateralMovers[0].tickFwd>0.5){
-   const ev=enforce('illegal-motion',situation(c),{config:cfg});
-   if(ev)return applyPreSnap(c,ev,cfg,pk,at);
-  }
-  // Offside / neutral zone infraction / encroachment from defender alignment
-  // and movement relative to the line of scrimmage.
+  // Offside / neutral zone infraction / encroachment: only when a defender
+  // is actually in the neutral zone or crosses the line. A defender aligned
+  // half a yard off the ball (inside 10px) is not offside by itself.
   for(const p of def){
    const cur=snapshot.get(p),prior=prevPos?.get(p);if(!cur)continue;
    const d=fieldDist(cur,lineX),priorD=prior?fieldDist(prior,lineX):null;
-   // Native defensive backs can legally align 12px off the line near their
-   // own goal line, so only count a defender clearly inside the neutral zone.
-   const movedUp=(priorD!==null&&priorD>=10&&d<10&&d<priorD-1.2)||defMoves.some(m=>m.p===p&&m.tickFwd<-1);
    if(d<=-12){
-    const ev=enforce('encroachment',situation(c),{config:cfg});
+    const ev=rollPreSnap('encroachment',cfg,c,random);
     if(ev)return applyPreSnap(c,ev,cfg,pk,at);
+    continue;
    }
-   if(d<10){
-    const ev=enforce(movedUp?'neutral-zone-infractions':'offside',situation(c),{config:cfg});
+   if(d<0){
+    const movedUp=priorD!==null&&priorD>=0&&d<priorD-1.2;
+    const ev=rollPreSnap(movedUp?'neutral-zone-infractions':'offside',cfg,c,random);
     if(ev)return applyPreSnap(c,ev,cfg,pk,at);
    }
   }
@@ -1165,9 +1190,11 @@
     const distBall=Math.hypot(dx-info.bx,dy-info.by);
     const playingBall=distBall<=24&&distBall+8<info.distBall; // clean play on the ball
     if(playingBall)continue;
-    const engaged=distWR<=23;
+    const engaged=distWR<=20;
     const between=((dx-wrX)*p.dir<=6)&&((info.bx-wrX)*p.dir>0);
-    const material=distWR<=19||(distWR<=26&&info.distBall<=120&&between);
+    // Contact or a clearly material restriction. Tight legal coverage outside
+    // arm's length (15-26px) is not flagged by itself.
+    const material=distWR<=14||(distWR<=18&&info.distBall<=120&&between);
     if(!engaged||!material)continue;
     const score=distWR*2+distBall*0.2;
     if(score<cScore){cScore=score;dpiCandidate=d;}
@@ -1180,7 +1207,7 @@
   if(dpiCandidate){
    st.dpiRolled=true;
    const foulSpot=clamp((Number(dpiCandidate.x)-1300)/(20*p.dir),st.previous.spot,49);
-   const ev=rollEvent('defensive-pass-interference',cfg,c,random,6,st.previous,{foulSpot});
+   const ev=rollEvent('defensive-pass-interference',cfg,c,random,12,st.previous,{foulSpot});
    if(ev){
     ev.foulSpot=foulSpot;
     ev.restrictedReceiver=info.target.id??info.target.gmlposition??null;
@@ -1188,22 +1215,29 @@
    }
   }else if(opiCandidate&&!st.opiRolled){
    st.opiRolled=true;
-   const ev=rollEvent('offensive-pass-interference',cfg,c,random,5,st.previous,{});
+   const ev=rollEvent('offensive-pass-interference',cfg,c,random,20,st.previous,{});
    if(ev){ev.foulSpot=info.fromLine;ev.pushOff=true;ev.restrictedReceiver=info.target.id??info.target.gmlposition??null;ev.catchable=true;opi=ev;}
   }
   if(Number.isFinite(wrX)&&Number.isFinite(wrY))st.lastWr={x:wrX,y:wrY};
   return {target:info.target,catchable:true,dpi,opi};
  }
- // Offensive holding: a blocker engaged with a defender on a live play after
- // the snap. Sustained contact is required before the frequency gate runs.
+ // Offensive holding: a blocker is beaten (the defender has penetrated closer
+ // to the ball carrier) and the blocker is still engaged from behind. A normal
+ // block in front of the defender is legal and never rolled.
  function detectBlockingHolding(c,st,b,holder,cfg,random,at){
   const blockers=offensePlayers().filter(p=>[5,2,3].includes(Number(p.gmlposition))&&p!==holder);
-  const defs=defensePlayers();let pair=null,min=Infinity;
+  const defs=defensePlayers();
+  const hx=Number(holder?.x),hy=Number(holder?.y);if(!Number.isFinite(hx)||!Number.isFinite(hy))return null;
+  let pair=null,min=Infinity;
   for(const o of blockers){
    const ox=Number(o.x),oy=Number(o.y);if(!Number.isFinite(ox)||!Number.isFinite(oy))continue;
+   const oCarrier=Math.hypot(ox-hx,oy-hy);
    for(const d of defs){
     const dx=Number(d.x),dy=Number(d.y);if(!Number.isFinite(dx)||!Number.isFinite(dy))continue;
-    const dist=Math.hypot(ox-dx,oy-dy);if(dist<=24&&dist<min){min=dist;pair={o,d};}
+    const dist=Math.hypot(ox-dx,oy-dy);if(dist>22)continue;
+    const dCarrier=Math.hypot(dx-hx,dy-hy);
+    if(dCarrier+4>oCarrier)continue; // defender has not beaten the blocker
+    if(dist<min){min=dist;pair={o,d};}
    }
   }
   if(!pair){st.hold=null;return null;}
@@ -1211,8 +1245,8 @@
   if(!st.hold||st.hold.key!==key){st.hold={key,since:at};return null;}
   if(st.holdRolled||at-st.hold.since<180)return null;
   st.holdRolled=true;
-  const ev=rollEvent('offensive-holding',cfg,c,random,3,st.previous,{});
-  if(ev){const dir=st.dir||1;ev.foulSpot=clamp((Number(pair.o.x)-1300)/(20*dir),st.previous.spot,49);ev.contact='block';}
+  const ev=rollEvent('offensive-holding',cfg,c,random,14,st.previous,{});
+  if(ev){const dir=st.dir||1;ev.foulSpot=clamp((Number(pair.o.x)-1300)/(20*dir),st.previous.spot,49);ev.contact='beaten-block';}
   return ev;
  }
  // Defensive holding and illegal contact are separate sustained-contact
@@ -1231,22 +1265,27 @@
     if(Math.hypot(dx-rx,dy-ry)>22)continue;
     const key=String(r.id??r.gmlposition)+'/'+String(d.id??d.gmlposition);
     const seen=st.contacts.get(key),away=Math.hypot(dx-rx,dy-ry);
-    if(!seen){st.contacts.set(key,{since:at,rx,ry});continue;}
+    if(away>14)continue;
+    if(!seen){st.contacts.set(key,{since:at,rx,ry,dx:Number(d.x),dy:Number(d.y)});continue;}
     if(at-seen.since<160)continue;
     // Proximity alone is legal coverage. Defensive holding/illegal contact
-    // requires the receiver to be materially restricted: still within 15px
-    // while making under 8px of downfield progress since contact began.
+    // requires active restriction: the defender closes on the receiver or
+    // holds him while the receiver tries to move. Static or stride-for-stride
+    // coverage is not flagged.
     const progress=(rx-seen.rx)*dir;
-    if(away>15||progress>=8){st.contacts.set(key,{since:at,rx,ry});continue;}
+    const prevDist=Math.hypot(seen.dx-seen.rx,seen.dy-seen.ry);
+    const recMoved=Math.hypot(rx-seen.rx,ry-seen.ry),defMoved=Math.hypot(dx-seen.dx,dy-seen.dy);
+    const restricted=away<prevDist-0.4||(recMoved>=0.6&&defMoved>=recMoved*1.2)||(recMoved<0.6&&defMoved>=0.8&&away<=prevDist);
+    if(away>12||progress>=6||!restricted){st.contacts.set(key,{since:at,rx,ry,dx:Number(d.x),dy:Number(d.y)});continue;}
     if(wrFwd>100){
      if(st.icRolled)continue;
      st.icRolled=true;
-     const ev=rollEvent('illegal-contact',cfg,c,random,4,st.previous,{});
+     const ev=rollEvent('illegal-contact',cfg,c,random,10,st.previous,{});
      if(ev){ev.contact='downfield';return ev;}
     }else{
      if(st.dhRolled)continue;
      st.dhRolled=true;
-     const ev=rollEvent('defensive-holding',cfg,c,random,4,st.previous,{});
+     const ev=rollEvent('defensive-holding',cfg,c,random,10,st.previous,{});
      if(ev){ev.contact='held';return ev;}
     }
    }
@@ -1272,20 +1311,24 @@
    }
   }
   const contact=isTackle&&closest&&Number.isFinite(nearest)&&nearest<=34;
-  // A tackle is legal contact. Only observable movement into the carrier on
-  // the dead-ball tick (a late hit) is automatic post-play evidence. Face
-  // mask, horse collar, targeting and celebration calls need animation
-  // evidence that the native game does not expose here, so they stay
-  // available through manual enforcement instead of rolling on every tackle.
-  let movedToward=0;
+  // A normal tackle already has a defender in contact as the play dies. Only
+  // a defender who was clearly outside contact at the previous live tick and
+  // drives into the carrier after the dead-ball tick is a late hit. Face mask,
+  // horse collar, targeting and celebration calls need animation evidence
+  // the native game does not expose, so they stay manual instead of rolling
+  // on every tackle.
+  let movedToward=0,prevDist=Infinity;
   if(contact&&nearest>0.01){
    const prev=st.defPrev?.get?.(closest.id??closest.gmlposition);
-   if(prev){const dx=Number(closest.x)-prev.x,dy=Number(closest.y)-prev.y;movedToward=(dx*(Number(carrier.x)-Number(closest.x))+dy*(Number(carrier.y)-Number(closest.y)))/nearest;}
+   if(prev){
+    prevDist=Math.hypot(Number(prev.x)-Number(carrier.x),Number(prev.y)-Number(carrier.y));
+    const dx=Number(closest.x)-prev.x,dy=Number(closest.y)-prev.y;movedToward=(dx*(Number(carrier.x)-Number(closest.x))+dy*(Number(carrier.y)-Number(closest.y)))/nearest;
+   }
   }
-  if(contact&&movedToward>=2.5&&!st.personalRolled){
+  if(contact&&prevDist>36&&movedToward>=2.5&&!st.personalRolled){
    st.personalRolled=true;
    const endSpot=deadSpot(c,st,b);
-   const ev=rollEvent('unnecessary-roughness',cfg,c,random,3,st.previous,{endSpot,side:'defense'});
+   const ev=rollEvent('unnecessary-roughness',cfg,c,random,10,st.previous,{endSpot,side:'defense'});
    if(ev){ev.postPlay=true;ev.subtype='late-hit';ev.tackleContact=true;return ev;}
   }
   return null;
@@ -1360,12 +1403,14 @@
      // Illegal forward pass: release point beyond the line, or a second throw.
      if(st.throw&&!st.throw.legal&&!st.illegalRolled){
       st.illegalRolled=true;
-      const ev=rollEvent('illegal-forward-pass',cfg,c,random,8,st.previous,{});
+      // Clear beyond-the-line release: objective foul, so default frequency
+      // calls it most of the time instead of hiding it behind a tiny roll.
+      const ev=rollEvent('illegal-forward-pass',cfg,c,random,6000,st.previous,{});
       if(ev){ev.foulSpot=clamp((st.throw.x-1300)/(20*st.throw.dir),st.previous.spot,49);ev.releaseBeyondLine=true;registerEvent(c,st,ev,random);}
      }
      if(st.secondPass&&!st.secondPassRolled&&!st.event){
       st.secondPassRolled=true;
-      const ev=rollEvent('illegal-forward-pass',cfg,c,random,8,st.previous,{});
+      const ev=rollEvent('illegal-forward-pass',cfg,c,random,6000,st.previous,{});
       if(ev){ev.secondForwardPass=true;registerEvent(c,st,ev,random);}
      }
      // Ineligible receiver downfield is evaluated at the legal pass release.
@@ -1373,7 +1418,7 @@
       st.ineligibleRolled=true;
       const dir=st.pass.dir,lineX=st.pass.lineX;
       if(offNow.some(p=>Number(p.gmlposition)===5&&(Number(p.x)-lineX)*dir>100)){
-       const ev=rollEvent('ineligible-receiver-downfield',cfg,c,random,6,st.previous,{});
+       const ev=rollEvent('ineligible-receiver-downfield',cfg,c,random,1500,st.previous,{});
        if(ev)registerEvent(c,st,ev,random);
       }
      }
@@ -1385,9 +1430,11 @@
        if(qb){
         let nearest=Infinity;
         for(const d of defensePlayers()){const dist=Math.hypot(Number(d.x)-Number(qb.x),Number(d.y)-Number(qb.y));if(dist<nearest)nearest=dist;}
-        if(nearest<=30){
+        // Contact with the passer at/after release, not mere pressure: the
+        // nearest defender must be within 18px (about one yard).
+        if(nearest<=18){
          st.rtpRolled=true;
-         const ev=rollEvent('roughing-the-passer',cfg,c,random,5,st.previous,{});
+         const ev=rollEvent('roughing-the-passer',cfg,c,random,25,st.previous,{});
          if(ev){ev.hitAfterThrow=true;registerEvent(c,st,ev,random);}
         }
        }else st.rtpRolled=true;
@@ -1577,8 +1624,11 @@
  function observeKick(c){
   const kind=kickKind(c);
   if(!kind||kind==='extra-point'){kickWatch.delete(c);return;}
-  const signature=kickSignature(c,kind),at=Date.now(),prev=kickWatch.get(c);
-  if(!prev||prev.kind!==kind||prev.signature!==signature){kickWatch.set(c,{kind,signature,at,statsSnapshot:captureStats(),kicked:false,kicker:null,contact:undefined});return;}
+  const signature=kickSignature(c,kind),at=Date.now();let prev=kickWatch.get(c);
+  if(!prev||prev.kind!==kind||prev.signature!==signature){
+   prev={kind,signature,at,statsSnapshot:captureStats(),kicked:false,kicker:null,contact:undefined};
+   kickWatch.set(c,prev);
+  }
   prev.at=at;
   try{
    const b=getBall(),bs=Number(b?.gmlstate);
@@ -1593,15 +1643,60 @@
      if(candidate)prev.kicker=candidate;
     }
    }
-   if(prev.kicker&&prev.contact===undefined){
+   // Latch only real contact (within about a yard); a clean kick leaves this
+   // undefined so it can never open the special-teams frequency gate.
+   if(prev.kicker&&prev.contact!==true){
     const kx=Number(prev.kicker.x),ky=Number(prev.kicker.y);let nearest=Infinity;
     for(const d of defensePlayers()){const dist=Math.hypot(Number(d.x)-kx,Number(d.y)-ky);if(dist<nearest)nearest=dist;}
-    if(Number.isFinite(nearest))prev.contact=nearest<=36;
+    if(Number.isFinite(nearest)&&nearest<=24)prev.contact=true;
    }
   }catch(_){}
  }
  function specialTeamsSnapshot(c,previous){
   return {...snap(c),possession:Number(previous.possession),spot:Number(previous.spot),down:Number(previous.down),distance:Number(previous.distance)};
+ }
+ // Special-teams flags need a real event just like scrimmage flags. Only
+ // kicker contact observed during the kick, or a beaten blocker on a return,
+ // opens the frequency gate; clean kicks and clean blocks never roll.
+ function specialTeamsBlockEvidence(c,kind){
+  if(kind==='field-goal')return false;
+  const b=getBall();if(!b)return false;
+  const bx=Number(b.gmlxdead)>1?Number(b.gmlxdead):Number(b.x);
+  const by=Number(b.gmlydead)>1?Number(b.gmlydead):Number(b.y);
+  if(!Number.isFinite(bx)||!Number.isFinite(by))return false;
+  const offense=offensePlayers(),defense=defensePlayers();
+  if(offense.length<3||defense.length<3)return false;
+  let carrier=null,best=Infinity;
+  for(const p of offense){
+   const x=Number(p.x),y=Number(p.y);if(!Number.isFinite(x)||!Number.isFinite(y))continue;
+   const dist=Math.hypot(x-bx,y-by);if(dist<best&&dist<=90){best=dist;carrier=p;}
+  }
+  if(!carrier)return false;
+  const cx=Number(carrier.x),cy=Number(carrier.y);
+  for(const o of offense){
+   if(o===carrier)continue;
+   const ox=Number(o.x),oy=Number(o.y);if(!Number.isFinite(ox)||!Number.isFinite(oy))continue;
+   const oCarrier=Math.hypot(ox-cx,oy-cy);
+   for(const d of defense){
+    const dx=Number(d.x),dy=Number(d.y);if(!Number.isFinite(dx)||!Number.isFinite(dy))continue;
+    if(Math.hypot(ox-dx,oy-dy)>22)continue;
+    const dCarrier=Math.hypot(dx-cx,dy-cy);
+    if(dCarrier+4<=oCarrier)return true;
+   }
+  }
+  return false;
+ }
+ function specialTeamsEvidence(c,kind,allowed){
+  const rules=new Set();
+  const kickObs=kickWatch.get(c);
+  if(kickObs&&kickObs.kind===kind&&kickObs.contact===true){
+   if(allowed.has('roughing-the-kicker'))rules.add('roughing-the-kicker');
+   if(allowed.has('running-into-kicker'))rules.add('running-into-kicker');
+  }
+  if(specialTeamsBlockEvidence(c,kind)){
+   for(const id of ['holding-st','illegal-block','illegal-block-in-back'])if(allowed.has(id)&&baseRule(id))rules.add(id);
+  }
+  return rules;
  }
  function resolveSpecialTeams(c,opts={}){
   try{
@@ -1623,19 +1718,13 @@
    if(!liveResolvable(c,{specialTeams:true})||typeof root.gml_Script_s_set_up_play!=='function')
     return {handled:false,rolled:false,reason:'reform-unavailable'};
    const playKey=String(opts.key||[kind,previous.spot,previous.down,previous.distance,previous.possession,c.gmlquarter,c.gmlminutes,c.gmlseconds,c.gmlkicks,c.gmlsnaps].join('|'));
+   const evidence=specialTeamsEvidence(c,kind,allowed);
+   if(!evidence.size)return {handled:false,rolled:false,event:null,reason:'no-evidence',key:playKey};
    const done=specialTeamsDone.get(c),at=Date.now();
-   if(done&&done.key===playKey&&at-done.at<1500)return {handled:false,rolled:false,duplicate:true,key:playKey};
+   if(done&&done.key===playKey&&at-done.at<1500)return {handled:false,rolled:false,event:null,duplicate:true,key:playKey};
    specialTeamsDone.set(c,{key:playKey,at});
    const random=typeof opts.random==='function'?opts.random:Math.random;
-   // If liveTick observed the kick and no defender was near the kicker, do
-   // not roll kicker-contact fouls that have no contact event. When evidence
-   // was not captured (direct hook / tests), keep the kick-gated rule set.
-   let playAllowed=allowed;
-   const kickObs=kickWatch.get(c);
-   if(kickObs&&kickObs.kind===kind&&kickObs.contact===false){
-    playAllowed=new Set(Array.from(allowed).filter(id=>['roughing-the-kicker','running-into-kicker','leaping'].indexOf(id)<0));
-   }
-   const event=rollLive(previous,cfg,contexts(LIVE_RULES,c),random,{specialTeams:true,allowedRules:playAllowed});
+   const event=rollLive(previous,cfg,contexts(LIVE_RULES,c),random,{specialTeams:true,allowedRules:evidence});
    if(!event)return {handled:false,rolled:true,event:null,key:playKey};
    event.specialTeams=true;
    const watch=kickWatch.get(c);
@@ -1703,7 +1792,7 @@
    installed=true;return true;
   }catch(_){return false;}
  }
- root.RBULivePenalties={enforce,enforceLive,chance,select,selectLive,selectLiveSide:selectLiveSideDraw,rollLive,beforeSnap,install,announce,
+ root.RBULivePenalties={enforce,enforceLive,chance,realRates,rollPreSnap,select,selectLive,selectLiveSide:selectLiveSideDraw,rollLive,beforeSnap,install,announce,
   liveTick,resolveLive:(c,accept=true)=>humanDecision(c,liveState.get(c))?resolveLive(c,accept):null,resolveSpecialTeams,resetSpecialTeams,challengeLive,startReview,groundingEvent,detectGrounding,refreshDeadEvent,recordSpecialTeamsFoul,
   ruleFor:(id,config,table)=>{const cfg=config||root.RBUPenaltySystem?.get?.()||{};const lg=leagueOf(cfg),year=eraYear(cfg,lg);const base=table==='pre'?RULES:LIVE_RULES;return effectiveRule(id,base,cfg,year)||(id==='intentional-grounding'?effectiveRule(id,GROUNDING_RULES,cfg,year):null);},
   reviewStatus:c=>{const s=c&&liveState.get(c);return s?.lastReview||null;},

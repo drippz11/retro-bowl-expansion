@@ -1,3 +1,40 @@
+## V0.21.0 — Realistic, evidence-based penalties calibrated to real NFL and NCAA rates
+
+NEW FEATURES
+- Penalty risk defaults now come from real football: 2025 NFL 12.7 accepted penalties and 102.5 yards per game (Pro-Football-Reference), and 2024 NCAA FBS 11.91 accepted penalties per game over 1,478 games (RefMetrics; 14.3 fouls called including declined per Football Zebras). The calibration table is exposed through `RBULivePenalties.realRates('nfl'|'ncaa')`.
+- Added missing default risk factors for illegal formation (0.40), neutral zone infractions (0.28), encroachment (0.13) and calibrated the existing factors to real relative rates: false start 2.40, offensive holding 2.27, DPI 1.03, defensive holding 0.85, illegal formation 0.40, illegal contact 0.35, roughing the passer 0.33, illegal use of hands 0.18, ineligible downfield 0.17, horse collar 0.06. NCAA shares: offensive holding 17.4%, false start 16.2%, DPI 8.5%, defensive offside 7.7%.
+
+GAMEPLAY IMPROVEMENTS
+- Pre-snap flags only fire from real alignment and movement. A lineman must move clearly forward or an offensive player must enter the neutral zone for a false start; a defender must actually cross the line for offside, neutral zone infraction or encroachment. Legal lateral motion and shifts are no longer called automatically. Every pre-snap violation now passes through the frequency and per-foul sliders with an evidence multiplier; too many players remains an objective count.
+- Offensive holding requires a beaten blocker: the defender must be closer to the ball carrier than the blocker while contact is sustained. A normal block in front of the defender is never rolled.
+- Defensive holding and illegal contact require active restriction in tight coverage (defender closing on the receiver, or holding him while he tries to move). Static tight coverage and stride-for-stride coverage are legal and never called.
+- Defensive pass interference needs material contact (about 14px, or 18px when the defender is between receiver and ball); tight legal coverage 15–26px away is no longer flagged. Roughing the passer needs the nearest defender within 18px of the passer at release instead of 30px of pressure. A late hit requires the defender to be outside contact at the previous live tick and drive into the carrier after the ball is dead; a normal tackle is not a personal foul.
+- Clear objective live events (illegal forward pass, second forward pass, ineligible receiver downfield) now call at high probability when the evidence exists instead of hiding behind tiny rolls.
+- Special teams no longer roll random flags on clean kicks and returns. Evidence is limited to observed kicker contact within a yard (roughing/running into the kicker) or a beaten blocker on a return (holding, illegal block, illegal block in the back). With no evidence the resolver returns `handled:false, rolled:false, reason:'no-evidence'` and consumes no random number. Face mask, leaping, fair catch interference, unsportsmanlike conduct and other unobservable special-teams fouls remain in the catalog and manual enforcement but do not auto-fire.
+- Auto rules era uses the real calendar year (`rbHistoricalStartYear + season - 1` or the current year) instead of clamping the franchise season index (1, 2, 3) to 2002, so modern NFL/NCAA rules such as 2013 targeting and 2026 NCAA offensive pass interference are available in auto mode.
+
+MOBILE IMPROVEMENTS
+- No layout or control changes. All penalty work runs in the existing tick and has no new assets or network requests.
+
+PRESENTATION IMPROVEMENTS
+- The Officiating settings note now explains the real-rate calibration, event-gated rules, legal motion/shift behavior and that rarely observable fouls stay manual. `RBULivePenalties.realRates()` provides the NFL/NCAA comparison for UI and diagnostics.
+
+BUG FIXES
+- Removed phantom pre-snap flags: offside no longer fires for a defender legally aligned half a yard off the ball, and legal pre-snap motion/shift no longer triggers illegal motion/shift.
+- Removed phantom live flags: static coverage, normal blocks, pressure without contact, normal tackles at the whistle and clean kicks/returns can no longer produce penalties.
+- Fixed auto era year resolution so NFL targeting and NCAA 2026 OPI/rules are not disabled by a season counter being read as calendar year 2002.
+
+VERIFICATION
+- Local pre-deploy checks: `node --test expansion/penalty-enforcement.test.mjs` passed 56 tests (1 skip, 0 fail) including new tests for real-rate comparison, calendar-year auto era, legal motion/shift, static coverage, normal blocks, normal tackles, clean special teams with zero random calls, and a real-rate ordering test in `gameplay-integration.test.mjs`; `node --test expansion/gameplay-integration.test.mjs expansion/rules-realism.test.mjs` passed 26 tests (1 skip, 0 fail); changed sources pass `node --check`.
+- Deployment: pending in this entry; update after the production workflow and live check complete.
+
+KNOWN ISSUES
+- The native game does not expose animation evidence for face mask, horse collar, targeting, tripping, chop block, blindside block, leaping, fair catch interference, unsportsmanlike conduct and similar rare fouls. They remain in the catalog and manual enforcement but are not called automatically; a real game may show fewer of these than the NFL/NCAA reference rates.
+- The 12.7 NFL and 11.91 NCAA figures are accepted penalties per game; Retro Bowl play counts vary with quarter length and play style. A full-game penalty count in the native engine has not yet been measured; local tests verify evidence gating and zero random calls without evidence.
+
+NEXT UPDATE
+- Measure live penalty counts over full native games and tune evidence multipliers if needed; consider native animation evidence for one or two currently manual fouls such as horse collar or face mask.
+
 ## V0.20.0 — Historical college rosters from 1998 and year-correct Coach Mode draft classes
 
 NEW FEATURES

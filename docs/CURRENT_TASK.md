@@ -2,9 +2,20 @@
 
 Last updated: 2027-01-02
 Branch: main
-Release: 0.20.0
+Release: 0.21.0
 
-## Current task — V0.20.0 historical college rosters and year-correct Coach Mode draft classes
+## Current task — V0.21.0 realistic, evidence-based penalties calibrated to real NFL and NCAA rates
+
+- `expansion/expansion-penalty-system.js` is now evidence-gated and calibrated. Added `REAL_RATES` / `realRates('nfl'|'ncaa')` with 2025 NFL (12.7 accepted penalties, 102.5 yards per game; PFR) and 2024 NCAA FBS (11.91 accepted penalties per game, 1,478 games; RefMetrics; 14.3 fouls called including declined per Football Zebras). Fixed `currentYear` to use the real calendar year (`rbHistoricalStartYear + season - 1`, or current year) instead of clamping the franchise season index to 2002.
+- Pre-snap: false start only for a lineman moving clearly forward or an offensive player entering the neutral zone; offside/NZI/encroachment only when a defender actually crosses the line; legal motion and shifts are never auto-called; all non-count violations pass through the frequency/slider gate (`rollPreSnap` with evidence multipliers).
+- Live: offensive holding needs a beaten blocker (defender closer to the ball carrier than the blocker); defensive holding/illegal contact need active restriction (defender closing on the receiver, or holding while the receiver tries to move); DPI needs material contact (about 14px, or 18px when between receiver and ball); RTP needs the nearest defender within 18px at release; late hit needs the defender outside contact on the prior live tick then driving into the carrier after the whistle. Clear objective illegal pass/ineligible-downfield events call at high probability when their evidence exists.
+- Special teams: `resolveSpecialTeams` now returns `handled:false, rolled:false, reason:'no-evidence'` with zero random calls unless kicker contact was observed within a yard (`kickWatch.contact===true`) or a beaten blocker exists on a return. Clean kicks/returns no longer roll holding, face mask, leaping, fair catch interference, USC or other guesses; unobservable fouls stay in the catalog and manual enforcement.
+- `expansion/expansion-intelligent-penalties.js` default bases now follow real relative rates (false start 2.40, offensive holding 2.27, DPI 1.03, defensive holding 0.85, illegal formation 0.40, illegal contact 0.35, RTP 0.33, etc.) with added `illegal-formation`, `encroachment` and `neutral-zone-infractions` factors.
+- Tests: `penalty-enforcement.test.mjs` updated for evidence gates and new coverage (real rates, calendar-year auto era, legal motion/shift, static coverage, normal blocks/tackles, clean special teams zero random calls); `gameplay-integration.test.mjs` adds real-rate ordering. Settings note explains the event-gated rules. Release bumped to 0.21.0.
+- Local evidence: `penalty-enforcement.test.mjs` 56 pass / 1 skip; `gameplay-integration.test.mjs` + `rules-realism.test.mjs` 26 pass / 1 skip; `node --check` on changed sources. Deployment and live verification pending.
+- Not yet verified: full native game penalty count, live special-teams contact evidence, mobile viewports (no UI layout change), physical-device checks.
+
+## Previous task — V0.20.0 historical college rosters and year-correct Coach Mode draft classes
 
 - Added official school archive seasons for FBS 1998–2008 to `expansion/import-college-official.py` and `expansion/official-college-rosters.json` (30 schools, 293 school-seasons, 29,413 players; cache total 629 school-seasons, 67,206 players). Legacy position and class labels now map to native/pro slots.
 - `expansion/coach-roster-preview.js` supports Coach Mode start years 1998–2025 with a 16-complete-team threshold (previously blocked below 2009 and required 100 teams). 1998–2008 covering 16–27 schools per year; 2009–2025 cover 103–378. Other schools keep native defaults and keep the preview labeled partial.

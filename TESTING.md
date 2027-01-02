@@ -69,6 +69,12 @@ Use desktop, 844×390 landscape phone and 390×844 portrait at minimum. Check to
 
 ## Latest batch evidence
 
+### 2026-01-02 — V0.21.0 realistic, evidence-based penalties
+
+- Pre-deploy local checks: `node --test expansion/penalty-enforcement.test.mjs` passed 56 tests and skipped 1 (0 fail), including real-rate comparison (`realRates('nfl'|'ncaa')`), calendar-year auto era, legal motion/shift no-call, clean blocking/tackle/coverage no-call, clean special teams with zero random calls, and a real-rate ordering check in `gameplay-integration.test.mjs`; `node --test expansion/gameplay-integration.test.mjs expansion/rules-realism.test.mjs` passed 26 tests and skipped 1 (0 fail); changed modules passed `node --check`.
+- Root fixes: pre-snap flags require real alignment/movement and pass through the frequency gate; live flags require observable contact/restriction/beaten-block/late-contact evidence; `resolveSpecialTeams` returns `handled:false, rolled:false, reason:'no-evidence'` and consumes no random number without kicker contact or a beaten return blocker; `currentYear` uses the real calendar year instead of the season index.
+- Not yet verified in local checks: full native game penalty count, live special-teams contact evidence, mobile viewports (no layout change), physical devices. Deployment verification is added after the production workflow and live browser check.
+
 ### 2026-01-02 — V0.20.0 historical college rosters and year-correct Coach Mode draft classes
 
 - Pre-deploy local checks: `node --test expansion/historical-college-draft.test.mjs` in a simulated patched game tree passed 6/6 (class-year math, sourced-data cleanup, dedupe, loader caching/error handling, all 28 generated classes, patched pro-league anchors and script injection); plain `node --test expansion/coach-roster-preview.test.mjs` unit checks passed 2/2 (native integration tests skip without `RBU_GAME_DIR`); `python3 expansion/test-historical-exhibition.py` (91 school matching checks plus draft collector and cache checks) and `python3 expansion/test-college-official.py` (629 school-seasons) passed.

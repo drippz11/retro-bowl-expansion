@@ -17,7 +17,7 @@ Status labels: `Fully implemented and verified`, `Implemented but unverified`, `
 | Stadium crowd atmosphere | Partially implemented | Synthesized crowd model tested; physical-device audio and full-game checks incomplete. |
 | Superstar and X-Factor field markers/cards | Implemented but unverified | Overlay/ability tests cover anchoring, snap hiding, Vision and roster-star suppression; native browser checklist still open. |
 | Ability gameplay effects and editor | Implemented but unverified | Modifier hooks and tests exist; full live verification across positions and modes incomplete. |
-| Penalty flags, referee presentation and play clock | Partially implemented | Engine and event-driven tests pass; full native browser checklist and every rule family remain open. |
+| Penalty flags, referee presentation and play clock | Partially implemented | V0.21.0: default risk calibrated to 2025 NFL (12.7/game) and 2024 NCAA (11.91/game); pre-snap/special-teams/coverage/block/tackle evidence gates stop phantom calls; local penalty/rules tests pass. Live 0.21.0 browser check and full-game penalty count pending; fouls without native animation evidence stay manual. |
 | HUD layout, stat strip and Change Play placement | Implemented but unverified | HUD tests pass; 390×844 / 844×390 visual checks still needed for latest changes. |
 | Lineup Lab / depth charts | Verified on live desktop browser | Live desktop rendered real rosters/portraits with no card overlaps; mobile emulation checked earlier; physical phone/tablet unverified. |
 | Playbook, situational play calling and custom plays | Partially implemented | Playbook/designer tests exist; full route editor/mobile drawing and in-game play checks incomplete. |
@@ -51,7 +51,7 @@ Use `✅ PASS`, `❌ FAIL`, `🟡 PARTIAL`, `⚠️ UNVERIFIED`. Browser emulati
 | Page load, branding and build stamp | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (browser check on latest pre-0.18.1 build) |
 | Touch controls and HUD layout | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (emulated checks only) |
 | Broadcast result messages / no old banners | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (unit tests pass; live 0.18.1 synthetic Simple-mode browser check passed) |
-| Core gameplay events and penalties | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (Node tests; full live checklist incomplete) |
+| Core gameplay events and penalties | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (V0.21.0 Node tests cover evidence-gated penalties; full live checklist and full-game penalty count incomplete) |
 | Save/load and cached-session update | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (workflow hashing + earlier live checks) |
 | Lineup Lab | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ✅ PASS (live desktop browser; earlier emulated mobile layout) |
 | Coach Mode Stadium Builder | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | ⚠️ UNVERIFIED | 🟡 PARTIAL (Node tests + live 0.19.0 synthetic builder/tile check; played game pending) |

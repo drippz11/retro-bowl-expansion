@@ -28,6 +28,16 @@ test('awareness and aggression affect appropriate fouls',()=>{
   assert.ok(p.calculateRisk('false-start',{playerAttrs:{awareness:20}})>p.calculateRisk('false-start',{playerAttrs:{awareness:90}}));
   assert.ok(p.calculateRisk('roughing-the-passer',{playerAttrs:{aggression:90}})>p.calculateRisk('roughing-the-passer',{playerAttrs:{aggression:20}}));
 });
+test('default penalty risk weights match real NFL per-game ordering',()=>{
+  const p=load('./expansion-intelligent-penalties.js').RBUIntelligentPenalties;
+  const base=id=>p.calculateRisk(id,{});
+  assert.ok(base('false-start')>base('offensive-holding'));
+  assert.ok(base('offensive-holding')>base('defensive-pass-interference'));
+  assert.ok(base('defensive-pass-interference')>base('defensive-holding'));
+  assert.ok(base('illegal-formation')>0);assert.ok(base('encroachment')>0);assert.ok(base('neutral-zone-infractions')>0);
+  assert.ok(base('illegal-contact')>base('roughing-the-passer'));
+  assert.ok(base('offensive-pass-interference')>base('intentional-grounding'));
+});
 test('intelligent penalty configuration keeps disabled and zero values',()=>{
   const p=load('./expansion-intelligent-penalties.js').RBUIntelligentPenalties;
   p.set({enabled:false});p.set({baseFrequency:0});
