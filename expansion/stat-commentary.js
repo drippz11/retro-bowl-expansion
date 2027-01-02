@@ -18,7 +18,7 @@
  const legacyMicrosoft=/microsoft\s+(david|mark|zira|george|hazel|susan|ravi|heera)(?!.*(online|natural|neural))/i;
  function isRoboticVoice(v){const n=String(v?.name||'');return roboticVoice.test(n)||legacyMicrosoft.test(n);}
  function isMaleVoice(v){const n=String(v?.name||'');return !!n&&!femaleVoice.test(n)&&maleVoice.test(n)&&!isRoboticVoice(v);}
- function naturalScore(v){return /natural|neural|online|premium|enhanced|wavenet|google/i.test(v?.name||'')?3:(!v?.localService?2:0);}
+ function naturalScore(v){return /natural|neural|speechify|online|premium|enhanced|wavenet|google/i.test(v?.name||'')?3:(!v?.localService?2:0);}
  function activeNetwork(){
   const explicit=root.RBUClassicBroadcast?.getStyle?.();
   if(explicit&&explicit!=='native'&&crewProfiles[explicit])return explicit;
@@ -27,7 +27,7 @@
  }
  // Optional studio narration should not fall back to the low-quality
  // operating-system speech voice. Named play-by-play retains that fallback.
- const naturalVoice=v=>/natural|neural|online|premium|enhanced|google|microsoft.*(?:aria|guy|jenny|davis)/i.test(v?.name||'')||v?.localService===false;
+ const naturalVoice=v=>/natural|neural|speechify|online|premium|enhanced|wavenet|google|microsoft.*(?:aria|guy|jenny|davis)/i.test(v?.name||'')||v?.localService===false;
  function voicePool(available,studio){
   const english=available.filter(v=>/^en(?:-|$)/i.test(v.lang||''));
   const male=english.filter(isMaleVoice);
@@ -109,7 +109,8 @@
  function rotateCall(key,lines){const i=callRotation[key]||0;callRotation[key]=i+1;return lines[i%lines.length];}
  const fresh=()=>({snaps:0,passAttempts:0,completions:0,interceptions:0,explosives:0,thirdAttempts:0,thirdMade:0});
  function reset(c){nameUses.clear();surnames.clear();nativeDriven=false;pendingCatch=null;namedPlayer=null;current=c;totals=[fresh(),fresh()];play=null;lastAt=0;lastText='';lastDown='';quarter=0;}
- function interrupt(force=false){if(!force&&speakingMode==='pregame'&&root.RBUPregame?.active?.())return;if(speaking){try{if(speaking.audio){speaking.audio.pause();}else root.speechSynthesis.cancel();}catch(_){}speaking=null;}speechPriority=0;speakingMode='';speakingProfile='';speakingRole='';pendingFollowUp=null;}
+ let replyEpoch=0;
+ function interrupt(force=false){replyEpoch++;if(!force&&speakingMode==='pregame'&&root.RBUPregame?.active?.())return;if(speaking){try{if(speaking.audio){speaking.audio.pause();}else root.speechSynthesis.cancel();}catch(_){}speaking=null;}speechPriority=0;speakingMode='';speakingProfile='';speakingRole='';pendingFollowUp=null;}
  function team(c,side){
   try{const n=root.ds_map_find_value(c.gmlteam[side],'name');if(typeof n==='string'&&n.trim())return n.trim().slice(0,70);}catch(_){}
   return side===0?'The visiting team':'The home team';
@@ -163,7 +164,14 @@
  }
  function flushFollow(S){
   const f=pendingFollowUp;pendingFollowUp=null;
-  if(f&&f.line)speak(f.line,S,root.performance.now(),f.profile,false,true,true,1,'analyst');
+  if(!f?.line)return;
+  const previous=lastAt,match=current;
+  const reply=()=>{
+   if(!speaking&&!S.cur&&lastAt===previous&&current===match&&replyEpoch===epoch)
+    speak(f.line,S,root.performance.now(),f.profile,false,true,true,1,'analyst');
+  };
+  const epoch=replyEpoch;
+  if(root.setTimeout)root.setTimeout(reply,320);else reply();
  }
  function speak(line,S,now,overrideProfile=null,pregame=false,live=false,priority=false,callPriority=0,role='pbp'){
   if(!line||(!priority&&(line===lastText||S.cur||speaking||(!pregame&&now-lastAt<(live?900:7500))||now-(S.spokeAt||0)<350)))return false;
@@ -172,9 +180,9 @@
   if(clip&&typeof root.Audio==='function'){
    try{
     const audio=new root.Audio(clip);audio.volume=.85;
-    const token={audio};speaking=token;speakingMode=pregame?'pregame':'live';speakingProfile=recordingProfile;speechPriority=callPriority;lastText=line;lastAt=now;
-    const fallback=()=>{if(speaking!==token)return;speaking=null;speechPriority=0;recordings.delete(recordingProfile+'\n'+line);speak(line,S,root.performance.now(),overrideProfile,pregame,live,true,callPriority);};
-    audio.onended=()=>{if(speaking===token){speaking=null;speechPriority=0;}};
+    const token={audio};speaking=token;speakingMode=pregame?'pregame':'live';speakingProfile=recordingProfile;speakingRole=role;speechPriority=callPriority;lastText=line;lastAt=now;
+    const fallback=()=>{if(speaking!==token)return;speaking=null;speechPriority=0;recordings.delete(recordingProfile+'\n'+line);speak(line,S,root.performance.now(),overrideProfile,pregame,live,true,callPriority,role);};
+    audio.onended=()=>{if(speaking===token){speaking=null;speechPriority=0;speakingMode=speakingProfile=speakingRole='';if(role!=='analyst')flushFollow(S);}};
     audio.onerror=fallback;Promise.resolve(audio.play()).catch(fallback);return true;
    }catch(_){speaking=null;speechPriority=0;}
   }
@@ -182,15 +190,16 @@
   try{
    const u=new root.SpeechSynthesisUtterance(speechText(line));u.lang='en-US';u.volume=.85;
    const profile=recordingProfile;
-   const style=crewProfiles[profile]||crewProfiles.espn;u.rate=style[0];u.pitch=style[1];
-   if(live){const energy=intensity(current);u.rate*=.92+energy*.23;u.pitch*=.85+energy*.35;u.volume=.65+energy*.35;}
+   const style=crewProfiles[profile]||crewProfiles.espn;// Keep the voice near its recorded register. Energy changes pace and level.
+   const energy=live?Math.max(0,Math.min(1,intensity(current))):0;
+   u.rate=Math.min(1.105, .99+(style[0]-1)*.21+energy*.075-(role==='analyst' ? .045 : 0));
+   u.pitch=1+(style[1]-1)*.12;
+   u.volume=live ? .78+energy*.17 : .85;
    const voices=root.speechSynthesis.getVoices();
    const v=role==='analyst'?selectAnalyst(profile,voices,live||pregame,!live):selectVoice(profile,voices,live||pregame,!live);
    if(!v)return false;
-   if(!live){u.rate=.96+(style[0]-1)*.8;u.pitch=Math.max(.72,Math.min(1.24,.98+(style[1]-1)*.85));}
-   else{u.pitch=Math.max(.72,Math.min(1.24,u.pitch));}
-   if(role==='analyst'){u.rate=Math.max(.82,u.rate*.94);u.pitch=Math.max(.7,u.pitch*.88);u.volume=Math.min(.92,u.volume*.96);}
-   if(live&&/uprights|kick is on its way|field goal attempt|ball is in the air|kick away|kick is away/i.test(line)){u.rate=Math.max(1.02,u.rate);u.pitch=Math.max(1.04,u.pitch);u.volume=.9;}
+   if(role==='analyst')u.volume*=.94;
+   u.lang=v.lang||'en-US';
    u.voice=v;
    const done=()=>{if(speaking===u){speaking=null;speechPriority=0;speakingMode='';speakingProfile='';speakingRole='';if(role!=='analyst')flushFollow(S);}};
    u.onend=done;u.onerror=()=>{if(speaking===u){speaking=null;speechPriority=0;speakingMode='';speakingProfile='';speakingRole='';}};

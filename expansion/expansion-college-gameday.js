@@ -48,11 +48,11 @@
   {id:'closing',title:'CLOSING TRANSITION',short:'SIGN-OFF'}
  ];
  const ANALYSTS=[
-  {id:'cole',name:'COLE',full:'COLE BRIGHTON',role:'THE PROFESSOR',tag:'FILM & NUMBERS',style:'film',suit:'#243b63',suit2:'#182845',shirt:'#e8edf6',tie:'#e0ad43',skin:'#e6b38e',hair:'#3b2a21',hairStyle:'part',glasses:true,beard:false,accent:'#79b7ff',voice:{pitch:0.93,rate:0.95,hint:['daniel','alex','david','male'],idx:0},bio:'Calm film analyst. Trusts the data, the trenches and the tape.'},
-  {id:'maya',name:'MAYA',full:'MAYA REYES',role:'THE FIRE',tag:'BOLD PICKS',style:'fire',suit:'#d69a24',suit2:'#9a6812',shirt:'#ffffff',tie:null,skin:'#8a5a3b',hair:'#1c1412',hairStyle:'long',glasses:false,beard:false,accent:'#ffd35c',voice:{pitch:1.18,rate:1.04,hint:['samantha','victoria','karen','zira','female'],idx:1},bio:'Bold, loud and never afraid to call the upset. Feeds off the crowd.'},
-  {id:'nico',name:'NICO',full:'NICO SANTOS',role:'THE SCOUT',tag:'MATCHUPS & TRENCHES',style:'scout',suit:'#2c5c4a',suit2:'#1b3c30',shirt:'#eef4ef',tie:'#e7c06a',skin:'#c58d63',hair:'#161616',hairStyle:'short',glasses:true,beard:true,accent:'#7de0b4',voice:{pitch:1.02,rate:0.99,hint:['fred','tom','aaron','male'],idx:2},bio:'Skeptical scout. Talks protection, leverage and home-field details.'},
-  {id:'dee',name:'DEE',full:'DEE WASHINGTON',role:'THE VETERAN',tag:'OLD-SCHOOL FOOTBALL',style:'veteran',suit:'#4b4f58',suit2:'#2d3037',shirt:'#f3f0e8',tie:null,skin:'#6f452c',hair:'#252525',hairStyle:'bald',glasses:false,beard:true,accent:'#ffb37a',voice:{pitch:0.82,rate:0.9,hint:['fred','alex','daniel','male'],idx:3},bio:'Dry-humoured ex-lineman. Loves a physical game and a good joke.'},
-  {id:'rex',name:'REX',full:'REX CALLAHAN',role:'THE WILDCARD',tag:'MASCOT HEADGEAR',style:'wild',suit:'#6e3d9b',suit2:'#472466',shirt:'#ffe36d',tie:'#2a9d8f',skin:'#f0c3a0',hair:'#b84a1c',hairStyle:'messy',glasses:false,beard:false,accent:'#ff8a4c',voice:{pitch:1.1,rate:1.09,hint:['ralph','alex','male'],idx:4},bio:'Chaotic wildcard. Makes the final mascot headgear pick with full theatre.'}
+  {id:'cole',name:'COLE',full:'COLE BRIGHTON',role:'THE PROFESSOR',tag:'FILM & NUMBERS',style:'film',suit:'#243b63',suit2:'#182845',shirt:'#e8edf6',tie:'#e0ad43',skin:'#e6b38e',hair:'#3b2a21',hairStyle:'part',glasses:true,beard:false,accent:'#79b7ff',bio:'Calm film analyst. Trusts the data, the trenches and the tape.'},
+  {id:'maya',name:'MAYA',full:'MAYA REYES',role:'THE FIRE',tag:'BOLD PICKS',style:'fire',suit:'#d69a24',suit2:'#9a6812',shirt:'#ffffff',tie:null,skin:'#8a5a3b',hair:'#1c1412',hairStyle:'long',glasses:false,beard:false,accent:'#ffd35c',bio:'Bold, loud and never afraid to call the upset. Feeds off the crowd.'},
+  {id:'nico',name:'NICO',full:'NICO SANTOS',role:'THE SCOUT',tag:'MATCHUPS & TRENCHES',style:'scout',suit:'#2c5c4a',suit2:'#1b3c30',shirt:'#eef4ef',tie:'#e7c06a',skin:'#c58d63',hair:'#161616',hairStyle:'short',glasses:true,beard:true,accent:'#7de0b4',bio:'Skeptical scout. Talks protection, leverage and home-field details.'},
+  {id:'dee',name:'DEE',full:'DEE WASHINGTON',role:'THE VETERAN',tag:'OLD-SCHOOL FOOTBALL',style:'veteran',suit:'#4b4f58',suit2:'#2d3037',shirt:'#f3f0e8',tie:null,skin:'#6f452c',hair:'#252525',hairStyle:'bald',glasses:false,beard:true,accent:'#ffb37a',bio:'Dry-humoured ex-lineman. Loves a physical game and a good joke.'},
+  {id:'rex',name:'REX',full:'REX CALLAHAN',role:'THE WILDCARD',tag:'MASCOT HEADGEAR',style:'wild',suit:'#6e3d9b',suit2:'#472466',shirt:'#ffe36d',tie:'#2a9d8f',skin:'#f0c3a0',hair:'#b84a1c',hairStyle:'messy',glasses:false,beard:false,accent:'#ff8a4c',bio:'Chaotic wildcard. Makes the final mascot headgear pick with full theatre.'}
  ];
  const ANALYST_MAP={};for(const a of ANALYSTS)ANALYST_MAP[a.id]=a;
  const VENUE_LIST=[
@@ -150,7 +150,7 @@
  function prefersReducedMotion(){try{return !!root.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;}catch(_){return false;}}
  function lowEffectsOn(){try{return !!root.RBEFeatureHub?.lowEffects;}catch(_){return false;}}
  function lowPowerDevice(){try{const dm=Number(root.navigator?.deviceMemory);if(Number.isFinite(dm)&&dm>0&&dm<=2)return true;const hc=Number(root.navigator?.hardwareConcurrency);if(Number.isFinite(hc)&&hc>0&&hc<=2)return true;}catch(_){}return false;}
- function normalizeSettings(value){const v=value&&typeof value==='object'?value:{};return {animations:['full','lite','off'].includes(v.animations)?v.animations:'full',auto:v.auto!==false,voice:v.voice!==false,audio:v.audio!==false,volume:Number.isFinite(Number(v.volume))?clamp(Math.round(Number(v.volume)),0,100):65};}
+ function normalizeSettings(value){const v=value&&typeof value==='object'?value:{};return {animations:['full','lite','off'].includes(v.animations)?v.animations:'full',auto:v.auto!==false,voice:v.voice!==false,voiceName:typeof v.voiceName==='string'?v.voiceName.slice(0,200):'',audio:v.audio!==false,volume:Number.isFinite(Number(v.volume))?clamp(Math.round(Number(v.volume)),0,100):65};}
  function defaultSettings(){const reduce=prefersReducedMotion();return normalizeSettings({animations:reduce?'off':(lowEffectsOn()||lowPowerDevice())?'lite':'full',auto:!reduce,voice:true,audio:true,volume:65});}
  function loadSettings(){try{const raw=storage()?.getItem(PREF_KEY);if(raw){const parsed=JSON.parse(raw);return normalizeSettings({...defaultSettings(),...parsed});}}catch(_){}return defaultSettings();}
  function putSettings(value){const norm=normalizeSettings(value);try{storage()?.setItem(PREF_KEY,JSON.stringify(norm));}catch(_){}return norm;}
@@ -901,32 +901,21 @@ function seasonKeyFor(year,userTeam){return saveSlot()+'|'+year+'|'+(userTeam?.u
  function injuryNamesFor(model,uid){if(!model.players||!model.players.injured.length)return null;const rt=model.players.rosterTeam;if(!rt||(uid!=null&&rt.uid!==uid))return null;return model.players.injured.map(p=>p.n).slice(0,2);}
  function guestLineFor(model,guest){if(!guest||!guest.pickTeam)return '';return guest.baseLine||`I am picking ${guest.pickTeam.name}.`;}
 
-const VOICE_PACK={
-  narrator:{pre:[''],suf:['']},
-  cole:{pre:['','Looking at the film: ','The data says this: '],suf:['',' The numbers back it up.',' That is what I see on tape.']},
-  maya:{pre:['','Listen to me: ','I am calling it now: '],suf:[' Book it!',' Do not be shocked!',' I love it!']},
-  nico:{pre:['','From a scout’s view: ','Watch the trenches: '],suf:['',' That is the matchup.',' Keep your eyes on the line.']},
-  dee:{pre:['','Back in my day: ','I have seen this movie before: '],suf:['',' Simple as that.',' Pass the coffee.']},
-  rex:{pre:['','The headgear says this: ','Chaos time: '],suf:['!','! Trust the headgear!','! Do not question it!']},
-  guest:{pre:['','As your guest picker: ','Here is my pick: '],suf:['',' Put it on the board.',' You heard it here.']}
- };
- function voiceLine(analystId,body,key,model,used){
-  const cleanBody=String(body||'').replace(/\s+/g,' ').trim();if(!cleanBody)return '';
-  const pack=VOICE_PACK[analystId]||VOICE_PACK.narrator;
-  const usedSet=used||new Set(model?.recentLines||[]);
-  const total=pack.pre.length*pack.suf.length;const offset=hash((analystId||'n')+'|'+key+'|'+(model?.year||'')+'|'+(model?.week||''));
-  for(let i=0;i<total;i++){
-   const idx=(offset+i)%total;const pre=pack.pre[Math.floor(idx/pack.suf.length)],suf=pack.suf[idx%pack.suf.length];
-   let out=pre+cleanBody;
-   if(suf){if(/^[.!?]/.test(suf))out=out.replace(/[.!?]+$/,'');out+=suf;}
-   if(!usedSet.has(out)){usedSet.add(out);return out;}
-  }
-  let out=pack.pre[offset%pack.pre.length]+cleanBody+pack.suf[offset%pack.suf.length];usedSet.add(out);return out;
+function voiceLine(analystId,body,key,model,used){
+  // Keep the football thought intact. No canned lead-ins or sign-offs.
+  const text=String(body||'').replace(/\s+/g,' ').trim()
+    .replace(/\bI am\b/g,"I'm").replace(/\bWe are\b/g,"We're")
+    .replace(/\bwe will\b/g,"we'll").replace(/\bdo not\b/g,"don't")
+    .replace(/\bThat is\b/g,"That's").replace(/\bIt is\b/g,"It's");
+  used?.add(text);return text;
  }
- function speechMs(text){return clamp(Math.round(1100+String(text||'').length*48),2200,10000);}
+ function speechMs(text){
+  const words=String(text||'').trim().split(/\s+/).length;
+  return clamp(350+words*345,2000,24000);
+ }
  function speakerInfo(id,model){
-  if(id==='narrator')return {id:'narrator',name:'COLLEGE GAMEDAY',full:'LIVE BROADCAST',role:'WEEKLY PREGAME SHOW',tag:'LIVE',suit:'#c8962e',accent:'#ffd35c',voice:{pitch:1,rate:0.98,hint:['male'],idx:0}};
-  if(id==='guest'){const g=model?.guest||{};return {id:'guest',name:g.name||'GUEST PICKER',full:g.name||'CELEBRITY GUEST PICKER',role:g.title||'CELEBRITY GUEST PICKER',tag:'GUEST PICKER',suit:'#b23a48',accent:'#ffd35c',voice:{pitch:1.04,rate:1.02,hint:['male'],idx:2}};}
+  if(id==='narrator')return {id:'narrator',name:'COLLEGE GAMEDAY',full:'LIVE BROADCAST',role:'WEEKLY PREGAME SHOW',tag:'LIVE',suit:'#c8962e',accent:'#ffd35c',};
+  if(id==='guest'){const g=model?.guest||{};return {id:'guest',name:g.name||'GUEST PICKER',full:g.name||'CELEBRITY GUEST PICKER',role:g.title||'CELEBRITY GUEST PICKER',tag:'GUEST PICKER',suit:'#b23a48',accent:'#ffd35c',};}
   return ANALYST_MAP[id]||ANALYST_MAP.cole;
  }
  function buildShowLines(model){
@@ -937,19 +926,20 @@ const VOICE_PACK={
   const g=model.featuredGame||model.gameOfWeek;const players=model.players||{};const user=model.userTeam;
   const hostPlace=host.city&&host.city!==host.university?host.university+' in '+host.city:host.university;
   const venueKnown=!!host.venueKnown&&host.stadium&&host.stadium!=='On-campus stadium';
-  add('opening','narrator','Live from '+hostPlace+' — this is College GameDay!','open1');
-  add('opening','narrator','The '+era.year+' '+div+' season, Week '+week+'. '+(venueKnown?'We are outside '+host.stadium+'.':'The campus is ready for kickoff.'),'open2');
-  add('opening','narrator',(model.division==='FBS'?era.postseasonLabel+' race':div+' playoff race')+', Top 25 showdowns, and the games that decide the season. Our show starts now.','open3');
-  // Welcome.
-  add('welcome','cole','We are at '+host.university+' for Week '+week+'. '+String(host.reason||'The campus is ready for a big Saturday').replace(/ • /g,'. ')+'.','wel1');
+  add('opening','narrator','Good morning from '+hostPlace+'. This is College GameDay.','open1');
+  add('opening','narrator','Week '+week+' of the '+era.year+' season'+(venueKnown?', right outside '+host.stadium:'')+'.','open2');
   if(g){
-   const a=g.away,h=g.home;let body=a.name+' at '+h.name+' is our headline game. ';const recs=[];if(a.record)recs.push(a.name+' is '+a.record.text);if(h.record)recs.push(h.name+' is '+h.record.text);
-   body+=recs.length?recs.join(', ')+'.':'Neither team has a recorded result yet.';
-   add('welcome','maya',body,'wel2');
-  }else add('welcome','maya','The Week '+week+' slate is still loading from the schedule. We will bring you every matchup we have.','wel2');
-  add('welcome','nico',(venueKnown?'The setting is '+host.stadium+(host.city&&host.city!==host.state?' in '+host.city+(normName(host.city)===normName(host.university)&&host.state?', '+host.state:''):''):'We are live from '+host.university)+'. '+(host.weather?weatherSentence(host.weather):'The weather report is not available.'),'wel3');
-  add('welcome','dee',user?(userRecLine(user)+'. '+(model.coach?.name?'Coach '+model.coach.name+' has the program right in the middle of the '+div+' race.':'The program is right in the middle of the '+div+' race.')):'The '+div+' race is wide open, and the '+era.label.toLowerCase()+' is in full swing.','wel4');
-  add('welcome','rex','And I have the mascot headgear ready. We will find out who wears it at the end of the show.','wel5');
+   const a=g.away,h=g.home;
+   const topic=week%3;
+   const exchange=[
+    [a.name+' at '+h.name+'. Maya, where does this one turn?', 'For me, it’s third down. Can '+a.name+' hear the snap count in here?', 'Watch how often '+h.name+' brings a fifth rusher.'],
+    [h.name+' gets '+a.name+' at home. How would you start, Maya?', 'I’d let '+a.name+' throw on first down. See who’s playing tight outside.', 'I’d run it if '+h.name+' leaves both safeties back.'],
+    [a.name+' comes to '+h.name+'. What would worry you on the road?', 'Third and long. If '+a.name+' falls behind the chains, that crowd gets a vote on every snap.', 'I’d watch '+h.name+' up front. Can they get pressure with four?']
+   ][topic];
+   ['cole','maya','nico'].forEach((id,i)=>add('welcome',id,exchange[i],'match'+i));
+   if(host.weather)add('welcome','dee','Here in '+host.university+', '+weatherSentence(host.weather),'wel4');
+   add('welcome','rex',['I’ve got my pick for '+host.university+'. Ask me again in a few minutes.', 'Anybody here want to guess who I’ve got in Week '+week+'?', 'Before we leave '+host.university+', I’ve got a pick to make.'][topic],'wel5');
+  }else add('welcome','cole','Let’s take a look at the '+div+' race heading into Week '+week+'.','wel1');
   // Last week highlights and prediction memory.
   const lw=model.lastWeek||{};
   if(lw.hasResults){
@@ -968,10 +958,10 @@ const VOICE_PACK={
     if(total>0&&leader)add('last-week','dee','Our desk went '+wins+'-'+(total-wins)+' last week. '+(ANALYST_MAP[leader[0]]?.name||leader[1].label||'Our leader')+' led the way at '+leader[1].correct+' of '+leader[1].total+'.','lw4');
     if(rec.wrong&&rec.wrong.length){const w=rec.wrong.find(x=>x.analystId==='maya')||rec.wrong[0];const ws=w.analystId&&ANALYST_MAP[w.analystId]?w.analystId:'dee';add('last-week',ws,'I picked '+w.pickName+', and '+w.winner.name+' proved me wrong. I own that one.','lw5',true);}
     if(rec.user&&rec.user.total>0)add('last-week','cole','Your picks went '+rec.user.correct+'-'+(rec.user.total-rec.user.correct)+' last week.','lw6');
-   }else add('last-week','dee','We do not have saved picks from Week '+lw.week+', so the prediction scoreboard starts fresh this week.','lw4');
+   }else add('last-week','dee','That’s Week '+lw.week+'. Let’s get to the rankings.','lw4');
   }else if(lw.missing){
-   add('last-week','cole','This save has no final scores from Week '+lw.week+', so we will look ahead to Week '+week+'.','lw1');
-   add('last-week','maya','No scoreboard, no problem. The games on this slate still matter.','lw2');
+   add('last-week','cole','Let’s skip ahead to Week '+week+'.','lw1');
+   add('last-week','maya','Who’s at the top of the poll?','lw2');
   }else{
    add('last-week','cole','No games are in the books yet. Week '+week+' is the opening slate of the '+era.year+' season.','lw1');
    add('last-week','maya','Everyone is undefeated, and every fan base has a championship plan.','lw2');
@@ -1004,7 +994,7 @@ const VOICE_PACK={
     if(user.rank)add('top25','dee','Your program, '+user.name+', is No. '+user.rank+' in the poll'+(user.record?' at '+user.record.text:'')+'. '+(model.featuredGame&&model.featuredGame.user?'That puts your team on the big stage this week.':'Keep an eye on your team as the race goes on.'),'t25-4');
     else add('top25','dee','Your program, '+user.name+', is outside this Top 25'+(user.record?' at '+user.record.text:'')+'. A statement win this week would wake up the poll.','t25-4');
    }else if(rank[1])add('top25','dee','No. '+rank[1].rank+' '+rank[1].team.name+(rank[1].team.record?' ('+rank[1].team.record.text+')':'')+' are right behind them. The pressure is on.','t25-4');
-  }else add('top25','cole','Our Top 25 poll is not available for this matchup yet. We will stick to the game on the board.','t25-0');
+  }else add('top25','cole','We’ll get to the rankings when the poll comes out.','t25-0');
   // Featured player.
   const fp=players.featured;
   if(fp){
@@ -1020,7 +1010,7 @@ const VOICE_PACK={
    const second=players.heisman[1];
    if(second)add('feature-player','dee','Do not sleep on '+second.n+'. '+(speechForPlayer(second)||('He is a '+second.posLabel+' to know.')),'fp3');
    else if(fp.statLine)add('feature-player','dee','The stat line says '+fp.statLine+'. That is the kind of production that changes a game.','fp3');
-  }else add('feature-player','cole','Roster data is not available for this matchup, so there is no featured player to show yet.','fp0');
+  }else add('feature-player','cole','Let’s see who stands out once they get on the field.','fp0');
   // Heisman race.
   const heis=players.heisman||[];
   if(heis.length){
@@ -1032,7 +1022,7 @@ const VOICE_PACK={
    if(heis[2]&&heis[2].fields.length)add('heisman','nico','Keep an eye on '+heis[2].n+'. '+speechForPlayer(heis[2]),'h3');
    else if(watch)add('heisman','dee','Back in my day we waited for the games to be played before handing out trophies. For now, this is a watch list.','h3');
    else add('heisman','dee','A Heisman race is a marathon. One big Saturday can change the whole conversation.','h3');
-  }else add('heisman','cole','No roster statistics are available for the Heisman race in this save yet.','h0');
+  }else add('heisman','cole','I’m holding off on a Heisman pick until we’ve seen a few games.','h0');
   // Playoff picture.
   const pl=model.playoff;
   if(pl){
@@ -1047,7 +1037,7 @@ const VOICE_PACK={
    let b4=pl.note||'Projection only.';
    if(user&&user.rank&&pl.seeds&&pl.seeds.some(s=>s.team.uid===user.uid)){const s=pl.seeds.find(s=>s.team.uid===user.uid);b4='Your program, '+user.name+', is projected as seed No. '+s.seed+(s.bye?' with a first-round bye':'')+'. '+b4;}
    add('playoffs','dee',b4,'p4');
-  }else add('playoffs','cole','The playoff projection is not available for this matchup.','p0');
+  }else add('playoffs','cole','I’m not ready to put anyone in the playoffs just yet.','p0');
   // Upset alerts.
   const alerts=model.upsets||[];
   if(alerts.length){
@@ -1058,7 +1048,7 @@ const VOICE_PACK={
     let body=(al.danger>=7?'Upset alert':'Upset watch')+': '+dog.name+' against '+fav.name+'. '+(recBits.length?recBits.join(', ')+'. ':'')+(form?form+'. ':'')+'Our upset meter is '+al.danger+' out of 10. '+(i===0&&al.danger>=6?'Do not count out '+dog.name+'.':'');
     add('upset-alerts',speakers[i],body,'ua'+i);
    });
-  }else add('upset-alerts','maya','No unplayed games are available on this slate for upset alerts.','ua0');
+  }else add('upset-alerts','maya','That’s it for upsets this week.','ua0');
   // Rivalries.
   const rivals=model.rivalryPreview||[];
   if(rivals.length){
@@ -1094,14 +1084,14 @@ const VOICE_PACK={
   if(guest&&guest.pickTeam){
    add('guest-picker','dee','Our celebrity guest picker this week is '+guest.name+', '+guest.title+'. '+guest.bio,'g1');
    add('guest-picker','guest',guest.baseLine,'g2');
-  }else add('guest-picker','dee','We do not have a guest picker matchup this week.','g0');
+  }else add('guest-picker','dee','It’s just us at the desk today.','g0');
   // Closing.
   const nh=model.nextHost;
   const nhPlace=nh?(nh.city&&normName(nh.city)!==normName(nh.team.name)?nh.team.name+' in '+nh.city:nh.team.name):null;
   const seedBase=host.university+'|'+model.year+'|'+model.week;
   const pickClose=arr=>arr[Math.floor(prand('close|'+seedBase+'|'+arr[0])*arr.length)%arr.length];
   const openers=['That is our show from ','That wraps our show from ','That is all from ','We are done from '];
-  const signoffs=['For the whole desk, enjoy the games and good night!','From the whole desk, enjoy the games and good night!','For everyone at the desk, enjoy the games and good night!','That is all from the desk. Enjoy the games and good night!','From all of us at the desk, enjoy the games. Good night!'];
+  const signoffs=['For the whole desk, enjoy the games and have a great Saturday.','From the whole desk, enjoy the games and have a great Saturday.','For everyone at the desk, enjoy the games and have a great Saturday.','That is all from the desk. Enjoy the games and have a great Saturday.','From all of us at the desk, enjoy the games. Good night!'];
   const nextOpeners=['Next week we are live from ','Next week, the show hits the road to ','Our next stop is ','Next Saturday we are live from '];
   const nextFallback=['We will see you next week.','Same time next week.','We will be back next week.','The show rolls on next week.'];
   const nextLine=nh?(nhPlace?pickClose(nextOpeners)+nhPlace+'.':pickClose(nextFallback)):pickClose(nextFallback);
@@ -1114,46 +1104,30 @@ const VOICE_PACK={
  function winnerScoreText(pred,pick){const home=pick.pickTeam.uid===pred.game.home.uid;const w=home?pick.projHome:pick.projAway,l=home?pick.projAway:pick.projHome;return w+'-'+l;}
  function predictionBody(analystId,pred,pick,model){
   const a=ANALYST_MAP[analystId]||ANALYST_MAP.cole;const game=pred.game,p=pick.pickTeam,o=pick.opponent;const isDog=!pick.favorite;const score=winnerScoreText(pred,pick);
-  const recs=[];if(p.record)recs.push(p.name+' is '+p.record.text);if(o.record)recs.push(o.name+' is '+o.record.text);const recText=recs.length?recs.join(', ')+'.':'';
-  const form=formLine(p);const inj=injuryNamesFor(model,p.uid)||injuryNamesFor(model,o.uid);const injText=inj?' '+inj.join(' and ')+(inj.length===1?' is':' are')+' out on the injury report for '+model.players.rosterTeam.name+'.':'';
-  let body='';
-  if(a.id==='cole'){
-   if(isDog)body=o.name+' is the favorite on the board, but I like '+p.name+' in this spot. '+recText+(form?' '+form+'.':'')+injText+' I have '+p.name+' winning '+score+'.';
-   else body=p.name+' is the stronger team on the tape. '+recText+(form?' '+form+'.':'')+injText+' I have '+p.name+' winning '+score+'.';
-  }else if(a.id==='maya'){
-   if(isDog)body='Upset alert! Everyone is ready to hand this game to '+o.name+', and I am not buying it. '+recText+(form?' '+form+'.':'')+injText+' '+p.name+' wins '+score+'. Book it!';
-   else body='I am not overthinking this one. '+p.name+' is the better team. '+recText+(form?' '+form+'.':'')+injText+' Give me '+p.name+', '+score+'.';
-  }else if(a.id==='nico'){
-   body=(isDog?'This is a dangerous game for '+o.name+'. ':'This matchup favors '+p.name+'. ')+recText+(form?' '+form+'.':'')+injText+(game.rivalry?' Rivalry games get physical.':'')+' I take '+p.name+', '+score+'.';
-  }else if(a.id==='dee'){
-   if(isDog)body='I have seen this movie before: everybody counts out '+p.name+', and then the underdog punches back. '+recText+(form?' '+form+'.':'')+injText+' '+p.name+' wins '+score+'. Pass the coffee.';
-   else body='This one is simple for me. '+p.name+' is the better team. '+recText+(form?' '+form+'.':'')+injText+' I take '+p.name+', '+score+'.';
-  }else if(a.id==='rex'){
-   if(isDog)body='Chaos pick! The mascot headgear loves an underdog, and '+p.name+' is the pick. '+recText+(form?' '+form+'.':'')+injText+' '+p.name+' wins '+score+'! Do not question the headgear!';
-   else body='The mascot headgear points to '+p.name+'. '+recText+(form?' '+form+'.':'')+injText+' Give me '+p.name+', '+score+'!';
-  }else body='I am taking '+p.name+' over '+o.name+', '+score+'. '+recText;
-  return body.replace(/\s+/g,' ').trim();
+  const previous=pred.picks[pred.picks.indexOf(pick)-1];
+  const disagree=previous&&previous.pickUid!==pick.pickUid;
+  const road=p.uid===game.away.uid;
+  const result=p.name+', '+score+'.';
+  switch(a.id){
+   case 'cole':return 'I like '+p.name+' here. '+(road?'Even on the road, I’d take them. ':'Give me the home team. ')+score+'.';
+   case 'maya':return (disagree?'I’m going the other way. ':'Same winner for me. ')+(isDog?'I’ll take the upset. ':'')+result;
+   case 'nico':return 'If '+o.name+' can’t get off the field on third down, this could be a long afternoon. Give me '+result;
+   case 'dee':return (pick.margin<=3?'I think it comes down to one kick. ':road?'I’ll take the visitors. ':'I’m staying with the home team. ')+result;
+   default:return (disagree?'Hang on, I’ve got ':'I’m with you. I’ve got ')+result;
+  }
  }
  function rapidBody(pred,model,speaker){
-  const g=pred.game;const consensus=pred.consensusTeam;
-  const me=pred.picks.find(p=>p.analystId===speaker)||pred.picks[0];
-  let body='Rapid fire: '+g.away.name+' at '+g.home.name+'. ';
-  if(pred.split){
-   const others=pred.picks.filter(p=>p.pickUid!==me.pickUid);
-   const groups=new Map();for(const p of others){if(!groups.has(p.pickName))groups.set(p.pickName,[]);groups.get(p.pickName).push(p.analyst);}
-   const otherText=[...groups.entries()].map(([name,who])=>(who.length===1?who[0]:who.slice(0,-1).join(', ')+' and '+who[who.length-1])+(who.length===1?' is':' are')+' on '+name).join(', and ');
-   body+='I am on '+me.pickName+', while '+otherText+'. ';
-  }else body+='The whole desk is on '+consensus.name+', including me. ';
-  if(me.pickTeam?.record)body+=me.pickTeam.name+' is '+me.pickTeam.record.text+'. ';
-  body+='Our average score is '+g.away.name+' '+pred.avgAway+', '+g.home.name+' '+pred.avgHome+'.';
-  return body;
+  const g=pred.game,me=pred.picks.find(p=>p.analystId===speaker)||pred.picks[0];
+  const count=pred.picks.filter(p=>p.pickUid===me.pickUid).length;
+  const vote=count===1?'I’m on my own here. Give me ':count===pred.picks.length?'We all like ':count+' of us like ';
+  return g.away.name+' at '+g.home.name+'? '+vote+me.pickName+'.';
  }
  function buildShowPlan(model,lines,used){
   const plans={};
   const talk=list=>{let t=0;return (list||[]).map((s,i)=>{const dur=Math.max(2200,speechMs(s.text)+650);const step={...s,at:t,dur,kind:'talk'};t+=dur;return step;});};
   const predSteps=[];
   if(model.predictions&&model.predictions.length){
-   const intro=voiceLine('cole','Final predictions are on the board. Here is how this desk sees the biggest games of the week.','pred-intro',model,used);
+   const intro=voiceLine('cole','Alright, who’s winning this one?','pred-intro',model,used);
    let t=0;const idur=speechMs(intro)+650;predSteps.push({kind:'prediction-intro',speaker:'cole',text:intro,at:t,dur:idur});t+=idur;
    const full=model.predictions[0];
    for(const pick of full.picks){
@@ -1169,7 +1143,7 @@ const VOICE_PACK={
     predSteps.push({kind:'prediction-rapid',speaker,text,at:t,dur,gameId:pred.gameId});t+=dur;
    }
   }else{
-   const text=voiceLine('cole','No unplayed games are available for predictions this week.','pred-empty',model,used);
+   const text=voiceLine('cole','That’s the last game on our board.','pred-empty',model,used);
    predSteps.push({kind:'prediction-empty',speaker:'cole',text,at:0,dur:4500});
   }
   plans.predictions=predSteps;
@@ -1177,15 +1151,15 @@ const VOICE_PACK={
   if(model.headgear){
    const hg=model.headgear;const team=hg.team;const rexPick=hg.pick;const score=winnerScoreText(model.fullPrediction||model.predictions[0],rexPick);
    let t=0;
-   const intro=voiceLine('maya','Time for the mascot headgear pick! Rex, the desk is watching.','hg-intro',model,used);
+   const intro=voiceLine('maya','Alright, Rex. Which one are you putting on?','hg-intro',model,used);
    const idur=Math.max(2600,speechMs(intro)+500);hgSteps.push({kind:'headgear-intro',speaker:'maya',text:intro,at:t,dur:idur});t+=idur;
-   let body=team.name+' is my headgear pick! '+sentenceRec(team)+'.'+(formLine(team)?' '+formLine(team)+'.':'')+' I have '+team.name+' winning '+score+'. Put the '+team.name+' mascot headgear on! ';
+   let body='Hand me that headgear. I’ve got '+team.name+', '+score+'!';
    const reveal=voiceLine('rex',body,'hg-reveal',model,used);hg.line=reveal;
    const rdur=Math.max(3800,speechMs(reveal)+600);hgSteps.push({kind:'headgear-reveal',speaker:'rex',text:reveal,at:t,dur:rdur,gameId:hg.game.id,pickUid:team.uid});t+=rdur;
-   const cheer=voiceLine('rex','Wear it proud, '+team.name+' fans! The headgear has spoken!','hg-cheer',model,used);
+   const cheer=voiceLine('rex','Let’s hear it, '+team.name+' fans!','hg-cheer',model,used);
    const cdur=Math.max(2800,speechMs(cheer)+400);hgSteps.push({kind:'headgear-celebrate',speaker:'rex',text:cheer,at:t,dur:cdur,gameId:hg.game.id,pickUid:team.uid});
   }else{
-   const text=voiceLine('rex','No unplayed game is available for a headgear pick this week.','hg-none',model,used);
+   const text=voiceLine('rex','I’m keeping the headgear in the bag this week.','hg-none',model,used);
    hgSteps.push({kind:'headgear-none',speaker:'rex',text,at:0,dur:4500});
   }
   plans.headgear=hgSteps;
@@ -1195,7 +1169,7 @@ const VOICE_PACK={
    if(seg.id==='predictions')steps=plans.predictions;
    else if(seg.id==='headgear')steps=plans.headgear;
    else steps=talk(lines[seg.id]||[]);
-   if(!steps.length)steps=[{kind:'empty',speaker:'cole',text:'This segment has no data for the current save.',at:0,dur:3500}];
+   if(!steps.length)steps=[{kind:'empty',speaker:'cole',text:'Let’s move on.',at:0,dur:3500}];
    const duration=steps[steps.length-1].at+steps[steps.length-1].dur+550;
    out[seg.id]={id:seg.id,title:seg.title,short:seg.short,steps,duration};total+=duration;
   }
@@ -1882,7 +1856,7 @@ function currentSeg(){return SHOW_SEGMENTS[playback?.segmentIndex||0]||SHOW_SEGM
  }
  function renderHeadgearSide(side){
   const m=playback.model,hg=m.headgear;
-  if(!hg){side.append(el('div','rbgd-empty','No unplayed game is available for a headgear pick this week.'));return;}
+  if(!hg){side.append(el('div','rbgd-empty','I’m keeping the headgear in the bag this week.'));return;}
   const seg=currentPlanSeg();const revealStep=seg.steps.findIndex(s=>s.kind==='headgear-reveal'||s.kind==='headgear-celebrate');const revealed=revealStep>=0&&playback.stepIndex>=revealStep;
   const card=el('div','rbgd-card hot');card.style.flexDirection='column';card.style.alignItems='stretch';
   const top=el('div');top.style.display='flex';top.style.alignItems='center';top.style.gap='8px';
@@ -1906,7 +1880,7 @@ const GAME_TABS=[['featured','FEATURED MATCHUPS'],['top25','TOP 25 GAMES'],['riv
  const GAMES_PAGE=10;
  function watchedFor(model){try{const mem=loadMemory();const s=mem.seasons[model.memKey];const arr=s?.watched?.[model.week]||s?.watched?.[String(model.week)];return Array.isArray(arr)?arr:[];}catch(_){return [];}}
  function closeDrawer(){
-  if(!playback)return;playback.drawer=null;if(ui&&ui.drawer){ui.drawer.hidden=true;ui.drawer.replaceChildren();}
+  if(!playback)return;cancelSpeech();playback.drawer=null;if(ui&&ui.drawer){ui.drawer.hidden=true;ui.drawer.replaceChildren();}
   if(playback.frameTime!=null)playback.frameTime=null;
   if(!playback.paused&&!playback.stopped&&playback.currentStep?.text){playback.spokenKey=(playback.currentSegId||'')+'|'+playback.stepIndex;speak(playback.currentStep.speaker,playback.currentStep.text);}
   updateTransport();requestDraw();
@@ -2027,8 +2001,17 @@ const GAME_TABS=[['featured','FEATURED MATCHUPS'],['top25','TOP 25 GAMES'],['riv
   const autoLab=el('label','rbgd-check');const autoIn=el('input');autoIn.type='checkbox';autoIn.checked=settings.auto;autoIn.addEventListener('change',()=>updateSetting({auto:autoIn.checked}));autoLab.append(autoIn,el('span',null,'Advance to the next segment automatically'));autoBox.append(autoLab,el('small',null,'When off, each segment plays its own beats and stops at the end. Use SKIP to move on.'));grid.append(autoBox);
   // Voice.
   const vBox=el('div','rbgd-setting');vBox.append(el('b',null,'ANALYST VOICES'));
-  const vLab=el('label','rbgd-check');const vIn=el('input');vIn.type='checkbox';vIn.checked=settings.voice;vIn.addEventListener('change',()=>updateSetting({voice:vIn.checked}));vLab.append(vIn,el('span',null,'Speak analyst lines with device voices'));const hasSynth=!!(root.speechSynthesis&&root.SpeechSynthesisUtterance);vBox.append(vLab,el('small',null,hasSynth?'Each analyst has a different pitch, rate and voice hint. Lines never overlap.':'This browser does not expose speech synthesis. Captions and visual talk animation still run.'));grid.append(vBox);
-  // Audio.
+  const vLab=el('label','rbgd-check');const vIn=el('input');vIn.type='checkbox';vIn.checked=settings.voice;vIn.addEventListener('change',()=>updateSetting({voice:vIn.checked}));vLab.append(vIn,el('span',null,'Speak analyst lines with device voices'));const hasSynth=!!(root.speechSynthesis&&root.SpeechSynthesisUtterance);vBox.append(vLab,el('small',null,hasSynth?'Auto picks the clearest available English voices. Choose one for the whole desk if you prefer.':'This browser does not expose speech synthesis. Captions and visual talk animation still run.'));grid.append(vBox);
+  if(hasSynth){
+   const choice=el('select');choice.setAttribute('aria-label','GameDay voice');
+   const auto=el('option',null,'Auto • panel voices');auto.value='';choice.append(auto);
+   for(const v of boothVoices()){const opt=el('option',null,v.name);opt.value=v.name;choice.append(opt);}
+   choice.value=settings.voiceName||'';
+   choice.addEventListener('change',()=>{cancelSpeech();updateSetting({voiceName:choice.value});});
+   const preview=el('button','rbgd-btn','TEST VOICE');preview.type='button';preview.disabled=!settings.voice;
+   preview.addEventListener('click',()=>{cancelSpeech();speak('cole','Welcome back. Who do you like in this one?');});
+   vBox.append(choice,preview);
+  }
   const sBox=el('div','rbgd-setting');sBox.append(el('b',null,'CROWD, THEME & SFX'));
   const sLab=el('label','rbgd-check');const sIn=el('input');sIn.type='checkbox';sIn.checked=settings.audio;sIn.addEventListener('change',()=>{updateSetting({audio:sIn.checked});if(sIn.checked)audioStart();else audioStop();});sLab.append(sIn,el('span',null,'Synthesized crowd ambience, original theme and broadcast SFX'));sBox.append(sLab,el('small',null,'The show uses an original chiptune theme and synthesized crowd chants. No licensed theme music is bundled.'));grid.append(sBox);
   // Volume.
@@ -2112,36 +2095,74 @@ const GAME_TABS=[['featured','FEATURED MATCHUPS'],['top25','TOP 25 GAMES'],['riv
    else if(kind==='tick'){audioTone(880,0.04,'square',0.022);}
   }catch(_){}
  }
- let voicesCache=[];
- function speechVoiceFor(info){
-  const synth=root.speechSynthesis;if(!synth)return null;
-  try{if(!voicesCache.length)voicesCache=synth.getVoices?.()||[];}catch(_){}
-  if(!voicesCache.length){try{voicesCache=synth.getVoices?.()||[];}catch(_){}}
-  const pool=voicesCache.filter(v=>/^en/i.test(String(v.lang||'en')));const list=pool.length?pool:voicesCache;
-  if(!list.length)return null;
-  const hints=(info?.voice?.hint)||[];
-  for(const h of hints){const idx=list.findIndex(v=>String(v.name||'').toLowerCase().includes(h));if(idx>=0)return list[idx];}
-  return list[(info?.voice?.idx||0)%list.length]||null;
+ function boothVoices(){
+  let voices=[];
+  try{voices=root.speechSynthesis?.getVoices?.()||[];}catch(_){}
+  const quality=v=>/neural|natural|premium|speechify|wavenet/i.test(v.name)?4:
+   /enhanced|online|google/i.test(v.name)||v.localService===false?3:/compact|desktop/i.test(v.name)?1:2;
+  return voices.filter(v=>/^en(?:[-_]|$)/i.test(v.lang)&&
+   !/\b(espeak|festival|pico|flite|fred|ralph|zarvox|trinoids|whisper|bells|boing|bahh|bad news|good news|bubbles|wobble|jester|organ|cellos|hysterical|deranged|superstar)\b/i.test(v.name))
+   .sort((a,b)=>quality(b)-quality(a)||Number(/^en-US/i.test(b.lang))-Number(/^en-US/i.test(a.lang)));
+ }
+ function speechVoiceFor(info,voices){
+  const chosen=voices.find(v=>v.name===settings.voiceName);
+  if(chosen)return chosen;
+  const women=/\b(female|samantha|victoria|karen|zira|ava|aria|jenny|emma|sonia|susan|allison|michelle|joanna|salli|libby|moira|siri female)\b/i;
+  const pool=voices.filter(v=>women.test(v.name)===(info.id==='maya'));
+  const list=pool.length?pool:voices;
+  const premium=list.filter(v=>/neural|natural|premium|enhanced|speechify|wavenet|online|google/i.test(v.name)||v.localService===false);
+  const best=premium.length?premium:list;
+  const index=({cole:0,maya:0,nico:1,dee:2,rex:3,guest:4,narrator:0})[info.id]||0;
+  return best[index%best.length]||null;
+ }
+ function spokenCopy(text){
+  const line=String(text).replace(/\b(is|went|at|starts|sits at) (\d+)-(\d+)\b/gi,'$1 $2 and $3').replace(/\bNo\.\s*(\d+)/gi,'number $1').replace(/\b(\d+)[–-](\d+)\b/g,'$1 to $2')
+   .replace(/\b(\d+)% completion percentage/g,'$1 percent of passes complete')
+   .replace(/\b(FBS|FCS|CFP|BCS|SEC|ACC|MVP|QB|RB|WR|TD)\b/g,x=>x.split('').join(' '))
+   .replace(/\b(COLE|MAYA|REX|NICO|DEE)\b/g,x=>x[0]+x.slice(1).toLowerCase())
+   .replace(/\s*[•|]\s*/g,', ').replace(/!+/g,'.');
+  return root.RBUStatCommentary?.speechText?.(line)||line;
  }
  function speak(analystId,text){
   const p=playback;if(!p||!text)return;
-  const info=speakerInfo(analystId,p.model);const estimate=speechMs(text);
-  p.speaking={analystId,until:Date.now()+estimate};
-  if(!settings.voice)return;
+  if(p.speechUtter)cancelSpeech();
+  const info=speakerInfo(analystId,p.model),estimate=speechMs(text);
+  p.speaking={analystId,until:Date.now()+estimate};p.turnReady=0;
+  if(!settings.voice||!settings.volume)return;
   const synth=root.speechSynthesis,Utter=root.SpeechSynthesisUtterance;
   if(!synth||!Utter||typeof synth.speak!=='function')return;
   try{
-   synth.cancel();
-   const u=new Utter(text);const v=speechVoiceFor(info);if(v)u.voice=v;
-   u.lang=(v&&v.lang)||'en-US';u.pitch=clamp(Number(info?.voice?.pitch)||1,0.5,1.8);u.rate=clamp(Number(info?.voice?.rate)||1,0.6,1.4);u.volume=clamp(settings.volume/100,0,1);
-   p.speechUtter=u;
-   u.onend=()=>{if(playback&&playback.speechUtter===u){playback.speaking=null;requestDraw();}};
-   u.onerror=()=>{if(playback&&playback.speechUtter===u){playback.speaking=null;requestDraw();}};
+   const u=new Utter(spokenCopy(text)),v=speechVoiceFor(info,boothVoices());
+   if(v)u.voice=v;
+   else if(synth.getVoices?.().length)return;
+   u.lang=v?.lang||'en-US';u.pitch=1;
+   u.rate=({cole:1,maya:1.035,nico:1.01,dee:.98,rex:1.04,guest:1,narrator:.99})[analystId]||1;
+   u.volume=clamp(settings.volume/100,0,1);
+   p.speechUtter=u;p.speechDeadline=Date.now()+estimate*2+3500;
+   p.speaking.until=p.speechDeadline;
+   const finish=ok=>{
+    if(playback!==p||p.speechUtter!==u)return;
+    p.speechUtter=null;p.speaking=null;
+    if(ok)p.turnReady=Date.now()+340;
+    requestDraw();
+   };
+   u.onend=()=>finish(true);u.onerror=()=>finish(false);
    synth.speak(u);
-   if(root.setTimeout)root.setTimeout(()=>{if(playback&&playback.speechUtter===u){playback.speaking=null;}},estimate+2600);
-  }catch(_){}
+  }catch(_){p.speechUtter=null;p.speaking=null;}
  }
- function cancelSpeech(){try{root.speechSynthesis?.cancel?.();}catch(_){}if(playback){playback.speaking=null;playback.speechUtter=null;}}
+ function advanceTurn(p,dt,now){
+  const boundary=p.steps?.[p.stepIndex+1]?.at??p.segmentDuration;
+  if(p.speechUtter&&now>=p.speechDeadline)cancelSpeech();
+  if(p.speechUtter||p.turnReady>now)return Math.min(boundary-1,p.segElapsed+dt);
+  if(p.turnReady){p.turnReady=0;return boundary;}
+  return p.segElapsed+dt;
+ }
+ function cancelSpeech(){
+  if(!playback)return;
+  const active=playback.speechUtter;
+  playback.turnReady=0;playback.speaking=null;playback.speechUtter=null;
+  if(active)try{root.speechSynthesis?.cancel?.();}catch(_){}
+ }
 
  /* Canvas artwork. All shapes are drawn at 480x270 in pixel steps. */
  const ANALYST_X=[80,160,240,320,400];
@@ -2626,7 +2647,7 @@ function syncHeadgearLine(){const m=playback?.model;if(!m?.headgear)return;const
   if(p.frameTime==null)p.frameTime=now;const dt=Math.min(750,Math.max(0,now-p.frameTime));p.frameTime=now;
   updateCamera(dt);
   if(!p.paused&&!p.drawer){
-   p.segElapsed+=dt;
+   p.segElapsed=advanceTurn(p,dt,now);
    const steps=p.steps||[];let idx=0;for(let i=0;i<steps.length;i++){if(steps[i].at<=p.segElapsed)idx=i;else break;}
    if(idx!==p.stepIndex)applyStep(idx,{});
    if(p.segElapsed>=p.segmentDuration)onSegmentEnd();

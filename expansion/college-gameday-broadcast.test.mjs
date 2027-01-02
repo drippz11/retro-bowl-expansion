@@ -357,3 +357,24 @@ test('an active exhibition preview takes priority over an active Coach Mode save
  assert.equal(model.mode,'exhibition');assert.equal(model.featuredGame.away.name,'Ohio State');assert.equal(model.featuredGame.home.name,'Michigan');
  assert.equal(model.host.city,'Ann Arbor');assert.equal(model.host.stadium,'Michigan Stadium');
 });
+
+test('GameDay uses clean speech, waits for the actual voice and ignores stale completions',()=>{
+ const calls=[],voices=['Fred','Ralph','Alex','Andrew Neural','Samantha Enhanced'].map(name=>({name,lang:'en-US'}));
+ const root={localStorage:storage(),navigator:{},global:{},SpeechSynthesisUtterance:class{constructor(text){this.text=text;}},
+  speechSynthesis:{speak:u=>calls.push(u),getVoices:()=>voices,cancel(){}}};
+ runInNewContext(source.replace(' root.RBUCollegeGameDay={',' root.testDesk={speak,advanceTurn,cancelSpeech,start:p=>{playback=p}}; root.RBUCollegeGameDay={'),{window:root,console});
+ const p={model:{},steps:[{at:0},{at:3000}],stepIndex:0,segElapsed:2900,segmentDuration:7000};
+ const desk=root.testDesk;desk.start(p);
+ desk.speak('rex','No. 4 wins 27-21!');
+ const first=calls[0];assert.equal(first.pitch,1);assert.equal(first.voice.name,'Andrew Neural');
+ assert.equal(first.text,'number 4 wins 27 to 21.');
+ assert.equal(desk.advanceTurn(p,400,Date.now()),2999);
+ first.onend();assert.equal(desk.advanceTurn(p,400,p.turnReady-1),2999);
+ assert.equal(desk.advanceTurn(p,400,p.turnReady+1),3000);
+ desk.speak('maya','Who do you like?');assert.equal(calls[1].voice.name,'Samantha Enhanced');
+ desk.cancelSpeech();desk.speak('dee','I like Georgia.');
+ calls[1].onend();assert.equal(p.speechUtter,calls[2]);
+ assert.equal(desk.advanceTurn(p,400,p.speechDeadline+1),3300);
+ assert.equal(p.speechUtter,null);
+ root.RBUCollegeGameDay.setSettings({voice:false});desk.speak('cole','Muted line.');assert.equal(calls.length,3);
+});
