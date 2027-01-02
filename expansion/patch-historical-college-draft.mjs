@@ -47,7 +47,11 @@ const edits=[
       var rbuCollegeSeason = state.phase === 'season' ? num(m.gmlyear, 1) : (state.rbClass?.year ?? b.year);
       rbuBoardYear = root.RBUHistoricalCollegeDraft?.calendarYear?.(m, state, rbuCollegeSeason);
     } catch (_) {}
-    return frame(14, 44, 452, 178, 'COLLEGE YEAR ' + (rbuBoardYear || b.year) + ' CLASS &middot; ' + r.length + ' PROSPECTS') + rows(22, 52, 436, 166, r);`],
+    var rbuBoardOut = frame(14, 44, 452, 178, 'COLLEGE YEAR ' + (rbuBoardYear || b.year) + ' CLASS &middot; ' + r.length + ' PROSPECTS') + rows(22, 52, 436, 166, r);
+    if (!canScout() && rbuBoardYear) {
+      try { rbuBoardOut += '<div class="rbc-ui-dim pl-board-line" style="' + UI.at(48, 238, 398, 18) + '">SOURCED ROSTERS &middot; ESTIMATED RATINGS &middot; PARTIAL COVERAGE</div>'; } catch (_) {}
+    }
+    return rbuBoardOut;`],
  ["    var chip = state.phase === 'season' ? (state.week > 18 ? 'PLAYOFFS' : 'WK ' + state.week) : 'OFFSEASON';",
   `    var chip = state.phase === 'season' ? (state.week > 18 ? 'PLAYOFFS' : 'WK ' + state.week) : 'OFFSEASON';
     if (view === 'board') {

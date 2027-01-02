@@ -6,6 +6,7 @@ NEW FEATURES
 - Added historical college draft classes for every year 1998–2025 in `js/historical-draft-cfb/cfb-class-YYYY.json` with an `index.json` coverage manifest. Each class is built from sourced rosters only: official school archives (1998–2008, plus D2), NCAA roster history with real class standing (2013–2025), and CFBD rosters (2009–2012 with class inferred from first roster appearance where CFBD stores the season year instead of a class).
 - Coverage: 28 classes, 4,789 school-seasons and 185,665 upperclassmen. The smallest class is 1998 with 807 players from 20 schools; the 2002 class has 1,285 players from 28 schools (including Florida QB Rex Grossman); 2004 has 1,154 players from 27 schools (including Michigan WR Braylon Edwards); 2025 has 18,732 players from 411 schools. Classes are 24–596 KB each, 5.8 MB total, loaded one year at a time.
 - New `expansion/historical-college-draft.js` loads the class for calendar year `startYear + gmlyear - 1`, converts upperclassmen into pro-league prospects with stable `histcfb:<uid>:<slug>` refs, and merges them into the NFL draft board ahead of generated fillers. Native players with the same school UID and normalized name are de-duplicated; same-name players at other schools remain.
+- The 260-player board is position-balanced: quotas are QB 20, RB 24, WR 36, TE 18, OL 40, DL 40, OLB 20, MLB 14, DB 30, S 14, K 2, P 2, and any unused places go to the best remaining prospects. Base ratings are calibrated per position so the top-260 cut cannot be filled by one group (the earlier all-linemen board had 0 QBs).
 - The pro-league screen preloads the current class on league creation, weekly advance, draft-ready checks and board open; the board redraws when a class finishes loading.
 
 GAMEPLAY IMPROVEMENTS
@@ -17,7 +18,7 @@ MOBILE IMPROVEMENTS
 - No layout or control changes. Draft class JSON loads on demand for the current class year only, so the 5.8 MB total archive is never downloaded at once on any device.
 
 PRESENTATION IMPROVEMENTS
-- DRAFT BOARD header and chip show the historical calendar year instead of the engine year during 1998–2025 Coach Mode seasons and drafts. The title falls back to the native college year when a class has no historical file (2026 and later).
+- DRAFT BOARD header and chip show the historical calendar year instead of the engine year during 1998–2025 Coach Mode seasons and drafts. The title falls back to the native college year when a class has no historical file (2026 and later). When historical prospects are on the board, a footer line reads `SOURCED ROSTERS · ESTIMATED RATINGS · PARTIAL COVERAGE` so the in-game board states its provenance and limits.
 
 BUG FIXES
 - Coach roster preview blocked every start year before 2009 with a hardcoded floor and a 100-team requirement. It now supports 1998–2025 and uses a 16-complete-team coverage threshold, so 1998–2008 starts use real rosters where available and native defaults elsewhere.
@@ -31,6 +32,7 @@ VERIFICATION
 - Live browser checks on the deployed build: the Coach Mode year picker listed 1998–2025 ROSTER PREVIEW options and 2002 showed `27 IMPORTS / ... / ROSTER PREVIEW / OTHER SCHOOLS USE DEFAULTS`; starting a 2002 dynasty set NFL state year 1 with historical start 2002 and auto-loaded the 2002 class (`status: ready`). Opening the live NFL board showed `DRAFT BOARD`, chip `2002 CLASS`, and `COLLEGE YEAR 2002 CLASS · 260 PROSPECTS` with real 2002 college players (for example M. McChesney/Colorado, C. Kelsay/Nebraska, F. Avegalio/Arizona). Live API checks returned 28 schools / 1,285 prospects for 2002, 29 schools / 1,315 for 2003, calendar year 2003 for season 2 and 2004 for season 3, and a 24-player real 2002 opening roster for Duke (for example Chris Dapolito and Reggie Love). This was automated browser evidence, not a played season or physical-device test.
 
 KNOWN ISSUES
+- Board ranking is an estimate from position, class year and a stable player hash, not a real scouting ranking. The board is position-balanced, but notable real players can still fall outside the 260-player cut and no team needs or true depth charts are modeled.
 - Historical coverage is partial: 1998–2008 opening rosters cover 16–27 schools per year; the other schools use native generated rosters. The 2009–2012 class years are inferred from roster appearances because the pinned CFBD files lack class labels there (for example, a first-year FBS transfer such as Cam Newton in 2010 is not included). Class standings from 2013–2025 come from NCAA history; 1998–2008 classes use official school class labels. No season is certified as a complete historical roster.
 - Ratings and ages are estimates, not official ratings. A full 2002 Coach Mode season, live 2003 draft board after advancing a season, save reload and physical-device tests were not run; the live browser check covered the picker, 2002 preload and draft board render.
 

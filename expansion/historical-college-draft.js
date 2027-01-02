@@ -12,13 +12,16 @@
  const LEVELS={p4:1,g5:1,fcs:1,d2:1};
  // College bars in pro-league order: skill, strength, speed, stamina.
  const BASE={
-  QB:{skill:7,strength:5,speed:6,stamina:8},RB:{skill:8,strength:6,speed:8,stamina:7},
-  WR:{skill:8,strength:5,speed:8,stamina:8},TE:{skill:7,strength:7,speed:6,stamina:8},
+  QB:{skill:9,strength:7,speed:6,stamina:8},RB:{skill:9,strength:7,speed:8,stamina:8},
+  WR:{skill:9,strength:6,speed:8,stamina:8},TE:{skill:8,strength:7,speed:6,stamina:8},
   OL:{skill:6,strength:9,speed:4,stamina:8},DL:{skill:7,strength:9,speed:5,stamina:8},
-  OLB:{skill:7,strength:8,speed:7,stamina:8},MLB:{skill:7,strength:8,speed:6,stamina:8},
-  DB:{skill:8,strength:5,speed:8,stamina:8},S:{skill:8,strength:6,speed:7,stamina:8},
-  K:{skill:7,strength:6,speed:3,stamina:6},P:{skill:7,strength:6,speed:3,stamina:6}
+  OLB:{skill:8,strength:8,speed:7,stamina:8},MLB:{skill:8,strength:8,speed:6,stamina:8},
+  DB:{skill:9,strength:6,speed:8,stamina:8},S:{skill:9,strength:6,speed:7,stamina:8},
+  K:{skill:8,strength:7,speed:3,stamina:6},P:{skill:8,strength:7,speed:3,stamina:6}
  };
+ // A full 260-pick board with realistic position balance, so the top-260 cut
+ // cannot be filled entirely by one position group.
+ const BOARD_SIZE=260,QUOTA={QB:20,RB:24,WR:36,TE:18,OL:40,DL:40,OLB:20,MLB:14,DB:30,S:14,K:2,P:2};
  const cache=Object.create(null),pending=Object.create(null),listeners=[];
  function number(v){v=Number(v);return Number.isFinite(v)?v:NaN;}
  function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
@@ -171,6 +174,26 @@
   return list;
  }
  function prospects(year){return buildProspects(number(year));}
+ function order(a,b){return b.ovr-a.ovr||b.nflPotential-a.nflPotential||(a.name<b.name?-1:a.name>b.name?1:0);}
+ function balancedBoard(list){
+  if(list.length<=BOARD_SIZE)return list.slice();
+  const groups={};
+  for(const p of list)(groups[p.pos]||(groups[p.pos]=[])).push(p);
+  const picked=[];
+  for(const pos of Object.keys(QUOTA))picked.push(...(groups[pos]||[]).slice(0,QUOTA[pos]));
+  if(picked.length<BOARD_SIZE){
+   const taken=new Set(picked);
+   picked.push(...list.filter(p=>!taken.has(p)).slice(0,BOARD_SIZE-picked.length));
+  }
+  picked.sort(order);
+  return picked.slice(0,BOARD_SIZE);
+ }
+ function boardFor(year){
+  const data=loaded(number(year));
+  if(!data)return [];
+  if(!data._board)data._board=balancedBoard(prospects(year));
+  return data._board;
+ }
  function personKey(p){
   const c=p&&p.college;
   if(!c||c.uid==null)return '';
@@ -190,7 +213,10 @@
  }
  function apply(list,m,state){
   const r=merge(list,m,state);
-  return r.list;
+  if(!r.added)return r.list;
+  const real=prospects(r.year),realSet=new Set(real);
+  const kept=r.list.filter(p=>!realSet.has(p));
+  return balancedBoard(real).concat(kept);
  }
  function ensureFor(m,state){
   const year=classYear(m,state);
@@ -198,5 +224,5 @@
  }
  root.RBUHistoricalCollegeDraft={MIN_YEAR:MIN_YEAR,MAX_YEAR:MAX_YEAR,DATA_DIR:DATA_DIR,
   startYear:historicalStart,calendarYear:calendarYear,classYear:classYear,dataUrl:dataUrl,ingest:ingest,ensure:ensure,ensureFor:ensureFor,
-  loaded:loaded,status:status,prospects:prospects,merge:merge,apply:apply,personKey:personKey,onReady:onReady,slug:slug};
+  loaded:loaded,status:status,prospects:prospects,board:boardFor,merge:merge,apply:apply,personKey:personKey,onReady:onReady,slug:slug};
 })(typeof window==='undefined'?this:window);

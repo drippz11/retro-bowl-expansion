@@ -10,9 +10,14 @@ function context(options={}){
   RBC27CoachMode:{historicalYear:()=>options.start??2026},
   RBC27:{value:()=>undefined},
   RBC27ProLeagueCore:{prospect(src){
-   const bars=[src.skill,src.strength,src.speed,src.stamina,src.maxSkill,src.maxStrength,src.maxSpeed,src.maxStamina];
-   return {name:src.name,pos:src.pos,age:Math.max(21,Math.min(23,Math.round(src.age))),skin:src.skin,bars,ovr:Math.round((bars[0]+bars[1]+bars[3])*5),
-    nflPotential:Math.round((bars[4]+bars[5]+bars[7])*5),
+   const clamp=(v)=>Math.max(1,Math.min(10,Math.round(v)));
+   const now=['skill','strength','speed','stamina'].map(k=>clamp(src[k]));
+   const drop=2,pdrop=1,bars=now.map(v=>Math.max(1,v-drop));
+   const max=['maxSkill','maxStrength','maxSpeed','maxStamina'].map((k,i)=>Math.max(bars[i],Math.min(10,clamp(src[k])-pdrop)));
+   const all=bars.concat(max);
+   return {name:src.name,pos:src.pos,age:Math.max(21,Math.min(23,Math.round(src.age))),skin:src.skin,bars:all,
+    ovr:Math.min(99,Math.round(45+(bars[0]+bars[1]+bars[3])/.55)),
+    nflPotential:Math.min(99,Math.round(45+(max[0]+max[1]+max[3])/.55)),
     college:{school:src.school,uid:src.uid,ref:src.ref,stars:src.stars,level:src.level,mine:false,round:0}};
   }}
  };
@@ -115,11 +120,18 @@ test('generated historical class files cover every supported start year',{skip:!
   assert.ok(row&&row.schools>=16&&row.players>=260,'year '+year+' has a full real class');
   const data=JSON.parse(readFileSync(join(dir,'js','historical-draft-cfb','cfb-class-'+year+'.json'),'utf8'));
   H.ingest(year,data);
-  assert.ok(H.prospects(year).length>=260,'year '+year+' builds a full board');
+  assert.ok(H.prospects(year).length>=260,'year '+year+' builds a full class');
+  const board=H.board(year);
+  assert.equal(board.length,260,'year '+year+' has a full 260-player board');
+  const counts={};for(const p of board)counts[p.pos]=(counts[p.pos]||0)+1;
+  assert.ok(counts.QB>=16,'year '+year+' board includes quarterbacks');
+  assert.ok(counts.RB>=20&&counts.WR>=30&&counts.DL>=35&&counts.OL>=30&&counts.DB>=25,'year '+year+' board is position-balanced');
  }
  const names=year=>new Set(H.prospects(year).map(p=>p.name));
  assert.ok(['Rex Grossman'].some(n=>names(2002).has(n)),'2002 class contains a sourced Florida player');
  assert.ok(['Braylon Edwards'].some(n=>names(2004).has(n)),'2004 class contains a sourced Michigan player');
+ assert.ok(H.board(2002).some(p=>p.pos==='QB'),'2002 balanced board includes quarterbacks');
+ assert.ok(H.board(2002).some(p=>p.pos==='WR')&&H.board(2002).some(p=>p.pos==='RB'),'2002 balanced board includes skill positions');
 });
 test('patched pro league loads, merges, redraws and labels the historical class',{skip:!dir},()=>{
  const s=readFileSync(join(dir,'js','p832948bb49b860bad2df2547dda42c88f6702c0d5739977782b68e41fda5b86c.js'),'utf8');
@@ -129,6 +141,7 @@ test('patched pro league loads, merges, redraws and labels the historical class'
  assert.ok(s.includes("root.addEventListener('rbu-historical-college-class'"));
  assert.ok(s.includes("var rbuChipYear = root.RBUHistoricalCollegeDraft?.calendarYear?.(m, state, rbuCollegeSeason);"));
  assert.ok(s.includes("rbuBoardYear = root.RBUHistoricalCollegeDraft?.calendarYear?.(m, state, rbuCollegeSeason);"));
+ assert.ok(s.includes('SOURCED ROSTERS &middot; ESTIMATED RATINGS &middot; PARTIAL COVERAGE'));
  assert.ok(s.includes("'COLLEGE YEAR ' + (rbuBoardYear || b.year) + ' CLASS &middot; '"));
  const index=readFileSync(join(dir,'index.html'),'utf8');
  assert.ok(index.includes('js/expansion-historical-college-draft.js'));
