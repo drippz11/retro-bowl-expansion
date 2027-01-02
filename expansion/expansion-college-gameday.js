@@ -889,7 +889,7 @@ function seasonKeyFor(year,userTeam){return saveSlot()+'|'+year+'|'+(userTeam?.u
   const pickIsFavorite=pickTeam.uid===fav.uid;const margin=pickIsFavorite?clamp(Math.round((Math.abs((g.home.pollScore||0)+2.6-(g.away.pollScore||0)))*0.75),1,21):clamp(1+Math.floor(re*4),1,4);
   const winner=clamp(20+Math.round(re*8)+Math.round(margin/2),14,42),loser=clamp(winner-margin,0,44);const selectedHome=pickTeam===g.home;
   const score={away:selectedHome?loser:winner,home:selectedHome?winner:loser};
-  const base=pickTeam===fav?`I am picking ${pickTeam.name}. ${sentenceRec(pickTeam)}.${opponent.record?' '+opponent.name+' is '+opponent.record.text+'.':''} The favorite is the safe call.`:`Give me the upset! ${pickTeam.name} over ${opponent.name}. ${sentenceRec(pickTeam)}${pickTeam.record?'.':''}${formLine(pickTeam)?' '+formLine(pickTeam)+'.':''} Nobody expects it, and I love that.`;
+  const base=(pickIsFavorite?'I like ':'Give me the upset. I’ve got ')+pickTeam.name+' over '+opponent.name+', '+winner+'-'+loser+'.';
   return {...persona,pickTeam,opponent,game:g,score,baseLine:base,line:voiceLine('guest',base,'guest|'+(g.id||'')+'|'+persona.name,model,new Set(model.recentLines||[])),winnerScore:winner,loserScore:loser};
  }
  function divisionName(div){return div==='D2'?'Division II':div==='FCS'?'FCS':div==='D3'?'Division III':'FBS';}
@@ -937,7 +937,7 @@ function voiceLine(analystId,body,key,model,used){
     [a.name+' comes to '+h.name+'. What would worry you on the road?', 'Third and long. If '+a.name+' falls behind the chains, that crowd gets a vote on every snap.', 'I’d watch '+h.name+' up front. Can they get pressure with four?']
    ][topic];
    ['cole','maya','nico'].forEach((id,i)=>add('welcome',id,exchange[i],'match'+i));
-   if(host.weather)add('welcome','dee','Here in '+host.university+', '+weatherSentence(host.weather),'wel4');
+   if(host.weather)add('welcome','dee','The forecast for '+(host.city||host.university)+' is '+weatherSentence(host.weather).toLowerCase(),'wel4');
    add('welcome','rex',['I’ve got my pick for '+host.university+'. Ask me again in a few minutes.', 'Anybody here want to guess who I’ve got in Week '+week+'?', 'Before we leave '+host.university+', I’ve got a pick to make.'][topic],'wel5');
   }else add('welcome','cole','Let’s take a look at the '+div+' race heading into Week '+week+'.','wel1');
   // Last week highlights and prediction memory.
@@ -1027,16 +1027,16 @@ function voiceLine(analystId,body,key,model,used){
   const pl=model.playoff;
   if(pl){
    const plIntro=(pl.division==='FCS'||pl.division==='D2')?'In '+era.year+', the '+div+' postseason is a '+pl.fieldSize+'-team bracket'+(pl.byes?' with '+pl.byes+' first-round byes':'')+'. ':'In '+era.year+', the '+div+' postseason format is the '+pl.formatLabel+'. ';
-   const plBody=(pl.division==='FCS'||pl.division==='D2')?(pl.note||'Projection only.'):String(pl.summary||'').replace(/\.?$/,'.');
-   add('playoffs','cole',plIntro+plBody,'p1');
+
+   add('playoffs','cole',plIntro,'p1');
    if(pl.seeds&&pl.seeds.length)add('playoffs','maya','Our projected top seeds are '+pl.seeds.slice(0,4).map(s=>'No. '+s.seed+' '+s.team.name+(s.autoBid?' (auto bid)':'')).join(', ')+'.','p2');
    else add('playoffs','maya','We do not have enough ranked teams to project the seeds yet.','p2');
    if(pl.matchups&&pl.matchups.length){const m=pl.matchups[0];add('playoffs','nico',m.label+': '+m.away.name+' at '+m.home.name+'. That is the matchup to circle in this projection.','p3');}
    else if(pl.championship)add('playoffs','nico','Our projection puts '+pl.championship.home.name+' against '+pl.championship.away.name+' for the title.','p3');
-   else add('playoffs','nico','The bracket will take shape as the conference races finish.','p3');
-   let b4=pl.note||'Projection only.';
-   if(user&&user.rank&&pl.seeds&&pl.seeds.some(s=>s.team.uid===user.uid)){const s=pl.seeds.find(s=>s.team.uid===user.uid);b4='Your program, '+user.name+', is projected as seed No. '+s.seed+(s.bye?' with a first-round bye':'')+'. '+b4;}
-   add('playoffs','dee',b4,'p4');
+   if(user&&pl.seeds){
+    const seed=pl.seeds.find(s=>s.team.uid===user.uid);
+    if(seed)add('playoffs','dee','We’ve got '+user.name+' at No. '+seed.seed+(seed.bye?' with a first-round bye':'')+'.','p4');
+   }
   }else add('playoffs','cole','I’m not ready to put anyone in the playoffs just yet.','p0');
   // Upset alerts.
   const alerts=model.upsets||[];
@@ -1056,16 +1056,16 @@ function voiceLine(analystId,body,key,model,used){
    rivals.slice(0,2).forEach((rg,i)=>{
     let body=(i===0?'Rivalry preview':'Rivalry watch')+': '+rg.away.name+' at '+rg.home.name+' in Week '+rg.week+'. ';
     const bits=[];if(rg.away.record)bits.push(rg.away.name+' is '+rg.away.record.text);if(rg.home.record)bits.push(rg.home.name+' is '+rg.home.record.text);
-    body+=bits.length?bits.join(', ')+'. ':'Neither team has a recorded result yet. ';
+    body+=bits.length?bits.join(', ')+'. ':'';
     if(rg.away.rank||rg.home.rank)body+='It matches '+teamWithRank(rg.away)+' against '+teamWithRank(rg.home)+'. ';
     body+=rg.rivalry?'Bragging rights are on the line.':'Mark the calendar.';
     add('rivalries',speakers[i],body,'rv'+i);
    });
-  }else add('rivalries','dee','No rivalry games appear in this save’s schedule data. We will keep watching the schedule.','rv0');
+  }else add('rivalries','dee','Let’s get back to '+(g?g.away.name+' and '+g.home.name:'our featured matchup')+'.','rv0');
   // Game of the Week.
   if(g){
    const a=g.away,h=g.home;const bits=[];if(a.record)bits.push(a.name+' is '+a.record.text);if(h.record)bits.push(h.name+' is '+h.record.text);
-   let b=(g.played?'Final: '+resultSentence(g):'Game of the Week: '+a.name+' at '+h.name)+'. '+(bits.length?bits.join(', ')+'.':'Neither team has a recorded result yet.')+(g.rivalry?' It is a rivalry game.':'')+(g.tags?.conference?' A conference game with real stakes.':'');
+   let b=(g.played?'Final: '+resultSentence(g):'Game of the Week: '+a.name+' at '+h.name)+'. '+(bits.length?bits.join(', ')+'.':'')+(g.rivalry?' It is a rivalry game.':'')+(g.tags?.conference?' A conference game with real stakes.':'');
    add('game-of-week','cole',b,'gw1');
    let b2;
    if(g.home.uid===model.host?.team?.uid||g.home.uid===model.hostGame?.home?.uid)b2='The scene is '+model.host.stadium+(model.host.venueKnown?'':' on campus')+', and the forecast is '+weatherSentence(model.host.weather);
@@ -1073,16 +1073,16 @@ function voiceLine(analystId,body,key,model,used){
    add('game-of-week','nico',b2,'gw2');
    const rt=players.rosterTeam,fp2=players.featured;
    if(fp2&&rt&&(rt.uid===g.home.uid||rt.uid===g.away.uid))add('game-of-week','maya','Keep an eye on '+fp2.n+'. '+speechForPlayer(fp2),'gw3');
-   else add('game-of-week','maya',g.played?'That result is already in the books. The poll will show what it meant.':'This is the kind of game that reshuffles the poll. I cannot wait for kickoff.','gw3');
+   else add('game-of-week','maya',g.played?'That result is already in the books. The poll will show what it meant.':'I want to see how they handle the first drive. Do you take a shot early?','gw3');
    if(g.played)add('game-of-week','dee',resultSentence(g)+'. The scoreboard settled that one.','gw4');
-   else if(g.user)add('game-of-week','dee','Your program, '+user.name+', is in the national spotlight. This is the week to make a statement.','gw4');
+   else if(g.user&&user)add('game-of-week','dee','Your program, '+user.name+', is in the national spotlight. This is the week to make a statement.','gw4');
    else if(g.rivalry)add('game-of-week','dee','Rivalry games throw out the records. I have seen it a hundred times.','gw4');
-   else add('game-of-week','dee','Both teams know what this game means for the '+div+' race. Now they have to prove it on the field.','gw4');
-  }else add('game-of-week','cole','No games are scheduled for this week in this save.','gw0');
+   else if(!fp2)add('game-of-week','dee','I would. Make those safeties back up a few yards.','gw4');
+  }else add('game-of-week','cole','We’ve got a break in the schedule this week.','gw0');
   // Guest picker.
   const guest=model.guest;
   if(guest&&guest.pickTeam){
-   add('guest-picker','dee','Our celebrity guest picker this week is '+guest.name+', '+guest.title+'. '+guest.bio,'g1');
+   add('guest-picker','dee','Joining us for the pick, '+guest.name+'. Who have you got?','g1');
    add('guest-picker','guest',guest.baseLine,'g2');
   }else add('guest-picker','dee','It’s just us at the desk today.','g0');
   // Closing.
@@ -1097,8 +1097,6 @@ function voiceLine(analystId,body,key,model,used){
   const nextLine=nh?(nhPlace?pickClose(nextOpeners)+nhPlace+'.':pickClose(nextFallback)):pickClose(nextFallback);
   add('closing','cole',pickClose(openers)+host.university+'. '+nextLine,'c1');
   add('closing','maya',pickClose(signoffs),'c2');
-  if(nh&&nh.game){const deeNext=['Next week’s stop is '+nh.university+' for Week '+nh.week+'. '+nh.team.name+' will host the show.','We are live from '+nh.university+' in Week '+nh.week+', with '+nh.team.name+' as the host campus.','Week '+nh.week+' takes the show to '+nh.university+'. '+nh.team.name+' is your host.'];add('closing','dee',pickClose(deeNext),'c3');}
-  else add('closing','rex',pickClose(['And remember: trust the headgear!','The headgear has spoken. Good night!','Keep the faith and trust the headgear!','When in doubt, trust the headgear!']),'c3');
   return {lines,used};
  }
  function winnerScoreText(pred,pick){const home=pick.pickTeam.uid===pred.game.home.uid;const w=home?pick.projHome:pick.projAway,l=home?pick.projAway:pick.projHome;return w+'-'+l;}
@@ -1797,7 +1795,7 @@ function currentSeg(){return SHOW_SEGMENTS[playback?.segmentIndex||0]||SHOW_SEGM
     side.append(factsGrid([['HOST CAMPUS',host.university],['STADIUM',host.stadium||'On-campus stadium'],['CITY',hostCityLine(host)],['WEATHER',host.weather?host.weather.label+(host.weather.tempF!=null?' • '+Math.round(host.weather.tempF)+'°F':''):'Not available'],['WEEK',m.week+' • '+m.year],['SEASON',(m.era?.postseasonLabel||'')+' era'],['STAKES',g.rivalry?'RIVALRY GAME':g.conferenceGame?'CONFERENCE GAME':'NON-CONFERENCE']]));
     if(m.players?.featured&&m.players.rosterTeam&&(m.players.rosterTeam.uid===g.home.uid||m.players.rosterTeam.uid===g.away.uid)){const fp=m.players.featured;side.append(el('h3',null,'KEY PLAYER'));side.append(el('p',null,fp.n+' ('+fp.posLabel+'): '+(speechForPlayer(fp)||'a player to watch.')));}
     const btns=el('div','rbgd-btnrow');const b1=el('button','rbgd-btn primary','CHANGE GAME');b1.type='button';b1.addEventListener('click',()=>openDrawer('games'));const b2=el('button','rbgd-btn','WATCH PREDICTIONS');b2.type='button';b2.addEventListener('click',()=>jumpToSegment(segIndexById('predictions'),true));btns.append(b1,b2);side.append(btns);
-   }else side.append(el('div','rbgd-empty','No games are scheduled for this week in this save.'));
+   }else side.append(el('div','rbgd-empty','We’ve got a break in the schedule this week.'));
    addTalk();
   }else if(seg.id==='guest-picker'){
    const gu=m.guest;
@@ -2119,6 +2117,7 @@ const GAME_TABS=[['featured','FEATURED MATCHUPS'],['top25','TOP 25 GAMES'],['riv
   const line=String(text).replace(/\b(is|went|at|starts|sits at) (\d+)-(\d+)\b/gi,'$1 $2 and $3').replace(/\bNo\.\s*(\d+)/gi,'number $1').replace(/\b(\d+)[–-](\d+)\b/g,'$1 to $2')
    .replace(/\b(\d+)% completion percentage/g,'$1 percent of passes complete')
    .replace(/\b(FBS|FCS|CFP|BCS|SEC|ACC|MVP|QB|RB|WR|TD)\b/g,x=>x.split('').join(' '))
+   .replace(/\b(SNOW|RAIN|CLEAR|CLOUDY|WINDY|SUNNY|FOG)\b/g,x=>x.toLowerCase())
    .replace(/\b(COLE|MAYA|REX|NICO|DEE)\b/g,x=>x[0]+x.slice(1).toLowerCase())
    .replace(/\s*[•|]\s*/g,', ').replace(/!+/g,'.');
   return root.RBUStatCommentary?.speechText?.(line)||line;
