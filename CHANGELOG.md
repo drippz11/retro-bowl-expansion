@@ -27,14 +27,15 @@ BUG FIXES
 
 VERIFICATION
 - Local pre-deploy checks: `node --test expansion/historical-college-draft.test.mjs` passed 6/6 in a simulated patched game tree; `node --test expansion/coach-roster-preview.test.mjs` unit checks passed 2/2 (integration skips without `RBU_GAME_DIR`); `python3 expansion/test-historical-exhibition.py` and `python3 expansion/test-college-official.py` passed; `node expansion/verify-historical-draft-classes.mjs` verified all 28 generated classes and real 2002/2004 players; patch script and all changed modules passed `node --check`.
-- Live deployment and live browser checks are recorded in `PROJECT_PERFECTION_STATUS.md` and `TESTING.md` after the production workflow.
+- Deployment: `Build Retro Bowl Expansion` and `Expansion regression tests` passed for code commit `8a74ca2`; live `release.json` reports `release: 0.20.0` and version `8a74ca2fb785fc3a1c022bc307019da93297e2c9`; the live game index stamp is `V0.20.0 · BUILD 8A74CA2F`, with live tags `expansion-historical-college-draft.js?v=acbf87b5b8a5` and patched `p832948bb...js?v=aa7e3ae5df24`.
+- Live browser checks on the deployed build: the Coach Mode year picker listed 1998–2025 ROSTER PREVIEW options and 2002 showed `27 IMPORTS / ... / ROSTER PREVIEW / OTHER SCHOOLS USE DEFAULTS`; starting a 2002 dynasty set NFL state year 1 with historical start 2002 and auto-loaded the 2002 class (`status: ready`). Opening the live NFL board showed `DRAFT BOARD`, chip `2002 CLASS`, and `COLLEGE YEAR 2002 CLASS · 260 PROSPECTS` with real 2002 college players (for example M. McChesney/Colorado, C. Kelsay/Nebraska, F. Avegalio/Arizona). Live API checks returned 28 schools / 1,285 prospects for 2002, 29 schools / 1,315 for 2003, calendar year 2003 for season 2 and 2004 for season 3, and a 24-player real 2002 opening roster for Duke (for example Chris Dapolito and Reggie Love). This was automated browser evidence, not a played season or physical-device test.
 
 KNOWN ISSUES
 - Historical coverage is partial: 1998–2008 opening rosters cover 16–27 schools per year; the other schools use native generated rosters. The 2009–2012 class years are inferred from roster appearances because the pinned CFBD files lack class labels there (for example, a first-year FBS transfer such as Cam Newton in 2010 is not included). Class standings from 2013–2025 come from NCAA history; 1998–2008 classes use official school class labels. No season is certified as a complete historical roster.
-- Ratings and ages are estimates, not official ratings. No live played Coach Mode 2002 season or physical-device test was run before this entry.
+- Ratings and ages are estimates, not official ratings. A full 2002 Coach Mode season, live 2003 draft board after advancing a season, save reload and physical-device tests were not run; the live browser check covered the picker, 2002 preload and draft board render.
 
 NEXT UPDATE
-- Verify the deployed 0.20.0 build in a live browser: start a 2002 Coach Mode, confirm the opening rosters, open the NFL draft board and confirm the 2002 class labels and real players, then test a later season (2003) and reload the save.
+- Play a full 2002 Coach Mode season on the live build, advance to the 2003 season/offseason, confirm the board changes to the 2003 class, reload the save, and check the board on phone layouts.
 
 ## V0.19.0 — Stadium Builder, save/memory cleanup and hub layout fix
 
